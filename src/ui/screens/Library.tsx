@@ -39,7 +39,7 @@ export function Library() {
         <section className="card stack" aria-label="Import a pack">
           <h2 className="h2">Import a pack</h2>
           <p className="small muted">
-            A pack someone shared with you (.json), or the answer an AI tool gave to the custom-run
+            A pack someone shared with you (.json), or the answer an AI chat gave to the custom-run
             prompt. Imported packs are checked question by question; broken ones are left out.
           </p>
           <PackImporter

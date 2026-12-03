@@ -34,6 +34,7 @@ import {
 import { QuestionRunner, type Answered } from '../question/QuestionView';
 import { Markdown } from '../common/Markdown';
 import { PixelSprite } from '../common/PixelSprite';
+import { NoAiNotice } from '../common/NoAiNotice';
 import { ProgressReport } from '../progress/ProgressReport';
 import { formatClock } from '../run/useSoftTimer';
 
@@ -127,7 +128,6 @@ function newSeed(): number {
 // ---------------------------------------------------------------------------
 
 function Setup({ index, onStart }: { index: ContentIndex; onStart: (s: Session) => void }) {
-  const go = useUi((s) => s.go);
   const entries = useLibrary((s) => s.entries);
   const questionsForTopics = useContent((s) => s.questionsForTopics);
   const ai = useAiLink((s) => s.config);
@@ -382,15 +382,7 @@ function Setup({ index, onStart }: { index: ContentIndex; onStart: (s: Session) 
         </label>
       )}
 
-      {!ai && (
-        <div className="callout small">
-          No AI connected: you grade yourself against the model answer after each question, and
-          there are no follow-up questions.{' '}
-          <button className="btn btn--ghost btn--small" onClick={() => go('ai')}>
-            Connect an AI
-          </button>
-        </div>
-      )}
+      <NoAiNotice />
       {error && <div className="callout callout--bad">{error}</div>}
 
       <div className="row">

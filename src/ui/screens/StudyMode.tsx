@@ -19,6 +19,7 @@ import { isSpeechSupported } from '@/core/speech/webSpeech';
 import { QuestionRunner } from '../question/QuestionView';
 import { verdictOf } from '../question/Feedback';
 import { SessionResults } from '../common/SessionResults';
+import { NoAiNotice } from '../common/NoAiNotice';
 import { answerInput } from '@/core/progress/fromRun';
 import { reviewWeightNow, useProgress } from '@/store/progress';
 import { ProgressReport } from '../progress/ProgressReport';
@@ -156,7 +157,6 @@ function Setup({
   pack: Pack | null;
   onStart: (queue: Question[], mode: AnswerMode) => void;
 }) {
-  const go = useUi((s) => s.go);
   const studyPackId = useUi((s) => s.studyPackId);
   const setStudyPack = useUi((s) => s.setStudyPack);
   const entries = useLibrary((s) => s.entries);
@@ -408,16 +408,9 @@ function Setup({
             );
           })}
         </div>
-        {s.mode !== 'choice' && (
-          <p className="small dim">
-            Without an AI connected, you check your own answer: the key points you mentioned are
-            ticked automatically, then you compare with the model answer.{' '}
-            <button className="btn btn--ghost btn--small" onClick={() => go('ai')}>
-              Connect an AI for real grading
-            </button>
-          </p>
-        )}
       </fieldset>
+
+      <NoAiNotice />
 
       <div className="row">
         <button className="btn btn--primary" disabled={!filtered.length} onClick={start}>
