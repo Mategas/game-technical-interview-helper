@@ -67,6 +67,7 @@ export function QuestionMeta({
       )}
       <span
         className="q-meta__stars"
+        role="img"
         title={`Difficulty ${question.difficulty} of 5`}
         aria-label={`Difficulty ${question.difficulty} of 5`}
       >
@@ -129,7 +130,7 @@ function AidsView({ q, aids }: { q: LeafQuestion; aids: Aids }) {
   const hints = q.hints?.slice(0, aids.hints) ?? [];
   if (!aids.clarified && !hints.length && !aids.rubricRevealed.length) return null;
   return (
-    <div className="assists stack" aria-label="Revealed by spells">
+    <div className="assists stack" role="group" aria-label="Revealed by spells">
       {aids.clarified && q.clarification && (
         <div className="callout small">
           <div className="callout__title">Interviewer</div>
@@ -163,6 +164,8 @@ export interface BattleHooks {
   /** Grade written answers with the connected AI (default true). */
   useAi?: boolean;
   onAiError?: (message: string) => void;
+  /** Mock interview: keep AI grades hidden until the end (see WrittenAnswer). */
+  holdFeedback?: boolean;
 }
 
 interface LeafProps extends BattleHooks {
@@ -196,6 +199,7 @@ export function LeafView({
   interviewer,
   useAi,
   onAiError,
+  holdFeedback,
 }: LeafProps) {
   const kind = inputKindFor(q, mode);
   const prompt = promptFor(q, kind);
@@ -226,6 +230,7 @@ export function LeafView({
       useAi={useAi}
       interviewer={interviewer}
       onAiError={onAiError}
+      holdFeedback={holdFeedback}
     />
   );
 
@@ -281,7 +286,7 @@ export function LeafView({
       )}
       {/* key: reset input state when the question changes (or a retry starts over) */}
       <div key={`${q.id}:${attempt}`}>{input}</div>
-      {answered && (
+      {answered && !(holdFeedback && answered.ai) && (
         <Feedback
           question={q}
           result={answered.result}
@@ -336,6 +341,7 @@ export function QuestionRunner({
   interviewer,
   useAi,
   onAiError,
+  holdFeedback,
 }: RunnerProps) {
   // Steps can grow: an AI interviewer may add one follow-up after a written answer.
   const [steps, setSteps] = useState<Step[]>(() => stepsOf(question));
@@ -434,6 +440,7 @@ export function QuestionRunner({
               interviewer={interviewer}
               useAi={useAi}
               onAiError={onAiError}
+              holdFeedback={holdFeedback}
             />
             {done && canAdvance && i === current && i < steps.length - 1 && (
               <div className="row q-next">

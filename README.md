@@ -57,6 +57,33 @@ Runs are saved in the browser after every step, so **Continue run** picks up whe
 Any pack in the Library can be played as a run (**▶ Play as a run**), which is how you rehearse
 defending your own take-home. A run's seed is shown at the end: type it in to replay the same map.
 
+## Mock interview
+
+**Mock Interview** (☏ in the side bar) is the real thing without the game: no monsters, no spells,
+no second tries. Pick a role (or a pack from your Library), a round (**Phone screen**, 4 questions
+in about 20 minutes; **Technical round**, 6 in 45; **Design deep dive**, 3 big questions with
+follow-ups), a level and an interviewer (Hiring Manager, Staff Engineer or Bar Raiser). Every
+question is answered in your own words, typed or out loud, against an interview clock.
+
+With an AI connected the interviewer grades each answer in their own style, asks follow-ups about
+what you actually said, and by default **holds the feedback until the end**, like a real
+interview. The **debrief** gives a hire signal (Strong hire, Hire, Lean no hire, No hire), your
+score by topic, the full transcript with the interviewer's notes and a strong answer for each
+question, and a **Copy the transcript** button that gives you the whole interview as Markdown.
+Missed questions go to Study mode in one click. Without an AI you grade yourself after each answer.
+
+## Settings, sound and accessibility
+
+- **Sound**: chiptune music on the map, in battles and in menus (none in Study mode or mock
+  interviews), and sound effects for hits, spells, wins and level-ups. All of it is synthesised
+  in the browser; there are no audio files. Music and effects have their own volume.
+- **Interviewer voice**: read questions aloud automatically, and at what speed.
+- **Accessibility**: reduced motion (follows your system by default; turns off screen shake,
+  flashes and bobbing in the game view too), larger text, and full keyboard play (number keys pick
+  options, Alt+number casts a spell, Enter submits, Ctrl+Enter checks a written answer). Battle
+  events are announced to screen readers, focus moves to each new screen's heading, and the main
+  screens are checked against WCAG 2.1 AA with axe in the browser tests.
+
 ## Progression
 
 Everything you answer, in Study mode or in a run, is remembered in the browser. The **Grimoire**
@@ -151,7 +178,8 @@ through a server of ours.
 
 ## Tech
 
-TypeScript, React (all text UI), Phaser 4 (map and battle viewport), Vite, Zod, Vitest, Playwright.
+TypeScript, React (all text UI), Phaser 4 (map and battle viewport), Web Audio (synthesised music and
+sound effects), Web Speech (dictation and read-aloud), Vite, Zod, Vitest, Playwright and axe.
 The production build ships a strict Content-Security-Policy that only allows connections to the
 supported AI providers.
 
@@ -171,9 +199,6 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M5 Roguelite run
 - [x] M6 Progression
 - [x] M7 Data Engineer content wave
-- [ ] M8 Polish
-  - [x] AI follow-ups dig deeper instead of asking for what the feedback just revealed
-  - [x] Character select with class sprites, and difficulty instead of seniority
-  - [x] Questions read aloud (browser text-to-speech)
-  - [x] Sharp, readable text in the battle viewport and timer
-  - [ ] Music, SFX, accessibility pass, Mock Interview
+- [x] M8 Polish: deeper AI follow-ups, character select with class sprites, questions read
+      aloud, sharp viewport text, music and sound effects, Settings, an accessibility pass and
+      Mock Interview

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EventBus, GameEvents } from '../EventBus';
 import { latest, type BattleView } from '../bridge';
-import { VIEW_HEIGHT, VIEW_WIDTH, fitCamera, textStyle } from '../view';
+import { VIEW_HEIGHT, VIEW_WIDTH, ambient, calm, fitCamera, textStyle } from '../view';
 
 const SPELL_COLOURS: Record<string, number> = {
   eliminate: 0xf4f4f4,
@@ -57,7 +57,7 @@ export class BattleScene extends Phaser.Scene {
     this.add.rectangle(0, this.groundY, width, 2, 0x566c86).setOrigin(0, 0);
 
     this.hero = this.add.image(this.heroX, this.groundY - 24, 'hero').setScale(3);
-    this.tweens.add({
+    ambient(this, {
       targets: this.hero,
       y: this.hero.y - 2,
       duration: 600,
@@ -122,8 +122,10 @@ export class BattleScene extends Phaser.Scene {
         .image(VIEW_WIDTH + 40, this.groundY - 8 * scale, v.foe.sprite)
         .setScale(scale)
         .setFlipX(false);
-      this.tweens.add({ targets: this.foe, x: this.foeX, duration: 450, ease: 'Back.easeOut' });
-      this.tweens.add({
+      if (calm()) this.foe.setX(this.foeX);
+      else
+        this.tweens.add({ targets: this.foe, x: this.foeX, duration: 450, ease: 'Back.easeOut' });
+      ambient(this, {
         targets: this.foe,
         y: this.foe.y - 3,
         duration: 700,
@@ -157,6 +159,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private flash(target: Phaser.GameObjects.Image, colour: number) {
+    if (calm()) return;
     target.setTint(colour).setTintMode(Phaser.TintModes.FILL);
     this.time.delayedCall(90, () => {
       if (target.active) target.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
@@ -165,11 +168,14 @@ export class BattleScene extends Phaser.Scene {
 
   private hit(damage: number, crit: boolean) {
     const foe = this.foe;
-    this.tweens.add({ targets: this.hero, x: this.heroX + 36, duration: 110, yoyo: true });
+    const still = calm();
+    if (!still)
+      this.tweens.add({ targets: this.hero, x: this.heroX + 36, duration: 110, yoyo: true });
     this.time.delayedCall(110, () => {
       if (!foe?.active) return;
       this.flash(foe, crit ? 0xffcd75 : 0xffffff);
-      this.tweens.add({ targets: foe, x: this.foeX + 6, duration: 50, yoyo: true, repeat: 2 });
+      if (!still)
+        this.tweens.add({ targets: foe, x: this.foeX + 6, duration: 50, yoyo: true, repeat: 2 });
       this.float(
         foe.x,
         foe.y - 30,
@@ -177,12 +183,12 @@ export class BattleScene extends Phaser.Scene {
         crit ? '#ffcd75' : '#f4f4f4',
         crit,
       );
-      if (crit) this.cameras.main.shake(120, 0.008);
+      if (crit && !still) this.cameras.main.shake(120, 0.008);
     });
   }
 
   private hurt(damage: number, blocked: boolean) {
-    if (this.foe?.active) {
+    if (this.foe?.active && !calm()) {
       this.tweens.add({ targets: this.foe, x: this.foeX - 30, duration: 110, yoyo: true });
     }
     this.time.delayedCall(110, () => {
@@ -192,7 +198,7 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       this.flash(this.hero, 0xb13e53);
-      this.cameras.main.shake(150, 0.01);
+      if (!calm()) this.cameras.main.shake(150, 0.01);
       this.float(this.hero.x, this.hero.y - 34, `−${damage}`, '#ef7d57');
     });
   }

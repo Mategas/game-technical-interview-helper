@@ -20,6 +20,11 @@ const ACTIONS: Action[] = [
   },
   { screen: 'study', name: '✎ Study Mode', desc: 'Quick quiz by topic. No timer, no pressure.' },
   {
+    screen: 'mock',
+    name: '☏ Mock Interview',
+    desc: 'The real thing, no game: an interviewer, a clock and a debrief.',
+  },
+  {
     screen: 'custom',
     name: '⚑ Custom Run',
     desc: 'Defend your take-home or prep a job description.',

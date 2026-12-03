@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { reducedMotion } from '@/store/settings';
 
 /** Logical resolution of the viewport banner: scenes lay things out in these units. */
 export const VIEW_WIDTH = 480;
@@ -47,4 +48,12 @@ export function textStyle(
     resolution: RENDER_ZOOM,
     ...extra,
   };
+}
+
+/** True when the player asked for less motion: scenes skip shakes, flashes and idle bobbing. */
+export const calm = () => reducedMotion();
+
+/** A looping decorative tween (bobbing, pulsing, drifting), skipped with reduced motion. */
+export function ambient(scene: Phaser.Scene, config: Phaser.Types.Tweens.TweenBuilderConfig) {
+  if (!calm()) scene.tweens.add(config);
 }

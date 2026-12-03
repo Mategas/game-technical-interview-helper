@@ -44,6 +44,11 @@ interface Props {
   interviewer?: Interviewer;
   /** Called when AI grading fails (the answer then falls back to self-grading). */
   onAiError?: (message: string) => void;
+  /**
+   * Like a real interview: the AI's grade is kept, not shown, and the answer moves straight on.
+   * Only with an AI (self-grading needs the model answer in view).
+   */
+  holdFeedback?: boolean;
 }
 
 export interface Interviewer {
@@ -75,6 +80,7 @@ export function WrittenAnswer({
   useAi = true,
   interviewer,
   onAiError,
+  holdFeedback = false,
 }: Props) {
   const g = graded?.kind === 'rubric' ? graded : null;
   const [text, setText] = useState(g?.text ?? '');
@@ -111,7 +117,9 @@ export function WrittenAnswer({
         persona: interviewer?.persona,
         history: interviewer?.history,
       });
-      if (!controller.signal.aborted) setPhase({ name: 'ai-review', grade });
+      if (controller.signal.aborted) return;
+      if (holdFeedback) submitAi(grade);
+      else setPhase({ name: 'ai-review', grade });
     } catch (e) {
       const err = toAiError(e);
       if (err.code === 'aborted') setPhase({ name: 'answer' });
@@ -126,6 +134,28 @@ export function WrittenAnswer({
 
   const confirmSelf = () => onSubmit({ kind: 'rubric', text, covered, gradedBy: 'self' });
 
+  function submitAi(grade: AiGrade) {
+    onSubmit(
+      { kind: 'rubric', text, covered: grade.covered, gradedBy: 'ai' },
+      {
+        ai: {
+          feedback: grade.feedback,
+          betterAnswer: grade.betterAnswer,
+          comments: grade.comments,
+        },
+        followUp: grade.followUp ?? undefined,
+      },
+    );
+  }
+
+  if (g && holdFeedback && g.gradedBy === 'ai') {
+    return (
+      <div className="stack written">
+        <AnswerQuote text={g.text} />
+        <p className="small muted">Noted. Feedback comes at the end, like in a real interview.</p>
+      </div>
+    );
+  }
   if (g) return <RubricResult text={g.text} question={question} covered={g.covered} ai={ai} />;
 
   if (phase.name === 'grading') {
@@ -179,23 +209,7 @@ export function WrittenAnswer({
           <button className="btn btn--ghost" onClick={() => selfReview(undefined, grade.covered)}>
             Disagree? Grade it myself
           </button>
-          <button
-            className="btn btn--primary"
-            autoFocus
-            onClick={() =>
-              onSubmit(
-                { kind: 'rubric', text, covered: grade.covered, gradedBy: 'ai' },
-                {
-                  ai: {
-                    feedback: grade.feedback,
-                    betterAnswer: grade.betterAnswer,
-                    comments: grade.comments,
-                  },
-                  followUp: grade.followUp ?? undefined,
-                },
-              )
-            }
-          >
+          <button className="btn btn--primary" autoFocus onClick={() => submitAi(grade)}>
             Continue
           </button>
         </div>

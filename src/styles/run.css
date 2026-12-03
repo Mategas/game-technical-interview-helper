@@ -556,6 +556,9 @@
   border-color: var(--accent);
   background: var(--navy);
 }
+.hero-card--hero .hero-card__meta {
+  color: var(--muted);
+}
 .hero-card--hero .pixel-sprite {
   transform: scale(1.12);
 }
@@ -635,4 +638,74 @@
 }
 .hero-sheet__companion-name {
   color: var(--accent-2);
+}
+
+/* ---------- Mock interview ---------- */
+.persona-pick .row {
+  gap: 8px;
+}
+.mock-interview__bar {
+  position: sticky;
+  top: -24px;
+  z-index: 2;
+  gap: 12px;
+  padding: 8px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.mock-interview__who {
+  flex: 1;
+  gap: 0;
+}
+.mock-report__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.mock-report__verdict--good {
+  border-color: var(--good);
+}
+.mock-report__verdict--warn {
+  border-color: var(--warn);
+}
+.mock-report__verdict--bad {
+  border-color: var(--bad);
+}
+.mock-report__signal {
+  font-family: var(--font-pixel);
+  font-size: 1.6rem;
+}
+.mock-report__topics {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mock-report__topics li > span:first-child {
+  flex: 0 0 16rem;
+}
+.mock-report__bar {
+  flex: 1;
+  height: 8px;
+  background: var(--panel-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mock-report__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.mock-report__entry summary {
+  cursor: pointer;
+}
+.mock-report__entry[open] summary {
+  margin-bottom: 8px;
+}
+.mock-report__verdict .run-stats {
+  flex: 1 1 380px;
+  max-width: 480px;
 }

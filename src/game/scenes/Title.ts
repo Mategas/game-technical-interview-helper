@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { EventBus, GameEvents } from '../EventBus';
 import { GUILD_HEROES } from '../art/pixelArt';
-import { VIEW_HEIGHT, VIEW_WIDTH, fitCamera } from '../view';
+import { VIEW_HEIGHT, VIEW_WIDTH, ambient, fitCamera } from '../view';
 
 /** Main-menu backdrop: the party walks the corridor while bugs drift by. */
 export class Title extends Phaser.Scene {
@@ -25,7 +25,7 @@ export class Title extends Phaser.Scene {
           0x333c57,
         )
         .setOrigin(0, 0.5);
-      this.tweens.add({
+      ambient(this, {
         targets: line,
         x: -40,
         duration: Phaser.Math.Between(6000, 14000),
@@ -44,7 +44,7 @@ export class Title extends Phaser.Scene {
     // The party: one hero from each guild.
     GUILD_HEROES.forEach((key, i) => {
       const hero = this.add.image(width * 0.1 + i * 34, height - 38, key).setScale(2);
-      this.tweens.add({
+      ambient(this, {
         targets: hero,
         y: hero.y - 3,
         duration: 400,
@@ -57,7 +57,7 @@ export class Title extends Phaser.Scene {
     const monsters = ['slime', 'ghost', 'bat', 'golem-teal', 'slime-red'];
     monsters.forEach((key, i) => {
       const m = this.add.image(width * 0.55 + i * 34, height - 38, key).setScale(2);
-      this.tweens.add({
+      ambient(this, {
         targets: m,
         y: m.y - (key.startsWith('bat') || key === 'ghost' ? 10 : 2),
         duration: 500 + i * 90,

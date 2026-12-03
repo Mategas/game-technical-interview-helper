@@ -43,11 +43,12 @@ export function CodeBlock({
     <figure className={`code ${interactive ? 'code--interactive' : ''}`}>
       <figcaption className="code__header">
         <span>{caption ?? language ?? 'text'}</span>
-        {interactive && <span className="dim">click the faulty line</span>}
+        {interactive && <span>click the faulty line</span>}
       </figcaption>
       <pre
         className="code__pre"
         role={interactive ? 'listbox' : undefined}
+        aria-label={interactive ? 'Code lines: pick the faulty ones' : undefined}
         aria-multiselectable={interactive || undefined}
       >
         {lines.map((text, i) => {
@@ -82,7 +83,6 @@ export function CodeBlock({
               className={cls}
               role="option"
               aria-selected={selected}
-              aria-label={`Line ${n}: ${text}`}
               tabIndex={0}
               data-line={n}
               onClick={() => onLineClick?.(n)}
@@ -93,8 +93,11 @@ export function CodeBlock({
                 }
               }}
             >
-              <span className="code__ln" aria-hidden="true">
+              {/* Named by its content: "Line 3: …" (the number is visible, the word is not). */}
+              <span className="code__ln">
+                <span className="sr-only">Line </span>
                 {n}
+                <span className="sr-only">: </span>
               </span>
               <code>{content || ' '}</code>
             </div>

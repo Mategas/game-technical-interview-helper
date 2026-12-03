@@ -14,16 +14,18 @@ export function BattleLog({ lines }: { lines: LogLine[] }) {
         <span>TERMINAL</span>
         <span className="dim">battle.log</span>
       </div>
-      <ol ref={ref} className="battle-log__lines">
-        {lines.slice(-30).map((l, i) => (
-          <li key={i} className={`battle-log__line battle-log__line--${l.tone}`}>
-            <span className="dim" aria-hidden="true">
-              ${' '}
-            </span>
-            {l.text}
-          </li>
-        ))}
-      </ol>
+      <div role="log" aria-live="polite">
+        <ol ref={ref} className="battle-log__lines">
+          {lines.slice(-30).map((l, i) => (
+            <li key={i} className={`battle-log__line battle-log__line--${l.tone}`}>
+              <span className="dim" aria-hidden="true">
+                ${' '}
+              </span>
+              {l.text}
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

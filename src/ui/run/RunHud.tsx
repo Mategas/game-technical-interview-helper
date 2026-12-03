@@ -26,6 +26,7 @@ export function RunHud({ run, children }: { run: RunState; children?: React.Reac
         <span className="run-hud__label">✦ Focus</span>
         <span
           className="pips"
+          role="img"
           aria-label={`Focus ${run.focus} of ${run.maxFocus}`}
           data-testid="focus"
         >
@@ -51,7 +52,7 @@ export function RunHud({ run, children }: { run: RunState; children?: React.Reac
         </div>
       )}
       {run.items.length > 0 && (
-        <div className="run-hud__items" aria-label="Items">
+        <div className="run-hud__items" role="group" aria-label="Items">
           {run.items.map((id) => {
             const item = itemById(id);
             return (

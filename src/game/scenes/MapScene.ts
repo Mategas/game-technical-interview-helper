@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { EventBus, GameEvents } from '../EventBus';
-import { VIEW_HEIGHT, VIEW_WIDTH, fitCamera } from '../view';
+import { VIEW_HEIGHT, VIEW_WIDTH, ambient, fitCamera } from '../view';
 import { latest, type MapView } from '../bridge';
 
 /** The on-site map, left to right: nodes as icons, paths between them, the way ahead pulsing. */
@@ -73,7 +73,7 @@ export class MapScene extends Phaser.Scene {
         if (isNext) {
           ring.setInteractive({ useHandCursor: true });
           ring.on('pointerdown', () => EventBus.emit(GameEvents.MapNodeSelected, n.id));
-          this.tweens.add({
+          ambient(this, {
             targets: [ring, icon],
             scale: { from: ring.scale, to: ring.scale * 1.15 },
             duration: 500,
@@ -88,7 +88,7 @@ export class MapScene extends Phaser.Scene {
       const here = pos.get(v.current)!;
       const hero = this.add.image(here.x, here.y - 16, v.heroSprite).setScale(1);
       layer.add(hero);
-      this.tweens.add({ targets: hero, y: hero.y - 2, duration: 400, yoyo: true, repeat: -1 });
+      ambient(this, { targets: hero, y: hero.y - 2, duration: 400, yoyo: true, repeat: -1 });
     }
   }
 }

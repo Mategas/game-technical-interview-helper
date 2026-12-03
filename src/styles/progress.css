@@ -152,8 +152,10 @@ span.meter > .meter__fill {
   border-color: var(--good);
   background: var(--panel);
 }
-.achievement--off {
-  opacity: 0.55;
+.achievement--off .achievement__icon {
+  /* Locked: grey out the badge, keep the text readable. */
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 
 /* Grimoire */
