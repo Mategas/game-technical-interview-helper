@@ -22,12 +22,16 @@ interface AiLinkState {
   /** Provider chosen last time, shown pre-selected even when the key was not remembered. */
   lastKind: ProviderKind | null;
   models: ModelInfo[];
+  /** Whether the live model list for the active connection is loading or failed. */
+  modelsStatus: 'idle' | 'loading' | 'error';
   hydrated: boolean;
   hydrate(): Promise<void>;
   connect(config: AiConfig, remember: boolean, models?: ModelInfo[]): Promise<void>;
   disconnect(): Promise<void>;
   setModel(task: AiTask, model: string): void;
   setRemember(remember: boolean): void;
+  /** Fetches the provider's model list (names, prices, context) for the active connection. */
+  loadModels(): Promise<void>;
 }
 
 let providerCache: { key: string; provider: Promise<AiProvider> } | null = null;
@@ -57,6 +61,7 @@ export const useAiLink = create<AiLinkState>((set, getState) => ({
   remember: false,
   lastKind: null,
   models: [],
+  modelsStatus: 'idle',
   hydrated: false,
 
   async hydrate() {
@@ -86,17 +91,19 @@ export const useAiLink = create<AiLinkState>((set, getState) => ({
       // ignore
     }
     set({ hydrated: true });
+    // The model list isn't stored, so fetch it again for a remembered connection.
+    if (getState().config && !getState().models.length) void getState().loadModels();
   },
 
   async connect(config, remember, models = []) {
     providerCache = null;
-    set({ config, remember, models, lastKind: config.kind });
+    set({ config, remember, models, modelsStatus: 'idle', lastKind: config.kind });
     await persist({ config, remember });
   },
 
   async disconnect() {
     providerCache = null;
-    set({ config: null, models: [] });
+    set({ config: null, models: [], modelsStatus: 'idle' });
     try {
       await del(STORE_KEY);
     } catch {
@@ -115,6 +122,21 @@ export const useAiLink = create<AiLinkState>((set, getState) => ({
   setRemember(remember) {
     set({ remember });
     void persist({ config: getState().config, remember });
+  },
+
+  async loadModels() {
+    const config = getState().config;
+    const provider = getAiProvider();
+    if (!config || !provider) return;
+    set({ modelsStatus: 'loading' });
+    try {
+      const models = (await (await provider).listModels?.()) ?? [];
+      // Ignore the answer if the player switched provider meanwhile.
+      if (getState().config !== null && cacheKey(getState().config!) === cacheKey(config))
+        set({ models, modelsStatus: 'idle' });
+    } catch {
+      if (getState().config === config) set({ modelsStatus: 'error' });
+    }
   },
 }));
 

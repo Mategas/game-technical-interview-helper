@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProvider, generateObject } from '@/core/ai';
 import { AiError } from '@/core/ai/types';
 import { challengeFor } from '@/core/ai/openrouterOAuth';
+import { filterModels } from '@/core/ai/modelList';
 import {
   AiGradeOutput,
   buildGradingPrompt,
@@ -258,6 +259,45 @@ describe('OpenAI-compatible adapter', () => {
     expect(bodies[1]!.response_format).toBeUndefined();
   });
 
+  it('lists OpenRouter models with names, prices per million tokens and context', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'z-ai/glm',
+                name: 'Z.AI: GLM',
+                context_length: 128000,
+                pricing: { prompt: '0.0000005', completion: '0.000002' },
+              },
+              {
+                id: 'meta/llama:free',
+                name: 'Llama (free)',
+                context_length: 64000,
+                pricing: { prompt: '0', completion: '0' },
+              },
+              // Routers price per request routed, so they report -1.
+              { id: 'openrouter/auto', name: 'Auto', pricing: { prompt: '-1', completion: '-1' } },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    const p = await createProvider(
+      { kind: 'openrouter', apiKey: 'sk-or-test', models: { grading: 'm', generation: 'm' } },
+      { fetch: fetch as unknown as typeof globalThis.fetch },
+    );
+    const models = await p.listModels!();
+    expect(models.map((m) => m.id)).toEqual(['meta/llama:free', 'openrouter/auto', 'z-ai/glm']);
+    expect(models[0]).toMatchObject({ free: true, contextTokens: 64000 });
+    expect(models[1]!.price).toBeUndefined();
+    expect(models[1]!.free).toBe(false);
+    expect(models[2]!.name).toBe('Z.AI: GLM');
+    expect(models[2]!.price!.input).toBeCloseTo(0.5);
+    expect(models[2]!.price!.output).toBeCloseTo(2);
+  });
+
   it('uses max_completion_tokens for OpenAI itself', async () => {
     let body: Record<string, unknown> = {};
     const fetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
@@ -427,6 +467,54 @@ describe('repeatsMissedPoints', () => {
       repeatsMissedPoints(['Compaction of small files', 'Partition pruning on date'], missed),
     ).toBe(false);
     expect(repeatsMissedPoints(['anything'], [])).toBe(false);
+  });
+});
+
+describe('filterModels', () => {
+  const models = [
+    {
+      id: 'openai/gpt-5',
+      name: 'OpenAI: GPT-5',
+      price: { input: 1.25, output: 10 },
+      contextTokens: 400_000,
+    },
+    {
+      id: 'anthropic/claude-opus-5.5',
+      name: 'Anthropic: Claude Opus 5.5',
+      price: { input: 4, output: 20 },
+      contextTokens: 1_000_000,
+    },
+    { id: 'meta/llama:free', name: 'Meta: Llama (free)', free: true, contextTokens: 64_000 },
+    { id: 'openrouter/auto', name: 'Auto Router' },
+  ];
+  const ids = (xs: { id: string }[]) => xs.map((m) => m.id);
+
+  it('matches every word against the id or the name', () => {
+    expect(ids(filterModels(models, 'claude', false, 'provider'))).toEqual([
+      'anthropic/claude-opus-5.5',
+    ]);
+    expect(ids(filterModels(models, 'OPENAI gpt', false, 'provider'))).toEqual(['openai/gpt-5']);
+    expect(filterModels(models, 'claude gpt', false, 'provider')).toEqual([]);
+  });
+
+  it('filters to free models', () => {
+    expect(ids(filterModels(models, '', true, 'provider'))).toEqual(['meta/llama:free']);
+  });
+
+  it('sorts by provider, price (unknown last) or context', () => {
+    expect(ids(filterModels(models, '', false, 'provider'))).toEqual([
+      'anthropic/claude-opus-5.5',
+      'meta/llama:free',
+      'openai/gpt-5',
+      'openrouter/auto',
+    ]);
+    expect(ids(filterModels(models, '', false, 'cheapest'))).toEqual([
+      'meta/llama:free',
+      'openai/gpt-5',
+      'anthropic/claude-opus-5.5',
+      'openrouter/auto',
+    ]);
+    expect(ids(filterModels(models, '', false, 'context'))[0]).toBe('anthropic/claude-opus-5.5');
   });
 });
 

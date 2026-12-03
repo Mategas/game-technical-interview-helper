@@ -2,6 +2,25 @@ import { expect, test } from '@playwright/test';
 import { EXAMPLE_PACK } from '../../src/core/import/promptBuilder';
 import { connectOpenAi, mockOpenAi, openStudy } from './helpers';
 
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+/** OpenRouter's model list, shaped like the real one (prices are USD per token, as strings). */
+const OPENROUTER_MODELS = [
+  ['anthropic/claude-opus-5.5', 'Anthropic: Claude Opus 5.5', '0.000004', '0.00002', 1_000_000],
+  ['anthropic/claude-haiku-5.5', 'Anthropic: Claude Haiku 5.5', '0.0000001', '0.0000005', 200_000],
+  ['meta-llama/llama-4-scout:free', 'Meta: Llama 4 Scout (free)', '0', '0', 128_000],
+  ['openai/gpt-5', 'OpenAI: GPT-5', '0.00000125', '0.00001', 400_000],
+].map(([id, name, prompt, completion, context_length]) => ({
+  id,
+  name,
+  context_length,
+  pricing: { prompt, completion },
+}));
+
 const GRADE = {
   points: [
     { index: 0, covered: true, comment: 'Good: you named partitioning straight away.' },
@@ -107,5 +126,51 @@ test.describe('AI Link (mocked provider)', () => {
     await expect(page.getByText('Domain primer')).toBeVisible();
     await page.getByRole('button', { name: /^▶ Start/ }).click();
     await expect(page.locator('[data-question-id]').first()).toBeVisible();
+  });
+
+  test('OpenRouter: pick a model from the live list, with prices, search and a free filter', async ({
+    page,
+  }) => {
+    await page.route('https://openrouter.ai/api/v1/**', async (route) => {
+      if (route.request().method() === 'OPTIONS')
+        return route.fulfill({ status: 204, headers: CORS });
+      return route.fulfill({ headers: CORS, json: { data: OPENROUTER_MODELS } });
+    });
+    await page.getByRole('button', { name: 'AI Link', exact: true }).click();
+    await page.getByRole('button', { name: /^OpenRouter/ }).click();
+    await page.getByLabel(/API key/).fill('sk-or-test-e2e-not-a-real-key');
+    await page.getByRole('button', { name: 'Use this key' }).click();
+    await expect(page.getByText('● connected')).toBeVisible();
+
+    const grading = page.getByRole('button', { name: /Grading & follow-ups/ });
+    await expect(grading).toContainText('Anthropic: Claude Opus 5.5');
+    await expect(page.getByText('$4 / $20 per M tokens · 1M context').first()).toBeVisible();
+
+    await grading.click();
+    const list = page.getByRole('list', { name: 'Models' });
+    await expect(list.getByRole('button')).toHaveCount(4);
+    await page.getByRole('searchbox', { name: /Search models for grading/ }).fill('claude');
+    await expect(list.getByRole('button')).toHaveCount(2);
+    await page.getByRole('searchbox', { name: /Search models for grading/ }).fill('');
+    await page.getByLabel('Free only').check();
+    await expect(list.getByRole('button')).toHaveCount(1);
+    await list.getByRole('button', { name: /Llama 4 Scout/ }).click();
+
+    await expect(list).toBeHidden();
+    await expect(grading).toContainText('Meta: Llama 4 Scout (free)');
+    await expect(
+      page.getByRole('button', { name: /OpenRouter · meta-llama\/llama-4-scout:free/ }),
+    ).toBeVisible();
+
+    // A model id that isn't in the list can still be typed in.
+    await page.getByRole('button', { name: /Generating custom runs/ }).click();
+    await page
+      .getByRole('searchbox', { name: /Search models for generating/ })
+      .fill('some/new-model');
+    await page.getByRole('button', { name: /Use .some\/new-model. as the model id/ }).click();
+    await expect(page.getByRole('button', { name: /Generating custom runs/ })).toContainText(
+      'some/new-model',
+    );
+    await expect(page.getByText("not in this key's model list")).toBeVisible();
   });
 });

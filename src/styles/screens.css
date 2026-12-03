@@ -113,6 +113,125 @@ details[open] > summary {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 12px;
 }
+.model-picker {
+  position: relative;
+}
+.model-picker__label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.model-picker__current {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.model-picker__current:hover,
+.model-picker__current[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.model-picker__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-picker__id {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-picker__caret {
+  color: var(--muted);
+}
+.model-picker__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: min(440px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.model-picker__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.model-picker__tools input[type='search'] {
+  flex: 1 1 200px;
+}
+.model-picker__tools select {
+  width: auto;
+  padding: 4px 6px;
+}
+.model-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.model-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--panel-3);
+  cursor: pointer;
+}
+.model-option:hover,
+.model-option:focus-visible {
+  background: var(--panel-3);
+  outline: none;
+}
+.model-option[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--accent-2);
+  background: var(--panel);
+}
+.model-option__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.link-btn {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .connect-form {
   border-color: var(--accent);
 }
