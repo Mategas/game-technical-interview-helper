@@ -1,0 +1,224 @@
+/**
+ * Procedural placeholder pixel art.
+ *
+ * Sprites are written as rows of palette characters ('.' = transparent) and turned into
+ * textures at boot, so the game needs no downloaded art while we prototype. Palette:
+ * "Sweetie 16" by GrafxKid (free to use; see CREDITS.md).
+ */
+export const PALETTE: Record<string, string> = {
+  '0': '#1a1c2c',
+  '1': '#5d275d',
+  '2': '#b13e53',
+  '3': '#ef7d57',
+  '4': '#ffcd75',
+  '5': '#a7f070',
+  '6': '#38b764',
+  '7': '#257179',
+  '8': '#29366f',
+  '9': '#3b5dc9',
+  a: '#41a6f6',
+  b: '#73eff7',
+  c: '#f4f4f4',
+  d: '#94b0c2',
+  e: '#566c86',
+  f: '#333c57',
+};
+
+export interface SpriteDef {
+  rows: string[];
+  /** Optional palette swap, e.g. { '6': '2' } recolours greens to red. */
+  swap?: Record<string, string>;
+}
+
+/** Pads ragged rows so hand-drawn sprites never crash the game. */
+export function normaliseRows(rows: string[]): string[] {
+  const width = Math.max(...rows.map((r) => r.length));
+  return rows.map((r) => r.padEnd(width, '.'));
+}
+
+export function drawToCanvas(def: SpriteDef, scale = 1): HTMLCanvasElement {
+  const rows = normaliseRows(def.rows);
+  const height = rows.length;
+  const width = rows[0]?.length ?? 0;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      const key = def.swap?.[ch] ?? ch;
+      const colour = PALETTE[key];
+      if (!colour || ch === '.') return;
+      ctx.fillStyle = colour;
+      ctx.fillRect(x * scale, y * scale, scale, scale);
+    });
+  });
+  return canvas;
+}
+
+// ---------------------------------------------------------------------------
+// Sprite sheet (16x16 unless noted)
+// ---------------------------------------------------------------------------
+
+const HERO = [
+  '......000.......',
+  '.....09a0.......',
+  '....09a990......',
+  '...0999a990.....',
+  '..09999999a0....',
+  '.000000000000...',
+  '...0dccccd0.....',
+  '...0c0cc0c0.....',
+  '...0cccccc0.....',
+  '....0c22c0......',
+  '...09999990.....',
+  '..0999999990....',
+  '..0c099990ee0...',
+  '...009990ebbe0..',
+  '....09909eeee0..',
+  '....000.00000...',
+];
+
+const SLIME = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '......0000......',
+  '....00666600....',
+  '...0666666660...',
+  '..066c666c6660..',
+  '..06c0c66c0c60..',
+  '.06666666666660.',
+  '.06666600066660.',
+  '.06666666666660.',
+  '.05666666666650.',
+  '..055666666550..',
+  '...0000000000...',
+  '................',
+];
+
+const GHOST = [
+  '................',
+  '.....000000.....',
+  '...00dccccd00...',
+  '..0dccccccccd0..',
+  '..0cc00cc00cc0..',
+  '.0dcc00cc00ccd0.',
+  '.0cccccccccccc0.',
+  '.0cccc0000cccc0.',
+  '.0ccccc00ccccc0.',
+  '.0dcccccccccccd0',
+  '.0cccccccccccc0.',
+  '.0dccccccccccd0.',
+  '.0cc0dcc0dcc0c0.',
+  '.0c0.0c0.0c0.00.',
+  '.00...0...0.....',
+  '................',
+];
+
+const GOLEM = [
+  '................',
+  '.....000000.....',
+  '....0eeeeee0....',
+  '....0e40e40e0...',
+  '....0eeeeeee0...',
+  '..000feeeeef000.',
+  '.0eee0ffffff0ee0',
+  '.0eeeeeeeeeeeee0',
+  '.0ee0eeddeee0ee0',
+  '.0ee0eeeeeee0ee0',
+  '.0ff0eeeeeee0ff0',
+  '..00.0eeeeee0.00',
+  '.....0ee00ee0...',
+  '.....0ee00ee0...',
+  '....0fff00fff0..',
+  '....00000.0000..',
+];
+
+const BAT = [
+  '................',
+  '................',
+  '0..............0',
+  '00............00',
+  '0100...00...0010',
+  '01110.0110.01110',
+  '011110111101111.',
+  '0111111111111110',
+  '0111114114111110',
+  '.01111111111110.',
+  '..011101101110..',
+  '...0100.00010...',
+  '....00...00.....',
+  '................',
+  '................',
+  '................',
+];
+
+const INTERVIEWER = [
+  '.....00000......',
+  '....0444440.....',
+  '...044444440....',
+  '...04cccccc0....',
+  '...0c0cc0cc0....',
+  '...0cccccccc0...',
+  '....0cc22cc0....',
+  '.....0cccc0.....',
+  '...0088888800...',
+  '..0888c88c8880..',
+  '..08880cc08880..',
+  '..0c888cc888c0..',
+  '..0c08888880c0..',
+  '...0.088880.0...',
+  '.....0f00f0.....',
+  '.....00..00.....',
+];
+
+const COFFEE = [
+  '................',
+  '.....d..d.......',
+  '......d..d......',
+  '.....d..d.......',
+  '...000000000....',
+  '...0cccccccc000.',
+  '...0c3333332c.0.',
+  '...0c3333332c.0.',
+  '...0c3333332c00.',
+  '...0cccccccc0...',
+  '....0cccccc0....',
+  '..000000000000..',
+  '................',
+];
+
+const CHEST = [
+  '................',
+  '................',
+  '..000000000000..',
+  '.03333333333330.',
+  '.03444444444430.',
+  '.03333333333330.',
+  '.00000044000000.',
+  '.03333304033330.',
+  '.03333300033330.',
+  '.03333333333330.',
+  '.03333333333330.',
+  '.00000000000000.',
+];
+
+export const SPRITES: Record<string, SpriteDef> = {
+  hero: { rows: HERO },
+  slime: { rows: SLIME },
+  'slime-red': { rows: SLIME, swap: { '6': '2', '5': '3' } },
+  'slime-blue': { rows: SLIME, swap: { '6': '9', '5': 'a' } },
+  ghost: { rows: GHOST },
+  golem: { rows: GOLEM },
+  'golem-teal': { rows: GOLEM, swap: { e: '7', f: '8', d: 'b' } },
+  bat: { rows: BAT },
+  'bat-green': { rows: BAT, swap: { '1': '7' } },
+  interviewer: { rows: INTERVIEWER },
+  'interviewer-staff': { rows: INTERVIEWER, swap: { '4': 'e', '8': '7' } },
+  'interviewer-raiser': { rows: INTERVIEWER, swap: { '4': '0', '8': '2' } },
+  coffee: { rows: COFFEE },
+  chest: { rows: CHEST },
+};
