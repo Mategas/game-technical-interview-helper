@@ -203,7 +203,8 @@ a {
   border-bottom: 1px solid var(--border);
 }
 .viewport canvas {
-  image-rendering: pixelated;
+  /* The canvas is drawn larger than it is shown (see RENDER_ZOOM): scale it down smoothly. */
+  image-rendering: auto;
 }
 .viewport--hidden {
   display: none;

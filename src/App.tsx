@@ -17,6 +17,7 @@ import { Grimoire } from '@/ui/screens/Grimoire';
 import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { bridge } from '@/game/bridge';
+import { VoiceToggle } from '@/ui/question/ReadAloud';
 
 const NAV: { screen: Screen; icon: string; label: string }[] = [
   { screen: 'menu', icon: '⌂', label: 'Main menu' },
@@ -134,6 +135,7 @@ export function App() {
         <span className="statusbar__item">⎇ main</span>
         <span className="statusbar__item">✓ 0 problems</span>
         <span className="statusbar__spacer" />
+        <VoiceToggle />
         <AiStatus onClick={() => go('ai')} />
         <span className="statusbar__item">UTF-8</span>
         <span className="statusbar__item">TypeScript React</span>

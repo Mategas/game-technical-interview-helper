@@ -55,7 +55,7 @@ export function RunResults() {
   const won = run.status === 'won';
   const practice = run.config.length === 'practice';
   const cls = index?.classes.find((c) => c.id === run.config.classId);
-  const role = `${SENIORITY_INFO[run.config.seniority].name} ${cls?.name ?? 'Engineer'}`;
+  const role = `${SENIORITY_INFO[run.config.seniority].offer} ${cls?.name ?? 'Engineer'}`;
   const missed = [
     ...new Map(
       entries.filter((e) => !e.correct && e.question).map((e) => [e.id, e.question!]),

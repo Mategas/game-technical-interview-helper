@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { EventBus, GameEvents } from '../EventBus';
+import { VIEW_HEIGHT, VIEW_WIDTH, fitCamera } from '../view';
 import { latest, type MapView } from '../bridge';
 
 /** The on-site map, left to right: nodes as icons, paths between them, the way ahead pulsing. */
@@ -11,7 +12,7 @@ export class MapScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor('#1a1c2c');
+    fitCamera(this);
     const onSetup = (v: MapView) => this.draw(v);
     EventBus.on(GameEvents.MapSetup, onSetup);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -27,7 +28,8 @@ export class MapScene extends Phaser.Scene {
     this.tweens.killAll();
     const layer = this.add.container(0, 0);
     this.layer = layer;
-    const { width, height } = this.scale;
+    const width = VIEW_WIDTH;
+    const height = VIEW_HEIGHT;
     const cols = v.floors.length;
     const marginX = 22;
     const stepX = cols > 1 ? (width - marginX * 2) / (cols - 1) : 0;
@@ -84,7 +86,7 @@ export class MapScene extends Phaser.Scene {
 
     if (v.current) {
       const here = pos.get(v.current)!;
-      const hero = this.add.image(here.x, here.y - 16, 'hero').setScale(1);
+      const hero = this.add.image(here.x, here.y - 16, v.heroSprite).setScale(1);
       layer.add(hero);
       this.tweens.add({ targets: hero, y: hero.y - 2, duration: 400, yoyo: true, repeat: -1 });
     }

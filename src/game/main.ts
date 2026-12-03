@@ -4,16 +4,16 @@ import { Title } from './scenes/Title';
 import { BattleScene } from './scenes/BattleScene';
 import { MapScene } from './scenes/MapScene';
 
-/** Logical resolution of the viewport banner; scaled to fit its container. */
-export const VIEW_WIDTH = 480;
-export const VIEW_HEIGHT = 150;
+import { VIEW_HEIGHT, VIEW_WIDTH, pickRenderZoom } from './view';
 
 export function startGame(parent: HTMLElement): Phaser.Game {
+  const zoom = pickRenderZoom(parent);
   return new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    width: VIEW_WIDTH,
-    height: VIEW_HEIGHT,
+    // Drawn large and scaled to fit: see RENDER_ZOOM.
+    width: VIEW_WIDTH * zoom,
+    height: VIEW_HEIGHT * zoom,
     pixelArt: true,
     backgroundColor: '#1a1c2c',
     scale: {

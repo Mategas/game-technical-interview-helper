@@ -1,7 +1,7 @@
 # The On-Site
 
-A roguelite for practising technical interviews. You pick a class (Data Engineer, Backend, DevOps…)
-and a seniority level, then fight your way through an "on-site" made of interview rounds. Every
+A roguelite for practising technical interviews. You pick a hero class (Data Engineer, Backend,
+DevOps…) and a difficulty, then fight your way through an "on-site" made of interview rounds. Every
 encounter is a question. You can pick the answer, **write** it, or **say it out loud**, which is
 closer to a real interview.
 
@@ -29,8 +29,10 @@ Other scripts:
 
 ## Playing a run
 
-**New Run** opens character creation: a class (with an optional second class for a multiclass
-build), a seniority level that sets how hard the questions are, and 4 to 6 **spells**. Each spell
+**New Run** opens character select: pick a hero (each guild has its own sprite: builders, data
+wizards, infrastructure knights and quality inspectors), optionally a **companion** class for a
+multiclass build, a **difficulty** from Casual to Nightmare that sets how hard the questions are,
+and 4 to 6 **spells**. Each spell
 is a topic: the topics you equip come up most, and the spell helps you when you are stuck (a hint,
 a removed wrong option, more time, a shield…). Four soft-skill spells, such as _Clarifying
 Question_ and _Rubber Duck_, are always available.
@@ -45,6 +47,9 @@ with a **final panel** of three interviewers.
   rest or re-answer a question you missed, and events offer choices.
 - **The panel**: each interviewer has to be convinced within three answers. With an AI connected
   it is a live interview: each one asks follow-ups about what you actually said.
+- **Interviewer voice**: 🔊 next to a question reads it aloud with your browser's built-in voice,
+  and **Voice on** in the status bar reads every new question as it appears. Each panel
+  interviewer gets a voice of their own.
 - **Results**: an Offer Letter, or "We'll keep your résumé on file", with your accuracy by topic
   and the missed questions to copy as a study list or practise in Study mode.
 
@@ -120,7 +125,8 @@ no server and no account of its own.
 With an AI connected:
 
 - **Written and spoken answers are graded like an interviewer would**: key points covered, what
-  was missing, a stronger way to say it, and sometimes a follow-up question about your answer.
+  was missing, a stronger way to say it, and sometimes a follow-up that pushes deeper on what you
+  said (never one you could answer by copying back the feedback).
 - **Custom packs are one click**: pick your take-home folder or zip (or paste a job ad, or name a
   topic). The **What will be sent** list shows each file before anything leaves the page.
   Dependencies, binaries, lockfiles and credential files are left out, and anything that looks like
@@ -165,4 +171,9 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M5 Roguelite run
 - [x] M6 Progression
 - [x] M7 Data Engineer content wave
-- [ ] M8 Polish (music, SFX, accessibility, Mock Interview)
+- [ ] M8 Polish
+  - [x] AI follow-ups dig deeper instead of asking for what the feedback just revealed
+  - [x] Character select with class sprites, and difficulty instead of seniority
+  - [x] Questions read aloud (browser text-to-speech)
+  - [x] Sharp, readable text in the battle viewport and timer
+  - [ ] Music, SFX, accessibility pass, Mock Interview

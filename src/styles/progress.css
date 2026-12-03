@@ -26,7 +26,9 @@ span.meter > .meter__fill {
   gap: 8px;
 }
 .level-bar__lv {
-  font-family: var(--font-pixel);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--accent-2);
 }
@@ -49,7 +51,9 @@ span.meter > .meter__fill {
 
 /* Mastery ranks: Novice → Master */
 .rank {
-  font-family: var(--font-pixel);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .rank--0 {
@@ -68,7 +72,9 @@ span.meter > .meter__fill {
   color: var(--warn);
 }
 .spell-option__rank {
-  font-family: var(--font-pixel);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--dim);
 }
 .spell-option__rank.rank--2 {

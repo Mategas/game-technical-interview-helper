@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import { EventBus, GameEvents } from '../EventBus';
 import { latest, type BattleView } from '../bridge';
-
-const FONT = '"Pixelify Sans", monospace';
+import { VIEW_HEIGHT, VIEW_WIDTH, fitCamera, textStyle } from '../view';
 
 const SPELL_COLOURS: Record<string, number> = {
   eliminate: 0xf4f4f4,
@@ -40,8 +39,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
-    const { width, height } = this.scale;
-    this.cameras.main.setBackgroundColor('#1a1c2c');
+    const width = VIEW_WIDTH;
+    const height = VIEW_HEIGHT;
+    fitCamera(this);
     this.groundY = height - 26;
     this.heroX = width * 0.24;
     this.foeX = width * 0.74;
@@ -68,16 +68,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.heroBar = this.makeBar(this.heroX - 50, 8, 100, 0xa7f070, 'Composure');
     this.foeBar = this.makeBar(this.foeX - 50, 8, 100, 0xb13e53, '');
-    this.foeName = this.add
-      .text(this.foeX, 28, '', {
-        fontFamily: FONT,
-        fontSize: '10px',
-        color: '#f4f4f4',
-        stroke: '#1a1c2c',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5, 0)
-      .setResolution(2);
+    this.foeName = this.add.text(this.foeX, 28, '', textStyle(10, '#f4f4f4')).setOrigin(0.5, 0);
 
     const onSetup = (v: BattleView) => this.setup(v);
     const onHit = (e: { damage: number; crit: boolean }) => this.hit(e.damage, e.crit);
@@ -111,15 +102,8 @@ export class BattleScene extends Phaser.Scene {
       .setStrokeStyle(1, 0x566c86);
     const fill = this.add.rectangle(x + 1, y + 1, width - 2, 5, colour).setOrigin(0, 0);
     const text = this.add
-      .text(x + width / 2, y + 9, label, {
-        fontFamily: FONT,
-        fontSize: '8px',
-        color: '#94b0c2',
-        stroke: '#1a1c2c',
-        strokeThickness: 2,
-      })
-      .setOrigin(0.5, 0)
-      .setResolution(2);
+      .text(x + width / 2, y + 9, label, textStyle(8, '#c4d4e0'))
+      .setOrigin(0.5, 0);
     return { bg, fill, label: text, width };
   }
 
@@ -135,7 +119,7 @@ export class BattleScene extends Phaser.Scene {
       this.foe?.destroy();
       const scale = v.foe.elite ? 4 : 3;
       this.foe = this.add
-        .image(this.scale.width + 40, this.groundY - 8 * scale, v.foe.sprite)
+        .image(VIEW_WIDTH + 40, this.groundY - 8 * scale, v.foe.sprite)
         .setScale(scale)
         .setFlipX(false);
       this.tweens.add({ targets: this.foe, x: this.foeX, duration: 450, ease: 'Back.easeOut' });
@@ -148,7 +132,7 @@ export class BattleScene extends Phaser.Scene {
         ease: 'Sine.easeInOut',
         delay: 450,
       });
-      this.hero.setAngle(0).setAlpha(1);
+      this.hero.setTexture(v.hero.sprite).setAngle(0).setAlpha(1);
       this.foeName.setText(v.foe.name);
     }
     this.setBar(this.foeBar, v.foe.hp, v.foe.maxHp, `${v.foe.hp} / ${v.foe.maxHp}`);
@@ -161,16 +145,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private float(x: number, y: number, text: string, colour: string, big = false) {
-    const t = this.add
-      .text(x, y, text, {
-        fontFamily: FONT,
-        fontSize: big ? '16px' : '12px',
-        color: colour,
-        stroke: '#1a1c2c',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5)
-      .setResolution(2);
+    const t = this.add.text(x, y, text, textStyle(big ? 16 : 12, colour)).setOrigin(0.5);
     this.tweens.add({
       targets: t,
       y: y - 26,
@@ -254,7 +229,7 @@ export class BattleScene extends Phaser.Scene {
       yoyo: true,
       repeat: 1,
     });
-    this.float(this.scale.width / 2, 60, 'VICTORY', '#a7f070', true);
+    this.float(VIEW_WIDTH / 2, 60, 'VICTORY', '#a7f070', true);
   }
 
   private defeat() {
@@ -266,6 +241,6 @@ export class BattleScene extends Phaser.Scene {
       y: this.groundY - 10,
       duration: 700,
     });
-    this.float(this.scale.width / 2, 60, 'COMPOSURE LOST', '#ef7d57', true);
+    this.float(VIEW_WIDTH / 2, 60, 'COMPOSURE LOST', '#ef7d57', true);
   }
 }

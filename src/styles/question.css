@@ -212,7 +212,22 @@ legend {
 
 /* ---------------- Question ---------------- */
 .question__prompt {
+  flex: 1;
+  min-width: 0;
   font-size: 1rem;
+}
+.question__prompt-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.read-aloud {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.read-aloud[aria-pressed='true'] {
+  color: var(--accent-2);
+  border-color: var(--accent-2);
 }
 .question__label {
   font-family: var(--font-pixel);

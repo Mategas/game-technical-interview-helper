@@ -32,6 +32,7 @@ import {
 import { WrittenAnswer, type AiDetails, type AnswerExtra, type Interviewer } from './WrittenAnswer';
 import type { Aids } from '@/core/run/types';
 import { Feedback } from './Feedback';
+import { ReadAloud } from './ReadAloud';
 
 export interface Answered {
   response: PlayerResponse;
@@ -264,7 +265,14 @@ export function LeafView({
   return (
     <article className="question stack" data-question-id={q.id} data-input-kind={kind}>
       {label && <div className="question__label">{label}</div>}
-      <Markdown className="question__prompt">{prompt}</Markdown>
+      <div className="question__prompt-row">
+        <Markdown className="question__prompt">{prompt}</Markdown>
+        <ReadAloud
+          text={prompt}
+          speaker={interviewer?.persona.name}
+          autoKey={answered ? null : `${q.id}:${kind}`}
+        />
+      </div>
       <Context q={q} kind={kind} />
       {aids && !answered ? (
         <AidsView q={q} aids={aids} />

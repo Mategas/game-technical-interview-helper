@@ -92,11 +92,23 @@ export function difficultyWeights(
   return out;
 }
 
-export const SENIORITY_INFO: Record<Seniority, { name: string; desc: string }> = {
-  junior: { name: 'Junior', desc: 'Mostly ★–★★ questions.' },
-  mid: { name: 'Mid', desc: 'Mostly ★★–★★★★.' },
-  senior: { name: 'Senior', desc: 'Mostly ★★★–★★★★★.' },
-  staff: { name: 'Staff', desc: 'Mostly ★★★★–★★★★★.' },
+/**
+ * How hard a run is. Stored as a seniority (it sets the questions' difficulty and the title on
+ * the offer letter), but shown to the player as a game difficulty.
+ */
+export const SENIORITY_INFO: Record<
+  Seniority,
+  { name: string; skulls: number; desc: string; offer: string }
+> = {
+  junior: { name: 'Casual', skulls: 1, desc: 'Mostly ★–★★ questions. A warm-up.', offer: 'Junior' },
+  mid: {
+    name: 'Normal',
+    skulls: 2,
+    desc: 'Mostly ★★–★★★★. The usual on-site.',
+    offer: 'Mid-level',
+  },
+  senior: { name: 'Hard', skulls: 3, desc: 'Mostly ★★★–★★★★★. Deep dives.', offer: 'Senior' },
+  staff: { name: 'Nightmare', skulls: 4, desc: 'Mostly ★★★★–★★★★★. No mercy.', offer: 'Staff' },
 };
 
 /** Stages of the on-site and how many floors each has, by run length. */

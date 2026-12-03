@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EventBus, GameEvents } from '@/game/EventBus';
 import { bridge } from '@/game/bridge';
+import { heroSprite } from '@/game/art/pixelArt';
 import { BALANCE, NODE_INFO } from '@/core/run/balance';
 import { eventById } from '@/core/run/data/events';
 import { itemById } from '@/core/run/data/items';
@@ -50,8 +51,9 @@ function MapView({ run, ctx }: { run: RunState; ctx: RunContext }) {
       current: run.nodeId,
       visited: run.visited,
       reachable: run.status === 'map' ? reachableIds.split(',').filter(Boolean) : [],
+      heroSprite: heroSprite(run.config.classId),
     });
-  }, [run.map, run.nodeId, run.visited, run.status, reachableIds]);
+  }, [run.map, run.nodeId, run.visited, run.status, reachableIds, run.config.classId]);
   useEffect(() => {
     const onPick = (id: string) => {
       if (useRun.getState().run?.status === 'map') choose(id);

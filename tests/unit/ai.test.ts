@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProvider, generateObject } from '@/core/ai';
 import { AiError } from '@/core/ai/types';
 import { challengeFor } from '@/core/ai/openrouterOAuth';
-import { AiGradeOutput, buildGradingPrompt, toAiGrade } from '@/core/grading/aiGrader';
+import {
+  AiGradeOutput,
+  buildGradingPrompt,
+  repeatsMissedPoints,
+  systemPromptFor,
+  toAiGrade,
+} from '@/core/grading/aiGrader';
 import { Question, type LeafQuestion } from '@/core/schema/question';
 import { z } from 'zod';
 
@@ -384,6 +390,43 @@ describe('AI grader', () => {
         .followUp,
     ).toBeNull();
     expect(toAiGrade(q, out, false).followUp).toBeNull();
+  });
+
+  it('drops a follow-up whose answer is just the key points the candidate missed', () => {
+    const out = AiGradeOutput.parse({
+      points: [
+        { index: 0, covered: false, comment: 'No mention of the network.' },
+        { index: 1, covered: true, comment: 'Mentioned spill.' },
+      ],
+      feedback: 'You missed the network transfer.',
+      betterAnswer: 'A shuffle moves data over the network…',
+      followUp: {
+        question: 'What else makes a shuffle slow?',
+        modelAnswer: 'Data is transferred over the network between executors.',
+        keyPoints: ['Network transfer between executors'],
+      },
+    });
+    expect(toAiGrade(q, out, true).followUp).toBeNull();
+  });
+
+  it('tells the model not to ask about what the feedback already revealed', () => {
+    expect(systemPromptFor()).toMatch(/never ask for a missed key point/);
+    expect(systemPromptFor({ name: 'Ana', role: 'Staff', style: 'Blunt.' })).toMatch(
+      /without asking for what your feedback already gave away/,
+    );
+  });
+});
+
+describe('repeatsMissedPoints', () => {
+  it('spots key points that restate missed ones, and lets new ones through', () => {
+    const missed = ['Mentions idempotent writes', 'Uses a watermark for late data'];
+    expect(repeatsMissedPoints(['Idempotent writes', 'Watermark handles late data'], missed)).toBe(
+      true,
+    );
+    expect(
+      repeatsMissedPoints(['Compaction of small files', 'Partition pruning on date'], missed),
+    ).toBe(false);
+    expect(repeatsMissedPoints(['anything'], [])).toBe(false);
   });
 });
 

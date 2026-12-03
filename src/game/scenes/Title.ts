@@ -1,15 +1,18 @@
 import Phaser from 'phaser';
 import { EventBus, GameEvents } from '../EventBus';
+import { GUILD_HEROES } from '../art/pixelArt';
+import { VIEW_HEIGHT, VIEW_WIDTH, fitCamera } from '../view';
 
-/** Main-menu backdrop: the hero walks the corridor while bugs drift by. */
+/** Main-menu backdrop: the party walks the corridor while bugs drift by. */
 export class Title extends Phaser.Scene {
   constructor() {
     super('Title');
   }
 
   create() {
-    const { width, height } = this.scale;
-    this.cameras.main.setBackgroundColor('#1a1c2c');
+    const width = VIEW_WIDTH;
+    const height = VIEW_HEIGHT;
+    fitCamera(this);
 
     // Starfield of "log lines"
     for (let i = 0; i < 40; i++) {
@@ -38,8 +41,18 @@ export class Title extends Phaser.Scene {
     this.add.rectangle(0, height - 22, width, 22, 0x29366f).setOrigin(0, 0);
     this.add.rectangle(0, height - 22, width, 2, 0x3b5dc9).setOrigin(0, 0);
 
-    const hero = this.add.image(width * 0.3, height - 38, 'hero').setScale(2);
-    this.tweens.add({ targets: hero, y: hero.y - 3, duration: 400, yoyo: true, repeat: -1 });
+    // The party: one hero from each guild.
+    GUILD_HEROES.forEach((key, i) => {
+      const hero = this.add.image(width * 0.1 + i * 34, height - 38, key).setScale(2);
+      this.tweens.add({
+        targets: hero,
+        y: hero.y - 3,
+        duration: 400,
+        yoyo: true,
+        repeat: -1,
+        delay: i * 100,
+      });
+    });
 
     const monsters = ['slime', 'ghost', 'bat', 'golem-teal', 'slime-red'];
     monsters.forEach((key, i) => {

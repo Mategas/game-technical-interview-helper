@@ -6,7 +6,7 @@ export interface BattleView {
   /** Changes when a new foe appears (new encounter or the next panelist). */
   key: string;
   foe: { name: string; sprite: string; hp: number; maxHp: number; elite: boolean };
-  hero: { composure: number; maxComposure: number };
+  hero: { sprite: string; composure: number; maxComposure: number };
 }
 
 export interface MapView {
@@ -14,6 +14,8 @@ export interface MapView {
   current: string | null;
   visited: string[];
   reachable: string[];
+  /** The player's class hero. */
+  heroSprite: string;
 }
 
 export type SceneKey = 'Title' | 'Battle' | 'Map';
