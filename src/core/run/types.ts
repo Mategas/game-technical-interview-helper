@@ -34,6 +34,13 @@ export interface RunConfig {
   packId?: string;
   /** With a pack: also draw from the built-in bank (at a lower weight). */
   mixBank?: boolean;
+  /**
+   * Mastery rank (0 Novice … 4 Master) of each equipped spell's topic when the run started.
+   * Spells get stronger with rank. A snapshot, so the run plays the same after a reload.
+   */
+  spellRanks?: Record<string, number>;
+  /** Résumé perks unlocked by the profile level (ids from data/perks.ts). */
+  perks?: string[];
 }
 
 export interface MapNode {
@@ -119,8 +126,14 @@ export interface Encounter {
   turn: number;
   aids: Aids;
   shield: boolean;
+  /** An empowered shield also restores this much Composure when it blocks. */
+  shieldHeal?: number;
   crit: boolean;
+  /** Damage multiplier of the pending crit (stronger with mastery). */
+  critPower?: number;
   retry: boolean;
+  /** An empowered retry also gives a hint on the second try. */
+  retryHint?: boolean;
   /** The "focus" spell can be cast once per encounter. */
   focusCast: boolean;
   /** Wrong answers so far (Rubber Duck Plushie forgives the first). */
@@ -243,7 +256,8 @@ export type RunAction =
   | { type: 'questionDone'; questionId: string; result: GradeResult }
   | { type: 'timeout'; leaf: LeafQuestion }
   | { type: 'castSpell'; spellId: string; leaf: LeafQuestion; mode: AnswerMode }
-  | { type: 'retryUsed' }
+  /** A wrong answer was taken back by "retry"; `leaf` is the question being retried. */
+  | { type: 'retryUsed'; leaf?: LeafQuestion }
   | { type: 'endEncounter' }
   | { type: 'eventChoice'; choice: number; bonusCorrect?: boolean }
   | { type: 'leaveNode' }

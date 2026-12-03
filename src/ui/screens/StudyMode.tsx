@@ -19,6 +19,10 @@ import { isSpeechSupported } from '@/core/speech/webSpeech';
 import { QuestionRunner } from '../question/QuestionView';
 import { verdictOf } from '../question/Feedback';
 import { SessionResults } from '../common/SessionResults';
+import { answerInput } from '@/core/progress/fromRun';
+import { reviewWeightNow, useProgress } from '@/store/progress';
+import { ProgressReport } from '../progress/ProgressReport';
+import { ReviewDue } from '../progress/ProfileStrip';
 
 const ALL = '__all__';
 const COUNTS = [5, 10, 20, 0] as const;
@@ -97,6 +101,7 @@ export function StudyMode() {
     return (
       <Summary
         results={summary}
+        session={session ? studySession(session.seed) : null}
         topicName={topicName}
         onAgain={(questions) => {
           setSummary(null);
@@ -132,6 +137,9 @@ export function StudyMode() {
     />
   );
 }
+
+/** Progress session id of a study session. */
+const studySession = (seed: number) => `study:${seed}`;
 
 // ---------------------------------------------------------------------------
 // Setup
@@ -222,7 +230,9 @@ function Setup({
     const rng = createRng();
     const weights = Object.fromEntries(topics.map((t) => [t, 1]));
     const count = s.count || filtered.length;
-    onStart(selectQuestions(filtered, rng, { topicWeights: weights, count }), s.mode);
+    // Questions due for review and new ones come up first; well-known ones less.
+    const weight = reviewWeightNow();
+    onStart(selectQuestions(filtered, rng, { topicWeights: weights, count, weight }), s.mode);
   };
 
   const guilds = index.guilds.filter((g) => g.id !== 'core');
@@ -236,6 +246,11 @@ function Setup({
           reasoning and an interview-ready way to say it.
         </p>
       </div>
+
+      <section className="callout stack study-review" aria-label="Spaced review">
+        <strong className="small">Spaced review</strong>
+        <ReviewDue mode={s.mode} onStart={onStart} />
+      </section>
 
       {entries.length > 0 && (
         <div className="field">
@@ -469,7 +484,13 @@ function Session({
         seed={seed}
         topicName={topicName}
         assists
-        onComplete={(result) => setResults((r) => [...r, { question: q, result }])}
+        onComplete={(result) => {
+          setResults((r) => [...r, { question: q, result }]);
+          void useProgress.getState().recordAnswers([answerInput(q, mode, result)], {
+            session: studySession(seed),
+            earnXp: true,
+          });
+        }}
       />
 
       {done && (
@@ -496,11 +517,14 @@ function Session({
 
 function Summary({
   results,
+  session,
   topicName,
   onAgain,
   onNew,
 }: {
   results: SessionResult[];
+  /** Progress session id, for the XP and mastery report. */
+  session: string | null;
   topicName: (id: string) => string;
   onAgain: (questions: Question[]) => void;
   onNew: () => void;
@@ -509,6 +533,7 @@ function Summary({
   return (
     <div className="screen stack study-summary">
       <h1 className="screen__title">Session results</h1>
+      {session && results.length > 0 && <ProgressReport session={session} />}
       <SessionResults
         entries={results.map((r) => ({
           id: r.question.id,

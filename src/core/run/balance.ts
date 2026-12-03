@@ -35,7 +35,21 @@ export const BALANCE = {
   /** Wrong follow-up answers cost this fraction of a hit. */
   followUpMissHit: 0.5,
 
-  spells: { heal: 8, time: 30, focus: 2, cost: 1 },
+  spells: {
+    heal: 8,
+    time: 30,
+    focus: 2,
+    cost: 1,
+    /** What each mastery rank above Novice adds to the spell. */
+    perRank: { heal: 2, time: 5, crit: 0.25 },
+    /** Empowered (Expert and Master): Focus spells give one more. */
+    empoweredFocus: 1,
+    /** Empowered shields restore this much Composure when they block. */
+    shieldHeal: 5,
+  },
+
+  /** Résumé perks (see data/perks.ts). */
+  perks: { kudos: 15, composure: 5, focus: 1, restHeal: 0.45, mentorFocus: 1 },
 
   /** Soft timer, seconds, per question (one step of a scenario counts as a question). */
   timer: {
@@ -78,11 +92,11 @@ export function difficultyWeights(
   return out;
 }
 
-export const SENIORITY_INFO: Record<Seniority, { name: string; level: number; desc: string }> = {
-  junior: { name: 'Junior', level: 1, desc: 'Mostly ★–★★ questions.' },
-  mid: { name: 'Mid', level: 25, desc: 'Mostly ★★–★★★★.' },
-  senior: { name: 'Senior', level: 50, desc: 'Mostly ★★★–★★★★★.' },
-  staff: { name: 'Staff', level: 75, desc: 'Mostly ★★★★–★★★★★.' },
+export const SENIORITY_INFO: Record<Seniority, { name: string; desc: string }> = {
+  junior: { name: 'Junior', desc: 'Mostly ★–★★ questions.' },
+  mid: { name: 'Mid', desc: 'Mostly ★★–★★★★.' },
+  senior: { name: 'Senior', desc: 'Mostly ★★★–★★★★★.' },
+  staff: { name: 'Staff', desc: 'Mostly ★★★★–★★★★★.' },
 };
 
 /** Stages of the on-site and how many floors each has, by run length. */

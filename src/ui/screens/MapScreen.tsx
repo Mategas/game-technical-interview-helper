@@ -4,7 +4,7 @@ import { bridge } from '@/game/bridge';
 import { BALANCE, NODE_INFO } from '@/core/run/balance';
 import { eventById } from '@/core/run/data/events';
 import { itemById } from '@/core/run/data/items';
-import { mapPosition } from '@/core/run/run';
+import { mapPosition, restHealFor } from '@/core/run/run';
 import type { RunContext, RunState } from '@/core/run/types';
 import type { GradeResult } from '@/core/grading/grade';
 import type { Question } from '@/core/schema/question';
@@ -187,7 +187,7 @@ function CoffeeBreak({ run, ctx }: { run: RunState; ctx: RunContext }) {
   const [result, setResult] = useState<GradeResult | null>(null);
   const review = rest.reviewId ? ctx.pool.find((q) => q.id === rest.reviewId) : null;
   const canReview = run.missed.some((m) => ctx.pool.some((q) => q.id === m));
-  const healPct = Math.round(BALANCE.rewards.restHeal * 100);
+  const healPct = Math.round(restHealFor(run) * 100);
 
   if (review) {
     return (

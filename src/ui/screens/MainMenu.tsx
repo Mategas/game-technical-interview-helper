@@ -2,6 +2,7 @@ import { NODE_INFO } from '@/core/run/balance';
 import { mapPosition } from '@/core/run/run';
 import { isRunOver, screenForRun, useRun } from '@/store/run';
 import { useUi, type Screen } from '@/store/ui';
+import { ProfileStrip } from '../progress/ProfileStrip';
 
 interface Action {
   screen: Screen;
@@ -24,7 +25,11 @@ const ACTIONS: Action[] = [
     desc: 'Defend your take-home or prep a job description.',
   },
   { screen: 'library', name: '▤ Library', desc: 'Your saved and imported question packs.' },
-  { screen: 'grimoire', name: '✦ Grimoire', desc: 'Mastery per topic and questions to review.' },
+  {
+    screen: 'grimoire',
+    name: '✦ Grimoire',
+    desc: 'Your level, mastery per topic, questions to review and achievements.',
+  },
   { screen: 'ai', name: '◎ AI Link', desc: 'Connect your own AI to grade written answers.' },
 ];
 
@@ -40,6 +45,7 @@ export function MainMenu() {
       <p className="menu__comment">
         {'// a roguelite for technical interviews: answer, write or say your way to the offer'}
       </p>
+      <ProfileStrip />
       <div className="menu__actions">
         {resumable && (
           <button

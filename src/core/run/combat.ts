@@ -13,6 +13,8 @@ export interface DamageInput {
   /** Correct answers in a row before this one. */
   streak: number;
   crit: boolean;
+  /** Multiplier of the crit (default ×2; mastery raises it). */
+  critMultiplier?: number;
   items: readonly string[];
   nodeType: NodeType;
 }
@@ -36,7 +38,7 @@ export function damageFor(i: DamageInput): number {
   if (i.nodeType === 'code-review' && i.items.includes('linter')) dmg *= 1.5;
   if (i.nodeType === 'architecture' && i.items.includes('whiteboard-markers')) dmg *= 1.5;
   if (i.role === 'followUp') dmg *= d.followUp;
-  if (i.crit) dmg *= d.crit;
+  if (i.crit) dmg *= i.critMultiplier ?? d.crit;
   return Math.max(1, Math.round(dmg));
 }
 

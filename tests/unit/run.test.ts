@@ -17,7 +17,8 @@ import {
 } from '@/core/run/combat';
 import { castCheck, eliminateTarget, emptyAids, spellCost } from '@/core/run/spells';
 import { drawQuestion } from '@/core/run/questions';
-import { currentQuestion, runReducer, startRun } from '@/core/run/run';
+import { currentQuestion, restHealFor, runReducer, startRun } from '@/core/run/run';
+import { answersFromAction, runSummary } from '@/core/progress/fromRun';
 import { buildRunContext, runTopicWeights } from '@/core/run/setup';
 import { difficultyWeights, STAGES } from '@/core/run/balance';
 import type { RunAction, RunConfig, RunContext, RunState } from '@/core/run/types';
@@ -648,5 +649,82 @@ describe('the panel', () => {
   it("a pack's boss replaces the Bar Raiser", () => {
     const { ctx } = setup({ spells: ['etl-elt'] }, PACK);
     expect(ctx.packBoss?.name).toBe(PACK.meta.boss!.name);
+  });
+});
+
+describe('mastery and perks (M6)', () => {
+  const cast = (s: RunState, ctx: RunContext, spellId: string) => {
+    const leaf = currentQuestion(s, ctx) as LeafQuestion;
+    return runReducer(s, { type: 'castSpell', spellId, leaf, mode: 'choice' }, ctx);
+  };
+
+  it('spells grow with the rank their topic had at the start of the run', () => {
+    const ranks = { sql: 4, airflow: 2, spark: 3, testing: 3 };
+    const { ctx, state } = setup({ length: 'practice', spellRanks: ranks });
+    const base = setup({ length: 'practice' });
+    // Crit (sql): ×3 at Master instead of ×2.
+    const crit = cast(state, ctx, 'sql');
+    expect(crit.encounter!.critPower).toBe(3);
+    const leaf = currentQuestion(state, ctx) as LeafQuestion;
+    // The damage dealt, from the animation cue (HP can't go below 0).
+    const hit = (s: RunState) =>
+      runReducer(
+        s,
+        { type: 'answer', leaf, role: 'main', mode: 'choice', result: RIGHT },
+        ctx,
+      ).encounter!.fx.findLast((f) => f.kind === 'hit')!.amount!;
+    const baseCrit = cast(base.state, base.ctx, 'sql');
+    expect(hit(crit) / hit(baseCrit)).toBeCloseTo(1.5, 1);
+    // Time (airflow): +5 s per rank.
+    expect(cast(state, ctx, 'airflow').encounter!.aids.extraTime).toBe(40);
+    // Eliminate (spark) at Expert removes two wrong options.
+    expect(cast(state, ctx, 'spark').encounter!.aids.eliminated).toHaveLength(2);
+    expect(cast(base.state, base.ctx, 'spark').encounter!.aids.eliminated).toHaveLength(1);
+    // Shield (testing) at Expert restores Composure when it blocks.
+    const hurt = { ...cast(state, ctx, 'testing'), composure: 30 };
+    const blocked = runReducer(
+      hurt,
+      { type: 'answer', leaf, role: 'main', mode: 'choice', result: WRONG },
+      ctx,
+    );
+    expect(blocked.composure).toBe(35);
+    expect(blocked.encounter!.shieldHeal).toBe(0);
+  });
+
+  it('résumé perks change the start of a run, never its map', () => {
+    const perks = ['side-project', 'morning-run', 'good-sleep', 'conference-talk'];
+    const plain = setup({ seed: 77 }).state;
+    const { state } = setup({ seed: 77, perks });
+    expect(state.map).toEqual(plain.map);
+    expect(state.kudos).toBe(15);
+    expect([state.composure, state.maxComposure]).toEqual([60, 60]);
+    expect([state.focus, state.maxFocus]).toEqual([4, 4]);
+    const referred = setup({ seed: 77, perks: ['referral'] }).state;
+    expect(referred.map).toEqual(plain.map);
+    expect(referred.items).toHaveLength(1);
+    expect(restHealFor(state)).toBe(0.3);
+    expect(restHealFor(setup({ perks: ['barista'] }).state)).toBe(0.45);
+  });
+
+  it('tracks every pool question a run answers, and summarises the run', () => {
+    const { ctx, state } = setup({ seed: 5 });
+    const { actions } = simulate(state, ctx, (_l, n) => (n % 4 === 3 ? WRONG : RIGHT));
+    let s = state;
+    let tracked = 0;
+    for (const a of actions) {
+      const next = runReducer(s, a, ctx);
+      tracked += answersFromAction(s, next, a, ctx).length;
+      s = next;
+    }
+    const reviews = actions.filter((a) => a.type === 'reviewDone' || a.type === 'eventChoice');
+    expect(tracked).toBeGreaterThanOrEqual(s.results.length);
+    expect(tracked).toBeLessThanOrEqual(s.results.length + reviews.length);
+    const summary = runSummary(s);
+    expect(summary).toMatchObject({
+      id: s.startedAt,
+      answered: s.results.length,
+      xp: s.xp,
+      outcome: s.status === 'won' ? 'offer' : 'rejected',
+    });
   });
 });

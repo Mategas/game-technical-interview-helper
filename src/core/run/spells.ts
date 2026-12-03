@@ -7,20 +7,84 @@ import { BALANCE } from './balance';
 import { SOFT_SKILLS } from './data/softSkills';
 import type { Aids, Encounter, RunState, SpellDef } from './types';
 
-export const EFFECT_INFO: Record<SpellEffect, { icon: string; desc: string }> = {
-  eliminate: {
-    icon: '✂',
-    desc: 'Removes a wrong option (in your own words: reveals a key point).',
-  },
-  hint: { icon: '💡', desc: 'Shows a hint (or a key point when there is none).' },
-  clarify: { icon: '?', desc: 'Reveals a constraint the interviewer would tell you if asked.' },
-  time: { icon: '⏱', desc: `+${BALANCE.spells.time} seconds on the clock.` },
-  heal: { icon: '♥', desc: `+${BALANCE.spells.heal} Composure.` },
-  shield: { icon: '🛡', desc: 'Blocks the next hit.' },
-  focus: { icon: '✦', desc: `+${BALANCE.spells.focus} Focus, free, once per encounter.` },
-  retry: { icon: '↶', desc: 'Your next wrong answer does not count (not for written answers).' },
-  crit: { icon: '✸', desc: 'Your next correct answer deals double damage.' },
+/** From this mastery rank (Expert) on, a spell gets its empowered effect. */
+export const EMPOWERED_RANK = 3;
+
+/** What a spell does at a mastery rank (0 Novice … 4 Master). */
+export function spellPower(rank: number) {
+  const r = Math.max(0, Math.min(4, Math.floor(rank)));
+  const b = BALANCE.spells;
+  const empowered = r >= EMPOWERED_RANK;
+  return {
+    rank: r,
+    empowered,
+    heal: b.heal + b.perRank.heal * r,
+    time: b.time + b.perRank.time * r,
+    crit: BALANCE.damage.crit + b.perRank.crit * r,
+    focus: b.focus + (empowered ? b.empoweredFocus : 0),
+    shieldHeal: empowered ? b.shieldHeal : 0,
+  };
+}
+
+/** What the effect does, at a mastery rank. */
+export function effectDesc(effect: SpellEffect, rank = 0): string {
+  const p = spellPower(rank);
+  switch (effect) {
+    case 'eliminate':
+      return p.empowered
+        ? 'Removes two wrong options (in your own words: reveals two key points).'
+        : 'Removes a wrong option (in your own words: reveals a key point).';
+    case 'hint':
+      return p.empowered
+        ? 'Shows a hint and reveals a key point.'
+        : 'Shows a hint (or a key point when there is none).';
+    case 'clarify':
+      return p.empowered
+        ? 'Reveals a constraint the interviewer would tell you if asked, and a hint.'
+        : 'Reveals a constraint the interviewer would tell you if asked.';
+    case 'time':
+      return `+${p.time} seconds on the clock.`;
+    case 'heal':
+      return `+${p.heal} Composure.`;
+    case 'shield':
+      return p.empowered
+        ? `Blocks the next hit and restores ${p.shieldHeal} Composure.`
+        : 'Blocks the next hit.';
+    case 'focus':
+      return `+${p.focus} Focus, free, once per encounter.`;
+    case 'retry':
+      return p.empowered
+        ? 'Your next wrong answer does not count, and you get a hint (not for written answers).'
+        : 'Your next wrong answer does not count (not for written answers).';
+    case 'crit':
+      return p.crit === 2
+        ? 'Your next correct answer deals double damage.'
+        : `Your next correct answer deals ×${p.crit} damage.`;
+  }
+}
+
+const ICONS: Record<SpellEffect, string> = {
+  eliminate: '✂',
+  hint: '💡',
+  clarify: '?',
+  time: '⏱',
+  heal: '♥',
+  shield: '🛡',
+  focus: '✦',
+  retry: '↶',
+  crit: '✸',
 };
+
+/** Icon and base (Novice) description of each effect. */
+export const EFFECT_INFO = Object.fromEntries(
+  SPELL_EFFECTS.map((e) => [e, { icon: ICONS[e], desc: effectDesc(e, 0) }]),
+) as Record<SpellEffect, { icon: string; desc: string }>;
+
+/** Mastery rank a spell is cast at in this run: its topic's rank when the run started. */
+export function spellRank(state: Pick<RunState, 'config'>, spell: SpellDef): number {
+  if (spell.soft || !spell.topic) return 0;
+  return state.config.spellRanks?.[spell.topic] ?? 0;
+}
 
 export function emptyAids(leafId: string | null = null): Aids {
   return {

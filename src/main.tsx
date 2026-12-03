@@ -8,6 +8,7 @@ import './styles/theme.css';
 import './styles/question.css';
 import './styles/screens.css';
 import './styles/run.css';
+import './styles/progress.css';
 import { App } from './App';
 
 const root = document.getElementById('root');

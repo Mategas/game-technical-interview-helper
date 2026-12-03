@@ -270,9 +270,17 @@ test.describe('Runs', () => {
       expect(seen, `visited ${room}`).toContain(room);
     }
     await expect(page.getByRole('region', { name: 'Offer letter' })).toBeVisible();
+    // The run's XP and achievements land in your progress, and the run in your history.
+    const report = page.getByRole('region', { name: 'Progress' });
+    await expect(report).toContainText(/\+\d+ XP/);
+    await expect(report.getByRole('list', { name: 'Achievements unlocked' })).toContainText(
+      'Offer Letter',
+    );
     // The run is over: the menu no longer offers to continue it.
     await page.getByRole('button', { name: '⌂ Main menu' }).click();
     await expect(page.getByRole('button', { name: /Continue run/ })).toHaveCount(0);
+    await page.getByRole('group', { name: 'Your profile' }).getByRole('button').click();
+    await expect(page.getByRole('region', { name: 'Recent runs' })).toContainText('Offer');
   });
 
   test('a losing run ends with the résumé on file and the missed questions to review', async ({
