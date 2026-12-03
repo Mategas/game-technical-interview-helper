@@ -1,0 +1,245 @@
+/* Screens added with the AI Link: AI Link, Custom pack, Library and the shared import review. */
+
+/* ---------------- Shared ---------------- */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+.rubric__comment {
+  margin: 2px 0 4px 1.4em;
+}
+/* A checkbox with its text: keep them on one line, the text wrapping beside the box. */
+label.row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+label.row > input[type='checkbox'] {
+  flex: none;
+  margin-top: 0.2em;
+}
+details > summary {
+  cursor: pointer;
+}
+details[open] > summary {
+  margin-bottom: 8px;
+}
+
+.tabs-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.tab-inline {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 6px 14px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.tab-inline:hover {
+  color: var(--text);
+}
+.tab-inline[aria-selected='true'] {
+  color: var(--text);
+  background: var(--panel);
+  border-color: var(--border);
+  border-bottom: 1px solid var(--panel);
+}
+
+/* ---------------- AI Link ---------------- */
+.ai-link {
+  gap: 20px;
+}
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.provider-card:hover {
+  border-color: var(--accent);
+}
+.provider-card[aria-pressed='true'] {
+  border-color: var(--accent-2);
+  background: var(--panel-2);
+  box-shadow: inset 3px 0 0 var(--accent-2);
+}
+.provider-card__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.connected {
+  border-color: var(--good);
+}
+.model-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.connect-form {
+  border-color: var(--accent);
+}
+.connect-form input[type='password'],
+.connect-form input[type='url'] {
+  max-width: 520px;
+}
+
+/* ---------------- Import review and pack preview ---------------- */
+.importer__input,
+.import-review textarea {
+  font-size: 0.8rem;
+}
+.import-review__problems {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  max-height: 220px;
+  overflow: auto;
+}
+.pack-preview .h2 {
+  margin: 0;
+}
+.pack-preview__list {
+  margin: 0;
+  padding-left: 1.6em;
+  max-height: 320px;
+  overflow: auto;
+}
+.pack-preview__list li {
+  padding: 2px 0;
+}
+.glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.glossary__item dt {
+  font-weight: 700;
+  color: var(--accent-2);
+  font-size: 0.85rem;
+}
+.glossary__item dd {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ---------------- Library ---------------- */
+.library__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.library__spacer {
+  flex: 1;
+}
+.library__item--new .pack-preview {
+  border-color: var(--good);
+}
+
+/* ---------------- Custom pack ---------------- */
+.custom-run {
+  gap: 20px;
+}
+.custom-run .h2 {
+  margin: 8px 0 0;
+}
+.custom-run__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+.custom-run__row select {
+  min-width: 240px;
+}
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  text-align: center;
+}
+.dropzone--over {
+  border-color: var(--accent-2);
+  background: var(--panel-2);
+}
+.file-review {
+  gap: 8px;
+}
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--panel-3);
+  font-size: 0.8rem;
+}
+.file-row label {
+  color: var(--text);
+  font-size: inherit;
+  min-width: 0;
+}
+.file-row__path {
+  overflow-wrap: anywhere;
+}
+.file-row__notes {
+  gap: 6px;
+}
+.steps {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.steps > li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}

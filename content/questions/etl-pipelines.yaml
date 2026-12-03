@@ -1,0 +1,74 @@
+topic: etl-pipelines
+questions:
+  - id: etl-pipelines-001
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: this daily load job is **safe to re-run** for the same `run_date`
+      (for example after a partial failure, or during a backfill).
+    writtenPrompt: |
+      Is this daily load job safe to re-run for the same date? Explain why or why not, and
+      how you would make it safe.
+    code:
+      language: python
+      source: |
+        def load_daily_orders(run_date: str) -> None:
+            rows = extract_orders(run_date)
+            warehouse.insert("analytics.orders", rows)
+    answer: false
+    modelAnswer: |
+      No. A plain insert appends, so every re-run duplicates that day's orders. Make the load
+      idempotent: overwrite the `run_date` partition (or delete-then-insert it in one
+      transaction), or `MERGE`/upsert on the order's business key.
+    rubric:
+      - point: Re-running appends duplicates
+        keywords: [duplicate, twice, append]
+      - point: The job should be idempotent
+        keywords: [idempotent, idempotency, same result]
+      - point: Overwrite the partition or delete-insert in a transaction
+        keywords: [overwrite, partition, delete, replace, transaction]
+      - point: Or MERGE / upsert on a key
+        keywords: [merge, upsert, unique key, business key]
+    explanation: |
+      Pipelines fail halfway and get re-run, and backfills replay old dates. If running a job
+      twice gives a different result than running it once, every retry is a data-quality
+      incident waiting to happen.
+    references:
+      - title: Airflow — Best practices (idempotency)
+        url: https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html
+
+  - id: etl-pipelines-002
+    type: ordering
+    difficulty: 2
+    prompt: Put the steps of a safe **incremental load** with a high-watermark in order.
+    writtenPrompt: |
+      Walk me through the steps of a safe incremental load that uses a high-watermark
+      (e.g. an `updated_at` column).
+    items:
+      - Read the last committed high-watermark
+      - Extract rows changed since the watermark, with a small look-back window
+      - Load the extract into a staging table
+      - Run data-quality checks on the staging table
+      - MERGE staging into the target on the business key
+      - Commit the new watermark
+    modelAnswer: |
+      Read the last committed watermark, extract rows changed after it (with a look-back to
+      catch late or clock-skewed updates), land them in staging, validate, MERGE into the
+      target on the business key, and only then advance the watermark. Committing the
+      watermark last means a failure anywhere just re-processes the same window.
+    rubric:
+      - point: Watermark is advanced only after a successful load
+        keywords: [last, after, only then, commit]
+      - point: Look-back window for late updates
+        keywords: [look-back, lookback, overlap, late]
+      - point: MERGE/upsert so overlapping windows don't duplicate
+        keywords: [merge, upsert, dedup]
+      - point: Validate before publishing
+        keywords: [quality, check, validate, staging]
+    explanation: |
+      The look-back window re-reads a few rows you've already loaded, which is only safe
+      because the MERGE is idempotent. Committing the watermark before the load finishes is
+      the classic way to silently lose data.
+    references:
+      - title: dbt — Incremental models
+        url: https://docs.getdbt.com/docs/build/incremental-models

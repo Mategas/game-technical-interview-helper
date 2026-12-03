@@ -1,0 +1,88 @@
+topic: spark
+questions:
+  - id: spark-001
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A join between `events` and `users` takes hours. In the Spark UI, 199 of 200 tasks
+      finish in seconds and one task runs for hours. 40% of events have `user_id = 0`
+      (anonymous). What is the best fix?
+    writtenPrompt: |
+      A Spark join has one task that runs for hours while the others finish in seconds. 40% of
+      the rows share the same key. What is happening and how do you fix it?
+    options:
+      - { text: 'Add more executors' }
+      - { text: 'Handle the skewed key: enable AQE skew-join handling or salt the hot key', correct: true }
+      - { text: 'Call repartition(1) before the join' }
+      - { text: 'Cache the events DataFrame' }
+    modelAnswer: |
+      It's data skew: all rows with `user_id = 0` hash to the same partition, so one task does
+      40% of the work. Turn on Adaptive Query Execution's skew-join handling, or salt the hot
+      key (split it into N sub-keys and replicate the matching side), or process the anonymous
+      rows separately. More executors don't help because the work isn't split.
+    rubric:
+      - point: Identifies data skew on a hot key
+        keywords: [skew, hot key, one partition, uneven]
+      - point: AQE skew join or salting
+        keywords: [aqe, adaptive, salt, salting]
+      - point: Explains why more executors don't help
+        keywords: [executor, not split, single task, one task]
+    explanation: |
+      A shuffle sends every row with the same key to the same partition. Parallelism can't fix a
+      partition that is itself huge; you have to split the key.
+    references:
+      - title: Spark — Performance tuning, Adaptive Query Execution
+        url: https://spark.apache.org/docs/latest/sql-performance-tuning.html
+
+  - id: spark-002
+    type: true_false
+    difficulty: 2
+    prompt: "True or false: `df.filter(df.amount > 0).select('id')` immediately starts a Spark job."
+    writtenPrompt: When does Spark actually execute work? Explain transformations versus actions.
+    answer: false
+    modelAnswer: |
+      False. `filter` and `select` are transformations: Spark only records them in a logical
+      plan. Work starts when an action needs a result, such as `count()`, `collect()` or a
+      write. Laziness lets the optimizer combine and push down operations.
+    rubric:
+      - point: Transformations are lazy
+        keywords: [lazy, plan, transformation]
+      - point: Actions trigger execution
+        keywords: [action, count, collect, write, show]
+      - point: Laziness enables optimisation
+        keywords: [optimi, catalyst, pushdown, push down]
+    explanation: |
+      Many "why is my job slow" mysteries come from not realising that each action re-runs the
+      whole lineage unless you cache or persist.
+    references:
+      - title: Spark — RDD programming guide (transformations and actions)
+        url: https://spark.apache.org/docs/latest/rdd-programming-guide.html
+
+  - id: spark-003
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      Explain the difference between **narrow** and **wide** transformations in Spark, and why
+      it matters for performance.
+    modelAnswer: |
+      In a narrow transformation (map, filter, select) each output partition depends on a
+      single input partition, so it runs in place, pipelined within a stage. A wide
+      transformation (groupBy, join, distinct, repartition) needs data from many partitions,
+      which forces a shuffle: data is written to disk and sent over the network, and a new
+      stage begins. Shuffles are usually the most expensive part of a job, so you reduce data
+      before them, broadcast small tables to avoid them, and watch for skew.
+    rubric:
+      - point: Narrow means one input partition per output partition
+        keywords: [narrow, single partition, one partition, map, filter]
+      - point: Wide requires a shuffle
+        keywords: [wide, shuffle]
+      - point: Shuffles cost disk and network I/O and create stage boundaries
+        keywords: [network, disk, stage, expensive]
+      - point: Mitigations such as filtering early or broadcast joins
+        keywords: [broadcast, filter early, reduce, pre-aggregate]
+    explanation: |
+      Being able to look at a query and predict where the shuffles are is one of the most
+      common senior-level Spark interview signals.
+    references:
+      - title: Spark — RDD programming guide (shuffle operations)
+        url: https://spark.apache.org/docs/latest/rdd-programming-guide.html

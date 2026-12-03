@@ -1,0 +1,368 @@
+# Topic registry. Questions live in content/questions/<topic-id>.yaml.
+# Each topic doubles as a spell: equipping it puts the topic in your run and gives you its effect.
+# Effects: eliminate | hint | clarify | time | heal | shield | focus | retry | crit
+
+guilds:
+  - id: core
+    name: Core
+    description: Fundamentals every engineer is asked about.
+  - id: builders
+    name: Builders
+    description: People who build the product the user touches.
+  - id: data-ai
+    name: Data & AI
+    description: People who move, model and learn from data.
+  - id: infrastructure
+    name: Infrastructure
+    description: People who keep everything running, fast and safe.
+  - id: quality-leadership
+    name: Quality & Leadership
+    description: People who make sure the right thing ships, well.
+
+coreTopics: [cs-fundamentals, git, testing, networking, system-design, behavioral]
+
+topics:
+  # ---------------- Core ----------------
+  - id: cs-fundamentals
+    name: CS Fundamentals
+    guild: core
+    description: Complexity, data structures, algorithms.
+    spell: { name: Big-O Glare, effect: eliminate, flavor: 'You stare at the options until the O(n²) ones flinch.' }
+  - id: git
+    name: Git
+    guild: core
+    description: Branching, merging, rebasing, recovering.
+    spell: { name: git revert, effect: retry, flavor: "Undo your last mistake without rewriting history." }
+  - id: testing
+    name: Testing
+    guild: core
+    description: Unit, integration and end-to-end testing, test design.
+    spell: { name: Red-Green Ward, effect: shield, flavor: "A passing test suite absorbs the next hit." }
+  - id: networking
+    name: Networking
+    guild: core
+    description: HTTP, DNS, TCP/UDP, TLS, load balancing.
+    spell: { name: Keep-Alive, effect: time, flavor: "Hold the connection open a little longer." }
+  - id: system-design
+    name: System Design
+    guild: core
+    description: Scalability, trade-offs, back-of-the-envelope estimation.
+    spell: { name: Whiteboard, effect: hint, flavor: "Draw it out and the answer appears." }
+  - id: behavioral
+    name: Behavioral
+    guild: core
+    description: STAR stories, conflict, ownership, failure.
+    spell: { name: STAR Shield, effect: heal, flavor: 'Situation, Task, Action, Result: composure restored.' }
+
+  # ---------------- Data & AI ----------------
+  - id: sql
+    name: SQL
+    guild: data-ai
+    description: Joins, window functions, aggregation, NULL semantics, query tuning.
+    spell: { name: SELECT Strike, effect: crit, flavor: "Your next correct answer hits twice as hard." }
+  - id: data-modeling
+    name: Data Modeling
+    guild: data-ai
+    description: Dimensional modeling, SCDs, grain, normalisation, Data Vault.
+    spell: { name: Star Schema, effect: hint, flavor: "Facts in the middle, context all around." }
+  - id: etl-pipelines
+    name: ETL/ELT & Pipelines
+    guild: data-ai
+    description: Idempotency, backfills, incremental loads, CDC, late data, schema evolution.
+    spell: { name: Idempotent Rerun, effect: retry, flavor: "Run it again; nothing breaks." }
+  - id: airflow
+    name: Airflow & Orchestration
+    guild: data-ai
+    description: DAGs, scheduling, catchup, retries, sensors, data intervals.
+    spell: { name: Retry with Backoff, effect: time, flavor: 'Wait, then try again: you gain time.' }
+  - id: spark
+    name: Spark
+    guild: data-ai
+    description: Partitions, shuffles, skew, joins, caching, AQE.
+    spell: { name: Partition Split, effect: eliminate, flavor: "Split the problem; discard what does not fit." }
+  - id: streaming
+    name: Kafka & Streaming
+    guild: data-ai
+    description: Partitions, consumer groups, offsets, delivery semantics, windows, watermarks.
+    spell: { name: Offset Rewind, effect: retry, flavor: "Replay from the last committed offset." }
+  - id: dbt
+    name: dbt
+    guild: data-ai
+    description: Models, refs, materialisations, incremental models, tests, snapshots.
+    spell: { name: dbt test, effect: shield, flavor: "A failing test stops bad data before it hits you." }
+  - id: lakehouse
+    name: Lakehouse & Warehouses
+    guild: data-ai
+    description: Columnar formats, partitioning, Iceberg/Delta, file sizing, warehouse internals.
+    spell: { name: Compaction, effect: focus, flavor: "Merge the small files; regain your focus." }
+  - id: data-quality
+    name: Data Quality & Governance
+    guild: data-ai
+    description: Tests, contracts, observability, lineage, PII.
+    spell: { name: Data Contract, effect: clarify, flavor: "The contract tells you what was promised." }
+  - id: python-data
+    name: Python for Data
+    guild: data-ai
+    description: Python idioms, generators, pandas pitfalls, memory, packaging.
+    spell: { name: Generator Breath, effect: focus, flavor: "Lazy evaluation conserves your energy." }
+  - id: cloud-data
+    name: Cloud for Data
+    guild: data-ai
+    description: Object storage, IAM, managed services, cost.
+    spell: { name: Autoscale, effect: heal, flavor: "More capacity appears when you need it." }
+  - id: data-system-design
+    name: Data System Design
+    guild: data-ai
+    description: Designing pipelines and platforms end to end.
+    spell: { name: Lambda or Kappa, effect: hint, flavor: "Pick an architecture; see the path." }
+  - id: statistics
+    name: Statistics
+    guild: data-ai
+    description: Distributions, hypothesis tests, confidence intervals, regression.
+    spell: { name: p < 0.05, effect: eliminate, flavor: "Reject the null option." }
+  - id: experimentation
+    name: Experimentation
+    guild: data-ai
+    description: A/B tests, metrics, power, pitfalls like peeking and novelty effects.
+    spell: { name: Control Group, effect: shield, flavor: "Compare against a baseline; the blow is softened." }
+  - id: analytics
+    name: Analytics & BI
+    guild: data-ai
+    description: Metrics definitions, dashboards, cohort and funnel analysis, storytelling.
+    spell: { name: North Star Metric, effect: clarify, flavor: "Know what really matters." }
+  - id: machine-learning
+    name: Machine Learning
+    guild: data-ai
+    description: Supervised/unsupervised learning, bias-variance, evaluation, features.
+    spell: { name: Cross-Validation, effect: shield, flavor: "Fold the problem five ways; nothing gets through." }
+  - id: deep-learning
+    name: Deep Learning
+    guild: data-ai
+    description: Neural networks, training dynamics, architectures.
+    spell: { name: Backprop, effect: retry, flavor: "Learn from the error and go again." }
+  - id: mlops
+    name: MLOps
+    guild: data-ai
+    description: Training pipelines, feature stores, serving, monitoring, drift.
+    spell: { name: Model Registry, effect: focus, flavor: "Your best version is always one click away." }
+  - id: llm-engineering
+    name: LLM Engineering
+    guild: data-ai
+    description: Prompting, RAG, embeddings, evals, agents, cost and latency.
+    spell: { name: Retrieval, effect: hint, flavor: "Fetch the relevant context before answering." }
+
+  # ---------------- Builders ----------------
+  - id: api-design
+    name: API Design
+    guild: builders
+    description: REST, gRPC, GraphQL, versioning, pagination, idempotency keys.
+    spell: { name: Idempotency Key, effect: retry, flavor: "The same request twice does no harm." }
+  - id: databases
+    name: Databases
+    guild: builders
+    description: Indexes, transactions, isolation levels, replication, NoSQL trade-offs.
+    spell: { name: B-Tree Index, effect: time, flavor: "Look things up faster; buy yourself time." }
+  - id: caching
+    name: Caching
+    guild: builders
+    description: Cache strategies, invalidation, TTLs, CDNs, stampedes.
+    spell: { name: Cache Hit, effect: focus, flavor: "You already know this one." }
+  - id: concurrency
+    name: Concurrency
+    guild: builders
+    description: Threads, async, locks, race conditions, deadlocks.
+    spell: { name: Mutex, effect: shield, flavor: "Only one thing gets to hurt you at a time. Not this one." }
+  - id: distributed-systems
+    name: Distributed Systems
+    guild: builders
+    description: Consistency, consensus, partitions, retries, sagas, CAP.
+    spell: { name: Quorum, effect: eliminate, flavor: "The majority votes one option out." }
+  - id: software-design
+    name: Software Design
+    guild: builders
+    description: OOP, SOLID, design patterns, clean architecture, refactoring.
+    spell: { name: Refactor, effect: hint, flavor: "Rename the variables and the intent becomes clear." }
+  - id: auth
+    name: Auth & Identity
+    guild: builders
+    description: Sessions, OAuth 2.0, OIDC, JWTs, RBAC.
+    spell: { name: Token Refresh, effect: heal, flavor: "A fresh token, a fresh start." }
+  - id: messaging
+    name: Messaging & Queues
+    guild: builders
+    description: Queues, pub/sub, at-least-once, dead-letter queues, outbox pattern.
+    spell: { name: Dead-Letter Queue, effect: shield, flavor: "The failed message lands somewhere safe." }
+  - id: javascript
+    name: JavaScript
+    guild: builders
+    description: Closures, prototypes, event loop, promises, modules.
+    spell: { name: Event Loop, effect: time, flavor: "Defer to the next tick; time stretches." }
+  - id: typescript
+    name: TypeScript
+    guild: builders
+    description: Types, generics, narrowing, utility types.
+    spell: { name: Type Narrowing, effect: eliminate, flavor: "The impossible options become 'never'." }
+  - id: react
+    name: React
+    guild: builders
+    description: Components, hooks, rendering, state, performance.
+    spell: { name: useMemo, effect: focus, flavor: "Do not recompute what you already know." }
+  - id: css-layout
+    name: CSS & Layout
+    guild: builders
+    description: Box model, flexbox, grid, specificity, responsive design.
+    spell: { name: Flexbox, effect: heal, flavor: "Everything finally lines up." }
+  - id: web-performance
+    name: Web Performance
+    guild: builders
+    description: Core Web Vitals, bundling, lazy loading, rendering path.
+    spell: { name: Lazy Load, effect: time, flavor: "Load it later; take your time now." }
+  - id: accessibility
+    name: Accessibility
+    guild: builders
+    description: Semantic HTML, ARIA, keyboard navigation, contrast.
+    spell: { name: Screen Reader, effect: clarify, flavor: "Hear what the question really says." }
+  - id: web-security
+    name: Web Security
+    guild: builders
+    description: XSS, CSRF, CORS, CSP, OWASP Top 10.
+    spell: { name: Content Security Policy, effect: shield, flavor: "Untrusted attacks are blocked." }
+  - id: browser
+    name: Browser Internals
+    guild: builders
+    description: DOM, rendering pipeline, storage, workers.
+    spell: { name: DevTools, effect: hint, flavor: "Inspect the question's internals." }
+  - id: ios
+    name: iOS
+    guild: builders
+    description: Swift, SwiftUI/UIKit, app lifecycle, memory management.
+    spell: { name: SwiftUI Preview, effect: hint, flavor: "See the result before you commit." }
+  - id: android
+    name: Android
+    guild: builders
+    description: Kotlin, Jetpack, lifecycles, coroutines.
+    spell: { name: Coroutine, effect: time, flavor: "Suspend now, resume later." }
+  - id: mobile-architecture
+    name: Mobile Architecture
+    guild: builders
+    description: Offline-first, sync, push, app size, release process.
+    spell: { name: Offline Cache, effect: heal, flavor: "Keep working when the network drops." }
+  - id: game-engines
+    name: Game Engines & Loops
+    guild: builders
+    description: Game loop, ECS, scene graphs, physics steps, engine architecture.
+    spell: { name: Fixed Timestep, effect: time, flavor: "Physics waits for you." }
+  - id: game-math
+    name: Game Math
+    guild: builders
+    description: Vectors, matrices, quaternions, collision detection.
+    spell: { name: Dot Product, effect: eliminate, flavor: "Project away the wrong directions." }
+  - id: graphics
+    name: Graphics & Rendering
+    guild: builders
+    description: Rendering pipeline, shaders, batching, GPU performance.
+    spell: { name: Batch Draw, effect: focus, flavor: "Fewer draw calls, more focus." }
+  - id: c-cpp
+    name: C & C++
+    guild: builders
+    description: Pointers, memory, undefined behaviour, RAII, templates.
+    spell: { name: RAII, effect: shield, flavor: "Resources clean themselves up." }
+  - id: operating-systems
+    name: Operating Systems
+    guild: builders
+    description: Processes, threads, scheduling, virtual memory, syscalls.
+    spell: { name: Context Switch, effect: retry, flavor: "Swap out and try again." }
+  - id: embedded
+    name: Embedded Systems
+    guild: builders
+    description: Interrupts, RTOS, memory constraints, peripherals.
+    spell: { name: Watchdog Timer, effect: heal, flavor: "If you hang, you reboot refreshed." }
+
+  # ---------------- Infrastructure ----------------
+  - id: linux
+    name: Linux
+    guild: infrastructure
+    description: Processes, permissions, filesystems, shell, debugging tools.
+    spell: { name: grep, effect: hint, flavor: "Find the needle in the logs." }
+  - id: containers
+    name: Containers & Docker
+    guild: infrastructure
+    description: Images, layers, Dockerfiles, runtime isolation.
+    spell: { name: Multi-Stage Build, effect: focus, flavor: "Ship only what you need." }
+  - id: kubernetes
+    name: Kubernetes
+    guild: infrastructure
+    description: Pods, deployments, services, probes, scheduling, scaling.
+    spell: { name: Self-Healing, effect: heal, flavor: "The crashed pod comes back. So does your composure." }
+  - id: iac
+    name: Infrastructure as Code
+    guild: infrastructure
+    description: Terraform, state, modules, drift, plans.
+    spell: { name: terraform plan, effect: clarify, flavor: "See exactly what will change before you apply." }
+  - id: ci-cd
+    name: CI/CD
+    guild: infrastructure
+    description: Pipelines, deployment strategies, artifacts, rollbacks.
+    spell: { name: Blue-Green Deploy, effect: retry, flavor: "Switch back to the version that worked." }
+  - id: observability
+    name: Observability
+    guild: infrastructure
+    description: Metrics, logs, traces, SLIs/SLOs, alerting.
+    spell: { name: Distributed Trace, effect: hint, flavor: "Follow the request to the failing span." }
+  - id: incident-response
+    name: Incident Response
+    guild: infrastructure
+    description: On-call, triage, mitigation, postmortems.
+    spell: { name: Mitigate First, effect: shield, flavor: "Stop the bleeding, investigate later." }
+  - id: sre
+    name: Reliability Engineering
+    guild: infrastructure
+    description: SLOs, error budgets, capacity planning, toil, chaos testing.
+    spell: { name: Error Budget, effect: heal, flavor: "You can afford one more mistake." }
+  - id: cloud-architecture
+    name: Cloud Architecture
+    guild: infrastructure
+    description: Compute, storage, networking, regions, managed services, cost.
+    spell: { name: Multi-AZ, effect: shield, flavor: "One zone goes down; you stay up." }
+  - id: security-engineering
+    name: Security Engineering
+    guild: infrastructure
+    description: Threat modeling, cryptography basics, secrets, IAM, AppSec.
+    spell: { name: Threat Model, effect: clarify, flavor: "Ask who the attacker is." }
+  - id: database-administration
+    name: Database Administration
+    guild: infrastructure
+    description: Backups, replication, failover, tuning, migrations.
+    spell: { name: Point-in-Time Recovery, effect: retry, flavor: "Restore to just before the mistake." }
+
+  # ---------------- Quality & Leadership ----------------
+  - id: test-automation
+    name: Test Automation
+    guild: quality-leadership
+    description: Frameworks, flaky tests, test pyramids, contract testing.
+    spell: { name: Flake Hunter, effect: eliminate, flavor: "Remove the option that only fails sometimes." }
+  - id: qa-strategy
+    name: QA Strategy
+    guild: quality-leadership
+    description: Test planning, risk-based testing, exploratory testing.
+    spell: { name: Risk Matrix, effect: clarify, flavor: "Focus on what matters most." }
+  - id: solutions-architecture
+    name: Solutions Architecture
+    guild: quality-leadership
+    description: Requirements, integration, trade-offs, cost, stakeholder communication.
+    spell: { name: Trade-off Matrix, effect: hint, flavor: "Weigh the options side by side." }
+  - id: people-management
+    name: People Management
+    guild: quality-leadership
+    description: 1:1s, feedback, hiring, performance, team health.
+    spell: { name: "1:1", effect: heal, flavor: "A good conversation restores everyone." }
+  - id: delivery
+    name: Delivery & Planning
+    guild: quality-leadership
+    description: Estimation, prioritisation, roadmaps, agile practices.
+    spell: { name: Timebox, effect: time, flavor: "You get a fixed, fair slice of time." }
+  - id: tech-leadership
+    name: Technical Leadership
+    guild: quality-leadership
+    description: Technical strategy, RFCs, mentoring, influencing without authority.
+    spell: { name: RFC, effect: focus, flavor: "Write it down; the team aligns." }
