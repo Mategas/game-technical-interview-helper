@@ -2,39 +2,181 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LeafQuestion } from '@/core/schema/question';
 import type { AnswerMode, PlayerResponse } from '@/core/grading/grade';
 import { RUBRIC_PASS, keywordCoverage, rubricScore } from '@/core/grading/keywordRubric';
+import { gradeWithAi, type AiGrade } from '@/core/grading/aiGrader';
+import { AI_ERROR_HINTS, toAiError } from '@/core/ai/types';
 import { isSpeechSupported, startDictation, type Dictation } from '@/core/speech/webSpeech';
+import { getAiProvider, useAiLink } from '@/store/aiLink';
 import { Markdown } from '../common/Markdown';
+
+/** What an AI grader added to a written answer (kept with the answer for the feedback panel). */
+export interface AiDetails {
+  feedback: string;
+  betterAnswer: string;
+  comments: string[];
+}
+
+export interface AnswerExtra {
+  ai?: AiDetails;
+  /** A follow-up question the AI interviewer asked about this answer. */
+  followUp?: LeafQuestion;
+}
 
 interface Props {
   question: LeafQuestion;
+  /** The prompt as shown to the player (the written prompt in Written/Spoken mode). */
+  prompt: string;
   mode: AnswerMode;
   graded: PlayerResponse | null;
-  onSubmit: (r: PlayerResponse) => void;
+  ai?: AiDetails;
+  /** Let the AI interviewer ask a follow-up (not for follow-ups themselves). */
+  allowFollowUp?: boolean;
+  onSubmit: (r: PlayerResponse, extra?: AnswerExtra) => void;
 }
 
+type Phase =
+  | { name: 'answer' }
+  | { name: 'grading'; controller: AbortController }
+  | { name: 'ai-review'; grade: AiGrade }
+  | { name: 'review'; error?: string };
+
 /**
- * Free-text answer (typed, or dictated in Spoken mode), then keyword-assisted self-grading:
- * rubric points whose keywords appear in the answer are pre-ticked, and the player confirms or
- * adjusts them honestly with the model answer in view.
+ * Free-text answer (typed, or dictated in Spoken mode). With an AI connected, the answer is
+ * graded by the player's own model like an interviewer would; otherwise (or if that fails)
+ * keyword-assisted self-grading pre-ticks the rubric points and the player confirms them
+ * honestly with the model answer in view.
  */
-export function WrittenAnswer({ question, mode, graded, onSubmit }: Props) {
+export function WrittenAnswer({
+  question,
+  prompt,
+  mode,
+  graded,
+  ai,
+  allowFollowUp = true,
+  onSubmit,
+}: Props) {
   const g = graded?.kind === 'rubric' ? graded : null;
   const [text, setText] = useState(g?.text ?? '');
-  const [phase, setPhase] = useState<'answer' | 'review'>('answer');
+  const [phase, setPhase] = useState<Phase>({ name: 'answer' });
   const [covered, setCovered] = useState<boolean[]>(g?.covered ?? []);
+  const aiConfig = useAiLink((s) => s.config);
 
-  const check = () => {
-    setCovered(keywordCoverage(text, question.rubric));
-    setPhase('review');
+  useEffect(
+    () => () => {
+      if (phase.name === 'grading') phase.controller.abort();
+    },
+    [phase],
+  );
+
+  const selfReview = (error?: string, start?: boolean[]) => {
+    setCovered(start ?? keywordCoverage(text, question.rubric));
+    setPhase({ name: 'review', error });
   };
-  const confirm = () => onSubmit({ kind: 'rubric', text, covered, gradedBy: 'self' });
 
-  if (g) return <RubricResult text={g.text} question={question} covered={g.covered} />;
+  const check = async () => {
+    const providerPromise = aiConfig ? getAiProvider() : null;
+    if (!providerPromise || !text.trim()) {
+      selfReview();
+      return;
+    }
+    const controller = new AbortController();
+    setPhase({ name: 'grading', controller });
+    try {
+      const provider = await providerPromise;
+      const grade = await gradeWithAi(provider, aiConfig!.models.grading, question, prompt, text, {
+        allowFollowUp,
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) setPhase({ name: 'ai-review', grade });
+    } catch (e) {
+      const err = toAiError(e);
+      if (err.code === 'aborted') setPhase({ name: 'answer' });
+      else
+        selfReview(
+          `AI grading failed: ${err.message} ${AI_ERROR_HINTS[err.code]} Grade yourself this time.`,
+        );
+    }
+  };
 
-  if (phase === 'review') {
+  const confirmSelf = () => onSubmit({ kind: 'rubric', text, covered, gradedBy: 'self' });
+
+  if (g) return <RubricResult text={g.text} question={question} covered={g.covered} ai={ai} />;
+
+  if (phase.name === 'grading') {
+    return (
+      <div className="stack written">
+        <AnswerQuote text={text} />
+        <div className="row">
+          <span className="spinner" aria-hidden="true" />
+          <span className="muted">The interviewer is reading your answer…</span>
+          <button className="btn btn--ghost btn--small" onClick={() => phase.controller.abort()}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase.name === 'ai-review') {
+    const { grade } = phase;
+    const score = rubricScore(grade.covered);
+    return (
+      <div className="stack written">
+        <AnswerQuote text={text} />
+        <ul className="rubric rubric--result" aria-label="Key points">
+          {question.rubric.map((p, i) => (
+            <li key={i} className={grade.covered[i] ? 'rubric__point--on' : 'rubric__point--off'}>
+              <span aria-hidden="true">{grade.covered[i] ? '✓' : '✗'}</span> {p.point}
+              {grade.comments[i] && (
+                <div className="small dim rubric__comment">{grade.comments[i]}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="small dim">
+          Graded by your AI. If a point was unfairly marked, you can grade it yourself instead.
+        </p>
+        {grade.followUp && (
+          <p className="small muted">
+            The interviewer has a follow-up question for you after this.
+          </p>
+        )}
+        <div className="row q-submit">
+          <span className={`badge ${score >= RUBRIC_PASS ? 'badge--good' : 'badge--bad'}`}>
+            {Math.round(score * 100)}% ·{' '}
+            {score >= RUBRIC_PASS ? 'pass' : `needs ${Math.round(RUBRIC_PASS * 100)}%`}
+          </span>
+          <button className="btn btn--ghost" onClick={() => selfReview(undefined, grade.covered)}>
+            Disagree? Grade it myself
+          </button>
+          <button
+            className="btn btn--primary"
+            autoFocus
+            onClick={() =>
+              onSubmit(
+                { kind: 'rubric', text, covered: grade.covered, gradedBy: 'ai' },
+                {
+                  ai: {
+                    feedback: grade.feedback,
+                    betterAnswer: grade.betterAnswer,
+                    comments: grade.comments,
+                  },
+                  followUp: grade.followUp ?? undefined,
+                },
+              )
+            }
+          >
+            Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase.name === 'review') {
     const score = rubricScore(covered);
     return (
       <div className="stack written">
+        {phase.error && <div className="callout callout--warn small">{phase.error}</div>}
         <AnswerQuote text={text} />
         <div className="callout">
           <div className="callout__title">Model answer</div>
@@ -63,10 +205,10 @@ export function WrittenAnswer({ question, mode, graded, onSubmit }: Props) {
             {Math.round(score * 100)}% ·{' '}
             {score >= RUBRIC_PASS ? 'pass' : `needs ${Math.round(RUBRIC_PASS * 100)}%`}
           </span>
-          <button className="btn btn--ghost" onClick={() => setPhase('answer')}>
+          <button className="btn btn--ghost" onClick={() => setPhase({ name: 'answer' })}>
             ← Edit answer
           </button>
-          <button className="btn btn--primary" onClick={confirm} autoFocus>
+          <button className="btn btn--primary" onClick={confirmSelf} autoFocus>
             Confirm grade
           </button>
         </div>
@@ -89,16 +231,18 @@ export function WrittenAnswer({ question, mode, graded, onSubmit }: Props) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) check();
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) void check();
         }}
         autoFocus={mode !== 'spoken'}
       />
       <div className="row q-submit">
-        <span className="dim small">{wordCount(text)} words</span>
-        <button className="btn btn--ghost" onClick={check}>
+        <span className="dim small">
+          {wordCount(text)} words{aiConfig ? ' · graded by your AI' : ''}
+        </span>
+        <button className="btn btn--ghost" onClick={() => selfReview()}>
           I don&apos;t know, show me
         </button>
-        <button className="btn btn--primary" disabled={!text.trim()} onClick={check}>
+        <button className="btn btn--primary" disabled={!text.trim()} onClick={() => void check()}>
           Check answer
         </button>
       </div>
@@ -123,18 +267,21 @@ function RubricResult({
   text,
   question,
   covered,
+  ai,
 }: {
   text: string;
   question: LeafQuestion;
   covered: boolean[];
+  ai?: AiDetails;
 }) {
   return (
     <div className="stack written">
       <AnswerQuote text={text} />
-      <ul className="rubric rubric--result">
+      <ul className="rubric rubric--result" aria-label="Key points">
         {question.rubric.map((p, i) => (
           <li key={i} className={covered[i] ? 'rubric__point--on' : 'rubric__point--off'}>
             <span aria-hidden="true">{covered[i] ? '✓' : '✗'}</span> {p.point}
+            {ai?.comments[i] && <div className="small dim rubric__comment">{ai.comments[i]}</div>}
           </li>
         ))}
       </ul>

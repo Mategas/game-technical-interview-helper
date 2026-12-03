@@ -38,7 +38,8 @@ export const RubricPoint = z.object({
 
 export const Reference = z.object({
   title: z.string().min(1),
-  url: z.url(),
+  // Packs can come from anyone: only web links, never javascript: or data: URLs.
+  url: z.url({ protocol: /^https?$/, error: 'references must be http(s) links' }),
 });
 
 export const ChoiceOption = z.object({

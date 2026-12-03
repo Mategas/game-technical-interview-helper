@@ -1,25 +1,14 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import { PROVIDER_HOSTS } from './src/core/ai/catalog';
 
 /**
  * Content-Security-Policy for production builds only (Vite's dev server injects inline scripts).
  * connect-src is the allowlist of AI providers the game may talk to, plus localhost for
  * Ollama / LM Studio. Keys never go anywhere else.
  */
-const CONNECT_SRC = [
-  "'self'",
-  'https://api.anthropic.com',
-  'https://api.openai.com',
-  'https://openrouter.ai',
-  'https://generativelanguage.googleapis.com',
-  'https://api.groq.com',
-  'https://api.mistral.ai',
-  'https://api.deepseek.com',
-  'https://api.x.ai',
-  'http://localhost:*',
-  'http://127.0.0.1:*',
-];
+const CONNECT_SRC = ["'self'", ...PROVIDER_HOSTS, 'http://localhost:*', 'http://127.0.0.1:*'];
 
 const CSP = [
   "default-src 'self'",

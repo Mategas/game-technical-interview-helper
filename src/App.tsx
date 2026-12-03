@@ -1,8 +1,14 @@
+import { useEffect } from 'react';
 import { PhaserGame } from '@/game/PhaserGame';
+import { providerInfo } from '@/core/ai/catalog';
+import { useAiLink } from '@/store/aiLink';
 import { SCREENS_WITH_VIEWPORT, useUi, type Screen } from '@/store/ui';
 import { MainMenu } from '@/ui/screens/MainMenu';
 import { ComingSoon } from '@/ui/screens/ComingSoon';
 import { StudyMode } from '@/ui/screens/StudyMode';
+import { AiLink, useOpenRouterCallback } from '@/ui/screens/AiLink';
+import { CustomRun } from '@/ui/screens/CustomRun';
+import { Library } from '@/ui/screens/Library';
 
 const NAV: { screen: Screen; icon: string; label: string }[] = [
   { screen: 'menu', icon: '⌂', label: 'Main menu' },
@@ -35,6 +41,12 @@ function ScreenView({ screen }: { screen: Screen }) {
       return <MainMenu />;
     case 'study':
       return <StudyMode />;
+    case 'ai':
+      return <AiLink />;
+    case 'custom':
+      return <CustomRun />;
+    case 'library':
+      return <Library />;
     default:
       return <ComingSoon title={TAB_NAMES[screen]} />;
   }
@@ -43,6 +55,10 @@ function ScreenView({ screen }: { screen: Screen }) {
 export function App() {
   const screen = useUi((s) => s.screen);
   const go = useUi((s) => s.go);
+  useOpenRouterCallback();
+  useEffect(() => {
+    void useAiLink.getState().hydrate();
+  }, []);
 
   return (
     <div className="app">
@@ -94,9 +110,31 @@ export function App() {
         <span className="statusbar__item">⎇ main</span>
         <span className="statusbar__item">✓ 0 problems</span>
         <span className="statusbar__spacer" />
+        <AiStatus onClick={() => go('ai')} />
         <span className="statusbar__item">UTF-8</span>
         <span className="statusbar__item">TypeScript React</span>
       </footer>
     </div>
+  );
+}
+
+/** Status bar item: which AI (if any) grades and generates. */
+function AiStatus({ onClick }: { onClick: () => void }) {
+  const config = useAiLink((s) => s.config);
+  const label = config
+    ? `◎ ${providerInfo(config.kind).name} · ${config.models.grading || 'no model'}`
+    : '○ No AI: self-grading';
+  return (
+    <button
+      className="statusbar__item statusbar__btn"
+      onClick={onClick}
+      title={
+        config
+          ? 'AI connected. Click to manage.'
+          : 'Connect your own AI for grading and custom runs'
+      }
+    >
+      {label}
+    </button>
   );
 }

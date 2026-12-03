@@ -1,6 +1,7 @@
 import type { LeafQuestion } from '@/core/schema/question';
 import type { GradeResult } from '@/core/grading/grade';
 import { Markdown } from '../common/Markdown';
+import type { AiDetails } from './WrittenAnswer';
 
 export function verdictOf(result: GradeResult): { label: string; tone: 'good' | 'warn' | 'bad' } {
   if (result.correct) return { label: result.score >= 0.999 ? 'Correct' : 'Pass', tone: 'good' };
@@ -13,9 +14,12 @@ export function Feedback({
   question,
   result,
   showModelAnswer = true,
+  ai,
 }: {
   question: LeafQuestion;
   result: GradeResult;
+  /** Feedback from the player's AI, when it graded the answer. */
+  ai?: AiDetails;
   /** Written answers already showed the model answer during self-grading. */
   showModelAnswer?: boolean;
 }) {
@@ -33,6 +37,18 @@ export function Feedback({
           </span>
         ))}
       </header>
+      {ai && (
+        <div className="feedback__section">
+          <div className="feedback__label">Interviewer</div>
+          <Markdown>{ai.feedback}</Markdown>
+        </div>
+      )}
+      {ai?.betterAnswer && (
+        <div className="feedback__section">
+          <div className="feedback__label">Your answer, made stronger</div>
+          <Markdown className="feedback__model">{ai.betterAnswer}</Markdown>
+        </div>
+      )}
       <div className="feedback__section">
         <div className="feedback__label">Why</div>
         <Markdown>{question.explanation}</Markdown>

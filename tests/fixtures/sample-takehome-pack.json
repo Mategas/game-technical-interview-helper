@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "id": "marketplace-orders-takehome",
+    "title": "Marketplace orders pipeline: take-home defense",
+    "description": "Questions about your daily orders pipeline: the upsert, the GMV rebuild, scaling, data quality and the marketplace metrics behind it.",
+    "roles": ["data-engineer"],
+    "seniority": "mid",
+    "source": "ai",
+    "topics": [
+      { "id": "etl-elt", "name": "ETL/ELT" },
+      { "id": "sql", "name": "SQL" },
+      { "id": "airflow", "name": "Airflow" },
+      { "id": "data-quality", "name": "Data Quality" },
+      { "id": "marketplace-metrics", "name": "Marketplace metrics" }
+    ],
+    "glossary": [
+      {
+        "term": "GMV",
+        "definition": "Gross merchandise value: the total value of orders placed through the marketplace, before fees, refunds and costs."
+      },
+      {
+        "term": "Take rate",
+        "definition": "The share of GMV the marketplace keeps as revenue: commission divided by GMV."
+      },
+      {
+        "term": "Net revenue",
+        "definition": "What the marketplace actually earns: commissions on orders that were not refunded or cancelled."
+      },
+      {
+        "term": "Seller category",
+        "definition": "The product category a seller is listed under, used to compare performance across verticals."
+      },
+      {
+        "term": "Refund",
+        "definition": "Money returned to the buyer after the order; the commission on it is usually returned too."
+      },
+      {
+        "term": "Watermark",
+        "definition": "The last updated_at timestamp already processed, so the next run only fetches newer changes."
+      },
+      {
+        "term": "FX snapshot",
+        "definition": "Exchange rates captured once a day and used to convert every order of that day into EUR."
+      }
+    ],
+    "boss": {
+      "name": "The GMV Auditor",
+      "flavor": "Reconciles every euro of your daily_gmv table, refunds included."
+    }
+  },
+  "questions": [
+    {
+      "id": "mop-001",
+      "type": "ordering",
+      "topics": ["etl-elt"],
+      "difficulty": 2,
+      "prompt": "Walk me through one run of your pipeline. Put the steps in the order they happen.",
+      "writtenPrompt": "Walk me through one run of your pipeline, from the API call to the daily_gmv table.",
+      "items": [
+        "Fetch orders updated since the watermark, following the API cursor",
+        "Keep the latest version of each order_id",
+        "Convert amounts to EUR with the FX snapshot",
+        "Upsert into orders_clean",
+        "Delete and rebuild daily_gmv for the affected days"
+      ],
+      "modelAnswer": "The DAG fetches every order updated since the last watermark, paging through the API cursor. I de-duplicate by order_id keeping the latest updated_at, convert amounts to EUR, then upsert into orders_clean. Finally I rebuild daily_gmv only for the order dates touched in this batch.",
+      "rubric": [
+        {
+          "point": "Incremental extract by updated_at watermark",
+          "keywords": ["watermark", "updated since", "incremental"]
+        },
+        {
+          "point": "De-duplicate to the latest version of each order",
+          "keywords": ["latest", "de-duplicate", "dedup"]
+        },
+        {
+          "point": "Upsert, then rebuild only the affected days",
+          "keywords": ["upsert", "affected days", "rebuild"]
+        }
+      ],
+      "explanation": "Interviewers open with a walkthrough to check you can explain your own design end to end, in order, without reading the code."
+    },
+    {
+      "id": "mop-002",
+      "type": "single_choice",
+      "topics": ["sql", "etl-elt"],
+      "difficulty": 3,
+      "prompt": "Your upsert ends with `WHERE orders_clean.updated_at < EXCLUDED.updated_at`. What does that condition protect against?",
+      "writtenPrompt": "Why does your upsert only update a row when the incoming updated_at is newer?",
+      "code": {
+        "language": "sql",
+        "source": "INSERT INTO orders_clean (...)\nVALUES (...)\nON CONFLICT (order_id) DO UPDATE SET\n  amount_eur = EXCLUDED.amount_eur,\n  updated_at = EXCLUDED.updated_at\nWHERE orders_clean.updated_at < EXCLUDED.updated_at"
+      },
+      "options": [
+        {
+          "text": "An older version of an order overwriting a newer one when batches are replayed or arrive out of order",
+          "correct": true
+        },
+        { "text": "Two rows with the same order_id being inserted in the same batch" },
+        { "text": "Refunded orders being counted twice in the daily GMV aggregate" },
+        { "text": "The insert failing when the orders_clean table is empty" }
+      ],
+      "modelAnswer": "It makes the load safe to replay. If I backfill an old interval or batches arrive out of order, an older version of an order can't overwrite the newer one already stored, because the update only happens when the incoming updated_at is more recent.",
+      "rubric": [
+        {
+          "point": "Prevents older versions overwriting newer ones",
+          "keywords": ["older", "overwrite", "newer"]
+        },
+        {
+          "point": "Makes replays and backfills safe",
+          "keywords": ["replay", "backfill", "rerun", "idempotent"]
+        }
+      ],
+      "explanation": "ON CONFLICT already handles duplicates; the WHERE clause adds ordering protection, which matters for late data and reruns.",
+      "followUp": {
+        "id": "mop-002-f",
+        "type": "open_explain",
+        "topics": ["etl-elt"],
+        "difficulty": 3,
+        "prompt": "Two updates to the same order carry the same updated_at. What happens, and is that a problem?",
+        "modelAnswer": "Neither update wins: the second is skipped because its timestamp isn't strictly newer, so I keep whichever arrived first. If the API can emit two versions in the same second, I'd add a version number or sequence from the source as a tie-breaker.",
+        "rubric": [
+          {
+            "point": "The second update with an equal timestamp is ignored",
+            "keywords": ["ignored", "skipped", "strictly"]
+          },
+          {
+            "point": "Use a version or sequence number as a tie-breaker",
+            "keywords": ["version", "sequence", "tie-breaker"]
+          }
+        ],
+        "explanation": "Equal timestamps are a classic edge case of last-write-wins logic."
+      }
+    },
+    {
+      "id": "mop-003",
+      "type": "spot_the_bug",
+      "topics": ["etl-elt"],
+      "difficulty": 2,
+      "prompt": "This is your de-duplication step with one change. Which line now keeps the wrong version of an order?",
+      "writtenPrompt": "In your de-duplication step, how do you make sure you keep the latest version of each order?",
+      "code": {
+        "language": "python",
+        "source": "def clean_orders(raw, fx):\n    df = pd.DataFrame(raw)\n    df = df.sort_values(\"updated_at\")\n    df = df.drop_duplicates(\"order_id\", keep=\"first\")\n    df[\"amount_eur\"] = df[\"amount\"] * df[\"currency\"].map(fx)\n    return df"
+      },
+      "bugLines": [4],
+      "fix": {
+        "options": [
+          { "text": "Use keep=\"last\" after sorting by updated_at ascending", "correct": true },
+          { "text": "Sort by order_id instead of updated_at" },
+          { "text": "Drop the sort, drop_duplicates already keeps the newest" }
+        ]
+      },
+      "modelAnswer": "After sorting by updated_at ascending, keep=\"first\" keeps the oldest version of each order, so refunds and cancellations would be lost. I sort ascending and keep the last row, or sort descending and keep the first.",
+      "rubric": [
+        {
+          "point": "keep=first after an ascending sort keeps the oldest version",
+          "keywords": ["oldest", "first", "ascending"]
+        },
+        {
+          "point": "Keep the last row, or sort descending",
+          "keywords": ["keep last", "last", "descending"]
+        }
+      ],
+      "explanation": "Status changes such as refunds arrive as newer versions of the same order, so keeping the oldest silently drops them."
+    },
+    {
+      "id": "mop-004",
+      "type": "spot_the_bug",
+      "topics": ["sql", "marketplace-metrics"],
+      "difficulty": 3,
+      "prompt": "One line of this version of your daily_gmv query puts orders on the wrong day. Which one?",
+      "writtenPrompt": "Which date do you aggregate daily GMV by, and why does it matter for orders that are updated later?",
+      "code": {
+        "language": "sql",
+        "source": "INSERT INTO daily_gmv (order_date, category, gmv_eur, net_revenue_eur)\nSELECT\n  order_date,\n  category,\n  SUM(amount_eur) AS gmv_eur,\n  SUM(CASE WHEN is_refund THEN 0 ELSE commission_eur END) AS net_revenue_eur\nFROM orders_clean\nWHERE updated_at::date = %(day)s\nGROUP BY order_date, category;"
+      },
+      "bugLines": [8],
+      "modelAnswer": "The filter uses updated_at, so an order placed on Monday and refunded on Wednesday disappears from Monday's rebuild. Daily GMV has to filter on order_date, the day the order was placed, which is also how I chose the affected days to rebuild.",
+      "rubric": [
+        {
+          "point": "Filtering on updated_at moves updated orders to the wrong day",
+          "keywords": ["updated_at", "wrong day", "update date"]
+        },
+        { "point": "Filter and group by order_date", "keywords": ["order_date", "placed"] }
+      ],
+      "explanation": "Event time versus processing time: metrics belong to the business event date, not the day the row last changed."
+    },
+    {
+      "id": "mop-005",
+      "type": "diagram_review",
+      "topics": ["etl-elt"],
+      "difficulty": 2,
+      "prompt": "Here is a diagram of your pipeline with one step drawn wrong. Click the step that doesn't match your design.",
+      "writtenPrompt": "Why does your load step upsert into orders_clean instead of appending each batch?",
+      "diagram": {
+        "mermaid": "flowchart LR\n  A[Partner API] --> B[Extract since watermark]\n  B --> C[Keep latest per order_id]\n  C --> D[Append batch to orders_clean]\n  D --> E[Rebuild daily_gmv for affected days]"
+      },
+      "faultyNodes": ["D"],
+      "modelAnswer": "The load is an upsert on order_id, not an append. Orders change after they are placed, so appending would store several versions of the same order and double count GMV; the upsert keeps exactly one current row per order.",
+      "rubric": [
+        {
+          "point": "Load is an upsert on order_id",
+          "keywords": ["upsert", "on conflict", "merge"]
+        },
+        {
+          "point": "Appending would duplicate orders and double count",
+          "keywords": ["duplicate", "double count", "versions"]
+        }
+      ],
+      "explanation": "Mutable source records need a merge or upsert into the cleaned table; append-only loads belong in a raw history layer."
+    },
+    {
+      "id": "mop-006",
+      "type": "scenario",
+      "topics": ["etl-elt", "airflow"],
+      "difficulty": 4,
+      "prompt": "Your marketplace grows 100 times: about 5 million order updates a day instead of 50,000. The DAG still runs once a day at 02:00 UTC.",
+      "explanation": "Scaling questions check that you know where your own design holds data in memory and which steps are already safe to rerun.",
+      "steps": [
+        {
+          "id": "mop-006-a",
+          "type": "single_choice",
+          "topics": ["etl-elt"],
+          "difficulty": 3,
+          "prompt": "What is most likely to break first?",
+          "writtenPrompt": "At 100 times the volume, what in your current code breaks first?",
+          "options": [
+            {
+              "text": "fetch_orders building one list of every order in memory before transforming",
+              "correct": true
+            },
+            { "text": "The ON CONFLICT upsert, which cannot handle more than a million rows" },
+            { "text": "Airflow's scheduler, which cannot run a daily DAG with retries" },
+            { "text": "The FX snapshot file, which grows with the number of orders" }
+          ],
+          "modelAnswer": "fetch_orders collects every page into one Python list and the transform loads it all into pandas, so memory runs out first. I'd stream pages into chunks or land them in object storage and process them in batches.",
+          "rubric": [
+            {
+              "point": "Everything is held in memory at once",
+              "keywords": ["memory", "one list", "in memory"]
+            },
+            {
+              "point": "Process in chunks or land raw data first",
+              "keywords": ["chunks", "batches", "stream", "object storage"]
+            }
+          ],
+          "explanation": "The upsert and daily rebuild scale with indexes; the unbounded in-memory list is the weak point."
+        },
+        {
+          "id": "mop-006-b",
+          "type": "true_false",
+          "topics": ["airflow", "etl-elt"],
+          "difficulty": 3,
+          "prompt": "If the 02:00 run fails halfway through the load and Airflow retries it, yesterday's GMV ends up double counted.",
+          "answer": false,
+          "modelAnswer": "No. The upsert keeps one row per order and daily_gmv is deleted and rebuilt for each affected day inside the same connection, so a retry produces the same result as a single successful run.",
+          "rubric": [
+            { "point": "The upsert keeps one row per order", "keywords": ["upsert", "one row"] },
+            {
+              "point": "Daily rebuild makes the aggregate idempotent",
+              "keywords": ["rebuild", "idempotent", "delete"]
+            }
+          ],
+          "explanation": "Delete-and-rebuild per partition plus an idempotent upsert is what makes Airflow retries safe."
+        },
+        {
+          "id": "mop-006-c",
+          "type": "open_explain",
+          "topics": ["etl-elt"],
+          "difficulty": 4,
+          "prompt": "How would you change the design for this volume?",
+          "modelAnswer": "I'd land raw API pages in object storage first, partitioned by extraction time, then process them in chunks or with Spark or warehouse SQL instead of pandas. The upsert becomes a MERGE in the warehouse, and I'd run the DAG hourly so each run is smaller and failures are cheaper to retry.",
+          "rubric": [
+            {
+              "point": "Land raw data before transforming",
+              "keywords": ["raw", "land", "object storage", "s3"]
+            },
+            {
+              "point": "Process in chunks or a distributed engine",
+              "keywords": ["chunks", "spark", "warehouse", "distributed"]
+            },
+            {
+              "point": "Smaller, more frequent runs",
+              "keywords": ["hourly", "more frequent", "smaller"]
+            }
+          ],
+          "explanation": "Strong answers keep what already works (idempotent loads) and change only what doesn't scale."
+        }
+      ]
+    },
+    {
+      "id": "mop-007",
+      "type": "multi_choice",
+      "topics": ["data-quality"],
+      "difficulty": 3,
+      "prompt": "Which checks would catch real problems in your daily_gmv table before analysts use it? Select all that apply.",
+      "writtenPrompt": "What data-quality checks would you add on daily_gmv before analysts use it?",
+      "options": [
+        { "text": "take_rate is between 0 and 1 for every row", "correct": true },
+        {
+          "text": "Total GMV for the day reconciles with the sum of orders_clean for that order_date",
+          "correct": true
+        },
+        { "text": "Every currency in orders_clean has a rate in the FX snapshot", "correct": true },
+        { "text": "category is unique across the whole daily_gmv table" },
+        { "text": "gmv_eur is identical to the previous day's value" }
+      ],
+      "modelAnswer": "I'd check that take_rate stays between 0 and 1, that the day's GMV reconciles with orders_clean, and that every currency has an FX rate, because a missing rate turns amounts into nulls and silently lowers GMV.",
+      "rubric": [
+        {
+          "point": "Range check on take_rate",
+          "keywords": ["take rate", "between 0 and 1", "range"]
+        },
+        {
+          "point": "Reconcile totals with the source table",
+          "keywords": ["reconcile", "totals", "orders_clean"]
+        },
+        { "point": "Missing FX rates produce nulls", "keywords": ["fx", "missing rate", "null"] }
+      ],
+      "explanation": "Category repeats every day by design, and GMV naturally changes day to day; the other three catch real failure modes of this pipeline."
+    },
+    {
+      "id": "mop-008",
+      "type": "open_explain",
+      "topics": ["marketplace-metrics"],
+      "difficulty": 3,
+      "prompt": "Your query counts refunded orders in GMV but not in net revenue. Is that right? Explain GMV, net revenue and take rate for this marketplace.",
+      "modelAnswer": "GMV is the total value of orders placed, so including later refunds is a common, defensible definition, but it must be stated. Net revenue is the commission we keep on orders that weren't refunded. Take rate is commission over GMV; since my numerator excludes refunds but my denominator includes them, I'd either report a gross and a net take rate or agree one definition with the business.",
+      "rubric": [
+        {
+          "point": "GMV is the value of orders placed, before refunds",
+          "keywords": ["placed", "gross", "before refunds"]
+        },
+        {
+          "point": "Net revenue is commission on non-refunded orders",
+          "keywords": ["commission", "net", "not refunded"]
+        },
+        {
+          "point": "Take rate mixes net numerator and gross denominator",
+          "keywords": ["take rate", "numerator", "denominator", "inconsistent"]
+        },
+        {
+          "point": "Agree the definition with the business",
+          "keywords": ["definition", "agree", "stakeholders", "business"]
+        }
+      ],
+      "explanation": "In an unfamiliar domain, interviewers check that you understand what your numbers mean and spot definitional inconsistencies.",
+      "clarification": "The finance team reports GMV before refunds, but they want take rate to reflect money actually kept."
+    },
+    {
+      "id": "mop-009",
+      "type": "matching",
+      "topics": ["marketplace-metrics"],
+      "difficulty": 2,
+      "prompt": "Match each marketplace term to its meaning.",
+      "pairs": [
+        { "left": "GMV", "right": "Total value of orders placed through the marketplace" },
+        { "left": "Take rate", "right": "Commission as a share of order value" },
+        { "left": "Net revenue", "right": "Commission kept after refunds" },
+        { "left": "Watermark", "right": "Last updated_at already processed" }
+      ],
+      "modelAnswer": "GMV is the total value of orders placed; take rate is commission divided by that value; net revenue is the commission we keep once refunds are removed; the watermark is the last updated_at my extract already processed.",
+      "rubric": [
+        { "point": "GMV is total order value", "keywords": ["gmv", "total value"] },
+        {
+          "point": "Take rate is commission over GMV",
+          "keywords": ["take rate", "commission", "share"]
+        },
+        { "point": "Net revenue excludes refunds", "keywords": ["net revenue", "refunds"] }
+      ],
+      "explanation": "A quick vocabulary check before the domain questions get harder."
+    },
+    {
+      "id": "mop-010",
+      "type": "open_explain",
+      "topics": ["etl-elt", "data-quality"],
+      "difficulty": 3,
+      "prompt": "What would you improve with more time?",
+      "modelAnswer": "First, convert amounts with the FX rate at order time instead of a daily snapshot, and convert commission too, since it is also in the order currency. I'd load the SQL file by an absolute path from the package so it doesn't depend on the worker's working directory, add tests for the load and the aggregate, and add the data-quality checks on daily_gmv.",
+      "rubric": [
+        {
+          "point": "FX rate at order time, and convert commission too",
+          "keywords": ["fx", "order time", "commission"]
+        },
+        {
+          "point": "Don't depend on the working directory to find the SQL file",
+          "keywords": ["path", "working directory", "relative"]
+        },
+        { "point": "Tests for load and aggregation", "keywords": ["tests", "load", "aggregate"] },
+        {
+          "point": "Data-quality checks before publishing",
+          "keywords": ["data quality", "checks", "validate"]
+        }
+      ],
+      "explanation": "Good answers name concrete, prioritised gaps in their own code rather than generic wishes.",
+      "followUp": {
+        "id": "mop-010-f",
+        "type": "open_explain",
+        "topics": ["marketplace-metrics"],
+        "difficulty": 3,
+        "prompt": "Why does it matter which day's FX rate you use for a refunded order?",
+        "modelAnswer": "If the refund is converted at a different rate from the original order, GMV minus refunds no longer nets to zero in EUR and finance sees phantom gains or losses. I'd convert the refund at the original order's rate, or store both amounts in the original currency.",
+        "rubric": [
+          {
+            "point": "Different rates create phantom differences",
+            "keywords": ["different rate", "phantom", "doesn't net"]
+          },
+          {
+            "point": "Use the original order's rate or keep original currency",
+            "keywords": ["original rate", "original currency"]
+          }
+        ],
+        "explanation": "Currency handling is a frequent source of reconciliation bugs in marketplace data."
+      }
+    }
+  ]
+}

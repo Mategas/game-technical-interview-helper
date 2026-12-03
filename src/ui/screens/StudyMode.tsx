@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useContent } from '@/store/content';
 import { useUi } from '@/store/ui';
+import { useLibrary } from '@/store/library';
+import type { Pack } from '@/core/schema/pack';
+import { Glossary } from '../import/ImportReview';
 import type { ContentIndex } from '@/core/schema/content';
 import {
   QUESTION_TYPES,
@@ -39,10 +42,17 @@ export function StudyMode() {
   const status = useContent((s) => s.status);
   const error = useContent((s) => s.error);
   const loadIndex = useContent((s) => s.loadIndex);
+  const studyPackId = useUi((s) => s.studyPackId);
+  const entries = useLibrary((s) => s.entries);
+  const loadLibrary = useLibrary((s) => s.load);
+  const pack = studyPackId
+    ? (entries.find((e) => e.pack.meta.id === studyPackId)?.pack ?? null)
+    : null;
 
   useEffect(() => {
     void loadIndex();
-  }, [loadIndex]);
+    void loadLibrary();
+  }, [loadIndex, loadLibrary]);
 
   const [session, setSession] = useState<{
     queue: Question[];
@@ -69,7 +79,10 @@ export function StudyMode() {
     );
   }
 
-  const topicName = (id: string) => index.topics.find((t) => t.id === id)?.name ?? id;
+  const topicName = (id: string) =>
+    pack?.meta.topics.find((t) => t.id === id)?.name ??
+    index.topics.find((t) => t.id === id)?.name ??
+    id;
 
   if (summary) {
     return (
@@ -103,7 +116,9 @@ export function StudyMode() {
 
   return (
     <Setup
+      key={pack?.meta.id ?? 'bank'}
       index={index}
+      pack={pack}
       onStart={(queue, mode) => setSession({ queue, mode, seed: Date.now() >>> 0 })}
     />
   );
@@ -115,12 +130,18 @@ export function StudyMode() {
 
 function Setup({
   index,
+  pack,
   onStart,
 }: {
   index: ContentIndex;
+  /** A library pack to study instead of the built-in bank. */
+  pack: Pack | null;
   onStart: (queue: Question[], mode: AnswerMode) => void;
 }) {
   const go = useUi((s) => s.go);
+  const studyPackId = useUi((s) => s.studyPackId);
+  const setStudyPack = useUi((s) => s.setStudyPack);
+  const entries = useLibrary((s) => s.entries);
   const questionsForTopics = useContent((s) => s.questionsForTopics);
   const speech = useMemo(() => isSpeechSupported(), []);
   const [s, setS] = useState<Settings>(() => ({
@@ -131,10 +152,20 @@ function Setup({
     mode: 'choice',
     count: 10,
   }));
-  const [pool, setPool] = useState<Question[] | null>(null);
+  const [bankPool, setPool] = useState<Question[] | null>(null);
+  const pool = pack ? pack.questions : bankPool;
 
-  // Topics on offer for the chosen class, with their question counts.
+  // Topics on offer for the chosen class (or pack), with their question counts.
   const offered = useMemo(() => {
+    if (pack) {
+      return pack.meta.topics
+        .map((t) => ({
+          id: t.id,
+          name: t.name,
+          count: pack.questions.filter((q) => q.topics.includes(t.id)).length,
+        }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    }
     const cls = index.classes.find((c) => c.id === s.classId);
     const ids = cls ? classTopicIds(cls, index) : index.topics.map((t) => t.id);
     return ids
@@ -144,7 +175,7 @@ function Setup({
         count: index.topicStats[id]?.count ?? 0,
       }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [index, s.classId]);
+  }, [index, s.classId, pack]);
 
   const withQuestions = useMemo(
     () => offered.filter((t) => t.count > 0).map((t) => t.id),
@@ -156,12 +187,13 @@ function Setup({
   const topics = s.topics.length ? s.topics : withQuestions;
 
   useEffect(() => {
+    if (pack) return;
     let alive = true;
     void questionsForTopics(withQuestions).then((qs) => alive && setPool(qs));
     return () => {
       alive = false;
     };
-  }, [questionsForTopics, withQuestions]);
+  }, [questionsForTopics, withQuestions, pack]);
 
   const filtered = useMemo(
     () =>
@@ -196,24 +228,58 @@ function Setup({
         </p>
       </div>
 
-      <div className="field">
-        <label htmlFor="study-class">Class</label>
-        <select id="study-class" value={s.classId} onChange={(e) => pickClass(e.target.value)}>
-          <option value={ALL}>All topics</option>
-          {guilds.map((g) => (
-            <optgroup key={g.id} label={g.name}>
-              {index.classes
-                .filter((c) => c.guild === g.id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {index.classReadiness[c.id]?.earlyAccess ? ' (early access)' : ''}
-                  </option>
-                ))}
+      {entries.length > 0 && (
+        <div className="field">
+          <label htmlFor="study-source">Questions from</label>
+          <select
+            id="study-source"
+            value={studyPackId ?? ''}
+            onChange={(e) => setStudyPack(e.target.value || null)}
+          >
+            <option value="">The built-in question bank</option>
+            <optgroup label="Your library">
+              {entries.map((e) => (
+                <option key={e.pack.meta.id} value={e.pack.meta.id}>
+                  {e.pack.meta.title} ({e.pack.questions.length})
+                </option>
+              ))}
             </optgroup>
-          ))}
-        </select>
-      </div>
+          </select>
+        </div>
+      )}
+
+      {pack?.meta.glossary?.length ? (
+        <details className="callout">
+          <summary>
+            <strong>Domain primer</strong>{' '}
+            <span className="small muted">
+              {pack.meta.glossary.length} terms to read before you start
+            </span>
+          </summary>
+          <Glossary glossary={pack.meta.glossary} />
+        </details>
+      ) : null}
+
+      {!pack && (
+        <div className="field">
+          <label htmlFor="study-class">Class</label>
+          <select id="study-class" value={s.classId} onChange={(e) => pickClass(e.target.value)}>
+            <option value={ALL}>All topics</option>
+            {guilds.map((g) => (
+              <optgroup key={g.id} label={g.name}>
+                {index.classes
+                  .filter((c) => c.guild === g.id)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {index.classReadiness[c.id]?.earlyAccess ? ' (early access)' : ''}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      )}
 
       <fieldset className="field">
         <legend>

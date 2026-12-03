@@ -14,6 +14,7 @@ import {
   promptFor,
   stepsOf,
   type InputKind,
+  type Step,
 } from '@/core/question/flow';
 import { Markdown } from '../common/Markdown';
 import { CodeBlock } from '../common/CodeBlock';
@@ -28,12 +29,16 @@ import {
   SpotTheBugInput,
   TrueFalseInput,
 } from './inputs';
-import { WrittenAnswer } from './WrittenAnswer';
+import { WrittenAnswer, type AiDetails, type AnswerExtra } from './WrittenAnswer';
 import { Feedback } from './Feedback';
 
 export interface Answered {
   response: PlayerResponse;
   result: GradeResult;
+  /** Interviewer feedback when an AI graded the answer. */
+  ai?: AiDetails;
+  /** A follow-up the AI interviewer asked about this answer. */
+  followUp?: LeafQuestion;
 }
 
 const STARS = (d: number) => '★'.repeat(d) + '☆'.repeat(5 - d);
@@ -127,6 +132,8 @@ interface LeafProps {
   assists?: boolean;
   eliminated?: readonly number[];
   label?: string;
+  /** Let a connected AI ask a follow-up about a written answer. */
+  allowFollowUp?: boolean;
 }
 
 /** One answerable question: prompt, attachments, the right input for the mode, then feedback. */
@@ -139,16 +146,30 @@ export function LeafView({
   assists,
   eliminated,
   label,
+  allowFollowUp = false,
 }: LeafProps) {
   const kind = inputKindFor(q, mode);
+  const prompt = promptFor(q, kind);
   const order = useMemo(() => displayOrder(q, seed), [q, seed]);
   const graded = answered?.response ?? null;
-  const submit = (response: PlayerResponse) =>
-    onAnswer({ response, result: gradeResponse(q, response) });
+  const submit = (response: PlayerResponse, extra?: AnswerExtra) =>
+    onAnswer({ response, result: gradeResponse(q, response), ...extra });
+
+  const written = (
+    <WrittenAnswer
+      question={q}
+      prompt={prompt}
+      mode={mode}
+      graded={graded}
+      ai={answered?.ai}
+      allowFollowUp={allowFollowUp}
+      onSubmit={submit}
+    />
+  );
 
   let input: React.ReactNode;
   if (kind === 'rubric') {
-    input = <WrittenAnswer question={q} mode={mode} graded={graded} onSubmit={submit} />;
+    input = written;
   } else {
     const common = { order, eliminated, graded, onSubmit: submit };
     switch (q.type) {
@@ -175,14 +196,14 @@ export function LeafView({
         input = <FillBlankInput question={q} {...common} />;
         break;
       default:
-        input = <WrittenAnswer question={q} mode={mode} graded={graded} onSubmit={submit} />;
+        input = written;
     }
   }
 
   return (
     <article className="question stack" data-question-id={q.id} data-input-kind={kind}>
       {label && <div className="question__label">{label}</div>}
-      <Markdown className="question__prompt">{promptFor(q, kind)}</Markdown>
+      <Markdown className="question__prompt">{prompt}</Markdown>
       <Context q={q} kind={kind} />
       {assists && !answered && <Assists q={q} />}
       {/* key: reset input state when the question changes */}
@@ -191,7 +212,10 @@ export function LeafView({
         <Feedback
           question={q}
           result={answered.result}
-          showModelAnswer={answered.response.kind !== 'rubric'}
+          ai={answered.ai}
+          showModelAnswer={
+            answered.response.kind !== 'rubric' || answered.response.gradedBy === 'ai'
+          }
         />
       )}
     </article>
@@ -204,6 +228,8 @@ interface RunnerProps {
   seed: number;
   topicName: (id: string) => string;
   assists?: boolean;
+  /** Let a connected AI interviewer add one follow-up question (default on). */
+  aiFollowUps?: boolean;
   /** Called once, when the last step has been answered. */
   onComplete: (result: GradeResult, steps: Answered[]) => void;
 }
@@ -215,9 +241,12 @@ export function QuestionRunner({
   seed,
   topicName,
   assists,
+  aiFollowUps = true,
   onComplete,
 }: RunnerProps) {
-  const steps = useMemo(() => stepsOf(question), [question]);
+  // Steps can grow: an AI interviewer may add one follow-up after a written answer.
+  const [steps, setSteps] = useState<Step[]>(() => stepsOf(question));
+  const [askedFollowUp, setAskedFollowUp] = useState(false);
   const [answers, setAnswers] = useState<Answered[]>([]);
   const [current, setCurrent] = useState(0);
   const lastRef = useRef<HTMLDivElement>(null);
@@ -226,14 +255,30 @@ export function QuestionRunner({
     if (current > 0) lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [current]);
 
+  const canFollowUp = (i: number) =>
+    aiFollowUps &&
+    !askedFollowUp &&
+    steps[i]!.role !== 'followUp' &&
+    steps[i + 1]?.role !== 'followUp';
+
   const answer = (i: number, a: Answered) => {
     const next = [...answers];
     next[i] = a;
     setAnswers(next);
-    if (i === steps.length - 1)
+    let nextSteps = steps;
+    if (a.followUp && canFollowUp(i)) {
+      nextSteps = [
+        ...steps.slice(0, i + 1),
+        { question: a.followUp, role: 'followUp' },
+        ...steps.slice(i + 1),
+      ];
+      setSteps(nextSteps);
+      setAskedFollowUp(true);
+    }
+    if (i === nextSteps.length - 1)
       onComplete(
         aggregate(
-          steps,
+          nextSteps,
           next.map((a) => a.result),
         ),
         next,
@@ -262,11 +307,12 @@ export function QuestionRunner({
       )}
       {steps.slice(0, current + 1).map((step, i) => {
         const done = answers[i];
-        const label = isScenario
-          ? `Step ${i + 1} of ${steps.length}`
-          : step.role === 'followUp'
+        const label =
+          step.role === 'followUp'
             ? 'Follow-up: the interviewer digs deeper'
-            : undefined;
+            : isScenario
+              ? `Step ${steps.slice(0, i + 1).filter((s) => s.role !== 'followUp').length} of ${steps.filter((s) => s.role !== 'followUp').length}`
+              : undefined;
         return (
           <div
             key={i}
@@ -281,6 +327,7 @@ export function QuestionRunner({
               onAnswer={(a) => answer(i, a)}
               assists={assists}
               label={label}
+              allowFollowUp={canFollowUp(i)}
             />
             {done && i === current && i < steps.length - 1 && (
               <div className="row q-next">
