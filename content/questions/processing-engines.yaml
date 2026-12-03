@@ -1,0 +1,372 @@
+topic: processing-engines
+questions:
+  - id: processing-engines-001
+    type: ordering
+    difficulty: 1
+    prompt: Put the phases of a classic **MapReduce** word count in order.
+    writtenPrompt: Explain how MapReduce counts words across many files, phase by phase.
+    items:
+      - Split the input files across workers
+      - Map each line to (word, 1) pairs
+      - Shuffle and sort, so all pairs for a word reach one reducer
+      - Reduce by summing the counts per word
+      - Write the results to distributed storage
+    modelAnswer: |
+      Input is split; mappers emit key-value pairs; the shuffle groups all values for a key on
+      one reducer (the expensive network step); reducers aggregate; output is written out.
+      Spark, Flink and SQL engines generalise this, but the shuffle is still the costly part.
+    rubric:
+      - point: Map emits key-value pairs
+        keywords: [map, key-value, pair]
+      - point: Shuffle groups by key across the network
+        keywords: [shuffle, group, network]
+      - point: Reduce aggregates per key
+        keywords: [reduce, aggregate, sum]
+    explanation: Understanding the shuffle explains most distributed performance problems.
+    references:
+      - title: Google Research — MapReduce (Dean & Ghemawat, 2004)
+        url: https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/
+
+  - id: processing-engines-002
+    type: matching
+    difficulty: 2
+    prompt: Match each engine to what it is built for.
+    writtenPrompt: |
+      Compare Trino, Apache Flink, Apache Beam, DuckDB, Dask and Ray. What is each one for?
+    pairs:
+      - { left: Trino (Presto), right: Interactive distributed SQL over many sources without owning storage }
+      - { left: Apache Flink, right: Stateful, low-latency stream processing (also batch) }
+      - { left: Apache Beam, right: One pipeline API that runs on Dataflow, Flink or Spark runners }
+      - { left: DuckDB, right: In-process analytical SQL on a single machine }
+      - { left: Dask, right: Scaling pandas and NumPy code across cores or a cluster }
+      - { left: Ray, right: General distributed Python, popular for ML training and batch inference }
+    modelAnswer: |
+      Trino federates SQL across lakes and databases (Athena is built on it). Flink is the
+      reference streaming engine. Beam is an API with portable runners; Dataflow is GCP's
+      managed runner. DuckDB is SQLite-for-analytics. Dask parallelises the PyData stack.
+      Ray schedules arbitrary Python tasks and actors, so it's popular for ML workloads.
+    rubric:
+      - point: Trino = federated interactive SQL
+        keywords: [trino, presto, federat, interactive]
+      - point: Flink = streaming; Beam = portable API
+        keywords: [flink, stream, beam, runner, dataflow]
+      - point: DuckDB = single-node in-process
+        keywords: [duckdb, in-process, single]
+      - point: Dask / Ray = distributed Python
+        keywords: [dask, ray, python, ml]
+    explanation: '"Which engine, and why?" is a common senior DE question.'
+    references:
+      - title: Trino — Documentation
+        url: https://trino.io/docs/current/
+      - title: Apache Beam — Overview
+        url: https://beam.apache.org/documentation/basics/
+      - title: Ray — Overview
+        url: https://docs.ray.io/en/latest/ray-overview/index.html
+
+  - id: processing-engines-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A take-home gives you **30 GB of Parquet** and asks for a handful of aggregations. You
+      have a laptop with 32 GB of RAM. What's a sensible engine?
+    writtenPrompt: When is a single-node engine like DuckDB or Polars a better choice than a Spark cluster?
+    options:
+      - { text: 'DuckDB or Polars: fast, streaming-capable and no cluster to run', correct: true }
+      - { text: 'A 20-node Spark cluster, since anything over 10 GB counts as big data' }
+      - { text: 'pandas with read_parquet() on the whole dataset in one single call' }
+      - { text: 'A Kafka topic with a Flink job that reads the files as a stream' }
+    modelAnswer: |
+      Modern single-node engines handle tens or hundreds of GB of columnar data (larger than
+      memory via streaming/spilling) with no cluster overhead. Spark pays off when data or
+      compute truly exceeds one machine, or when the platform is already Spark. Plain pandas
+      would try to load everything into memory. Say why you chose it in the write-up.
+    rubric:
+      - point: Single-node engines handle this size
+        keywords: [duckdb, polars, single node, single-node]
+      - point: Larger-than-memory via streaming/spilling
+        keywords: [larger than memory, spill, stream, out-of-core]
+      - point: Cluster overhead isn't justified
+        keywords: [overhead, cluster, overkill]
+    explanation: Right-sizing the tool is a skill reviewers notice in take-homes.
+    references:
+      - title: DuckDB — Why DuckDB
+        url: https://duckdb.org/why_duckdb
+
+  - id: processing-engines-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: the same Apache Beam pipeline can run on Google Cloud Dataflow, Apache
+      Flink or Apache Spark by changing the runner, not the pipeline code.
+    writtenPrompt: What is Apache Beam's runner model, and what does Dataflow add?
+    answer: true
+    modelAnswer: |
+      True, in principle: Beam separates the pipeline (PCollections and PTransforms, with
+      unified batch/streaming semantics, windows and triggers) from the runner that executes
+      it. Feature support differs per runner (the capability matrix), so check before
+      relying on it. Dataflow adds a fully managed service with autoscaling and dynamic work
+      rebalancing.
+    rubric:
+      - point: Pipeline separated from runner
+        keywords: [runner, portable, separate]
+      - point: Unified batch/streaming model
+        keywords: [unified, batch, stream, window]
+      - point: Runner capability differences / Dataflow managed
+        keywords: [capability, differ, dataflow, managed, autoscal]
+    explanation: Beam's model (windows, triggers, watermarks) came from Google's Dataflow paper.
+    references:
+      - title: Apache Beam — Runner capability matrix
+        url: https://beam.apache.org/documentation/runners/capability-matrix/
+
+  - id: processing-engines-005
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      When an engine applies a `WHERE` filter inside the storage scan (skipping files or row
+      groups) instead of after reading everything, that's called predicate ____.
+    accepted: [pushdown, push down, push-down]
+    modelAnswer: |
+      Predicate pushdown. Its sibling is projection pushdown (read only the needed columns).
+      Both rely on formats and sources that support them: Parquet statistics, partition
+      metadata, or a database connector that can run the filter remotely.
+    rubric:
+      - point: Names predicate pushdown
+        keywords: [pushdown, push down]
+      - point: Projection pushdown / what enables it
+        keywords: [projection, column, statistic, partition]
+    explanation: Wrapping a column in a function often disables pushdown.
+    references:
+      - title: Trino — Pushdown
+        url: https://trino.io/docs/current/optimizer/pushdown.html
+
+  - id: processing-engines-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      DuckDB, ClickHouse, Velox and Databricks Photon are all described as **vectorised**
+      engines. What does that mean?
+    writtenPrompt: What is vectorised query execution and why is it fast?
+    options:
+      - { text: 'They process batches of column values per operation, using CPU caches and SIMD well', correct: true }
+      - { text: 'They convert every table into embedding vectors before the query engine runs' }
+      - { text: 'They run each query on the GPU and fall back to the CPU only when it is busy' }
+      - { text: 'They process one row at a time, but use many more threads than other engines' }
+    modelAnswer: |
+      Instead of pulling one row at a time through each operator (the classic Volcano model),
+      vectorised engines pass batches of a few thousand values of a column. Tight loops over
+      arrays fit CPU caches, avoid per-row overhead and use SIMD instructions. (The
+      alternative fast approach is code generation, as in Spark's whole-stage codegen.)
+    rubric:
+      - point: Batches of column values per operator
+        keywords: [batch, vector, column, chunk]
+      - point: CPU cache and SIMD efficiency
+        keywords: [cache, simd, cpu]
+      - point: Contrast with row-at-a-time / codegen
+        keywords: [row-at-a-time, volcano, codegen, code generation]
+    explanation: '"Vectorised" in databases has nothing to do with vector databases.'
+    references:
+      - title: DuckDB — Execution format (vectors)
+        url: https://duckdb.org/docs/stable/internals/vector
+
+  - id: processing-engines-007
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      Which ideas from the **Hadoop era** still live on in modern lakehouse stacks? Select all
+      that apply.
+    writtenPrompt: What survives from the Hadoop ecosystem in today's data platforms, and what has been replaced?
+    options:
+      - { text: 'The Hive Metastore as a table catalog (and its API)', correct: true }
+      - { text: 'Hive-style partition folders such as dt=2024-06-01/', correct: true }
+      - { text: 'Columnar file formats like Parquet and ORC', correct: true }
+      - { text: 'Requiring an HDFS NameNode for all storage' }
+      - { text: 'MapReduce as the default engine for SQL queries' }
+    modelAnswer: |
+      Object storage replaced HDFS, and Spark/Trino/warehouses replaced MapReduce, but the
+      Hive Metastore (and Glue, which speaks its API), Hive-style partitioning and the
+      columnar formats born there (Parquet, ORC) are everywhere. Table formats like Iceberg
+      were created to fix Hive tables' problems (directory listing, no atomic commits).
+    rubric:
+      - point: Metastore/catalog survives
+        keywords: [metastore, catalog, glue]
+      - point: Partition layout and columnar formats survive
+        keywords: [partition, parquet, orc]
+      - point: HDFS/MapReduce replaced by object storage and newer engines
+        keywords: [object storage, s3, spark, trino, replaced]
+    explanation: Legacy migrations from Hadoop are still common projects.
+    references:
+      - title: Apache Iceberg — Hive (migrating Hive tables)
+        url: https://iceberg.apache.org/docs/latest/hive-migration/
+
+  - id: processing-engines-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A long Trino ETL query joining two huge tables fails after 40 minutes with "Query
+      exceeded per-node memory limit", and starts from zero on retry. What helps?
+    writtenPrompt: |
+      What are the limits of Trino (or Presto) for large ETL jobs, and what options do you
+      have when a query runs out of memory?
+    options:
+      - { text: 'Enable fault-tolerant execution (task retries, spooling), or move the job to Spark', correct: true }
+      - { text: 'Raise the query timeout to two hours so the join has more time to finish' }
+      - { text: 'Retry the query in a loop until it eventually fits into the available memory' }
+      - { text: 'Remove all of the filters so the planner can choose a better join order' }
+    modelAnswer: |
+      Classic Trino streams data between stages in memory: great for interactive speed, but
+      a big join can exceed memory and a failure restarts the whole query. Fault-tolerant
+      execution (task-level retries with an exchange spooled to storage) makes long ETL
+      viable; otherwise use a batch engine built for spilling and stage retries (Spark), and
+      reduce the join's input with filters or pre-aggregation.
+    rubric:
+      - point: In-memory pipelined execution; whole-query restarts
+        keywords: [in-memory, memory, pipelin, restart]
+      - point: Fault-tolerant execution / spooling
+        keywords: [fault-tolerant, retry, spool, exchange]
+      - point: Spark for heavy batch ETL; shrink inputs
+        keywords: [spark, batch, filter, pre-aggregat]
+    explanation: Interactive engines and batch engines optimise for different failure modes.
+    references:
+      - title: Trino — Fault-tolerant execution
+        url: https://trino.io/docs/current/admin/fault-tolerant-execution.html
+
+  - id: processing-engines-009
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An ML team needs to run **batch inference** of a PyTorch model over 200M images on a
+      GPU cluster, with Python preprocessing. Which engine fits best?
+    writtenPrompt: When would you pick Ray over Spark for a data workload?
+    options:
+      - { text: 'Ray (Ray Data): native Python tasks/actors and GPU scheduling', correct: true }
+      - { text: 'Trino, since it is the fastest engine at scanning large tables' }
+      - { text: 'dbt running on the warehouse, with the model called from a macro' }
+      - { text: 'A single DuckDB process on the largest machine you can rent' }
+    modelAnswer: |
+      Ray schedules Python functions and stateful actors across CPUs and GPUs, so you can
+      keep a model loaded on each GPU and stream batches through it, mixing CPU preprocessing
+      and GPU inference. Spark can do it too (pandas UDFs, GPU scheduling) but is less
+      natural for heterogeneous Python/GPU pipelines. SQL engines aren't built for this.
+    rubric:
+      - point: Python-native distributed tasks/actors
+        keywords: [python, actor, task, ray]
+      - point: GPU scheduling, model loaded once per worker
+        keywords: [gpu, model loaded, actor, heterogeneous]
+      - point: Comparison with Spark
+        keywords: [spark, pandas udf]
+    explanation: Data engineers increasingly build pipelines for ML and LLM workloads.
+    references:
+      - title: Ray Data — Batch inference
+        url: https://docs.ray.io/en/latest/data/batch-inference.html
+
+  - id: processing-engines-010
+    type: true_false
+    difficulty: 1
+    prompt: 'True or false: DuckDB is a database server you must deploy and connect to over the network.'
+    writtenPrompt: What does "in-process database" mean for DuckDB, and where is it useful in data engineering?
+    answer: false
+    modelAnswer: |
+      False. DuckDB is an embedded, in-process library (like SQLite, but for analytics): you
+      `import duckdb` and query Parquet/CSV/JSON files, S3 objects or DataFrames directly.
+      Great for local development, tests, take-homes, small pipelines and data apps. It's not
+      meant for many concurrent writers.
+    rubric:
+      - point: Embedded / in-process library
+        keywords: [embedded, in-process, library, sqlite]
+      - point: Queries files and DataFrames directly
+        keywords: [parquet, csv, dataframe, s3, files]
+      - point: Limits (concurrency, single machine)
+        keywords: [concurren, single, writer]
+    explanation: Using DuckDB in CI to test SQL transformations is a popular pattern.
+    references:
+      - title: DuckDB — Documentation
+        url: https://duckdb.org/docs/stable/
+
+  - id: processing-engines-011
+    type: single_choice
+    difficulty: 5
+    prompt: |
+      A query joins a 5-billion-row `sales` table (partitioned by `store_id`) to `stores`
+      filtered to `region = 'Alentejo'` (12 stores). The engine reads only those 12 stores'
+      partitions of `sales`, although `sales` has no region column. What made that possible?
+    writtenPrompt: What is dynamic filtering (runtime filtering) and how can it prune a large fact table?
+    options:
+      - { text: 'Dynamic filtering of the big scan by the small side’s keys', correct: true }
+      - { text: 'The optimiser rewrote the join as a UNION ALL of twelve separate queries, one per store' }
+      - { text: 'Result caching from an earlier run that happened to ask for exactly the same stores' }
+      - { text: 'A bitmap index on sales.region, which the engine builds automatically on first use' }
+    modelAnswer: |
+      Dynamic (runtime) filtering: the engine builds the small, filtered side first, collects
+      its join keys (12 `store_id`s, or a bloom filter / min-max range) and pushes them into the
+      scan of the big table at runtime, pruning partitions and row groups before the join.
+      Trino, Spark (dynamic partition pruning, runtime filters), Snowflake and others do this.
+    rubric:
+      - point: Build side's keys collected at runtime
+        keywords: [runtime, build side, keys, collect]
+      - point: Pushed into the probe-side scan to prune
+        keywords: [push, scan, prun, partition]
+      - point: Bloom filters / min-max as compact filters
+        keywords: [bloom, min-max, range]
+    explanation: Star-schema queries rely on this heavily, which is why filtering dimensions is cheap.
+    references:
+      - title: Trino — Dynamic filtering
+        url: https://trino.io/docs/current/admin/dynamic-filtering.html
+
+  - id: processing-engines-012
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain how a distributed engine executes
+      `SELECT country, COUNT(DISTINCT user_id) FROM events GROUP BY country` over billions of
+      rows, and where it can go wrong.
+    modelAnswer: |
+      Each worker scans its splits and does a partial aggregation (local hash table per
+      country, with the distinct user ids or partial states). Partial results are shuffled by
+      the group key so each country lands on one worker for the final merge. Risks: skew (one
+      huge country on one worker), memory for exact distincts (each worker keeps sets of ids),
+      and shuffle volume. Mitigations: approximate distinct (HyperLogLog,
+      `APPROX_COUNT_DISTINCT`) when acceptable, two-stage aggregation, salting skewed keys.
+    rubric:
+      - point: Partial aggregation before the shuffle
+        keywords: [partial, local, pre-aggregat, combiner]
+      - point: Shuffle by group key then final merge
+        keywords: [shuffle, by key, final, merge]
+      - point: Exact distinct needs memory; skew
+        keywords: [memory, distinct, skew]
+      - point: Approximate distinct (HLL) or salting
+        keywords: [hyperloglog, hll, approx, salt]
+    explanation: COUNT(DISTINCT) is the most expensive common aggregate.
+    references:
+      - title: BigQuery — HyperLogLog++ functions
+        url: https://cloud.google.com/bigquery/docs/reference/standard-sql/hll_functions
+
+  - id: processing-engines-013
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Your platform has three workloads: nightly 20 TB joins, analysts' ad-hoc SQL over the
+      lake, and a 1-second-latency fraud stream. Which engines would you use, and could one
+      engine do it all?
+    modelAnswer: |
+      Nightly heavy joins: Spark (or the warehouse) with fault-tolerant stages and spilling.
+      Ad-hoc SQL over the lake: Trino/Athena or a warehouse reading Iceberg tables, optimised
+      for interactive latency. Fraud stream: Flink (or Kafka Streams) for stateful
+      low-latency processing. One engine (Spark for batch and micro-batch streaming, or a
+      lakehouse platform) reduces operational burden and skills needed, at the cost of
+      fitting some workloads less well; second-level latency would push me to Flink. A
+      shared table format (Iceberg/Delta) and catalog lets several engines share the data.
+    rubric:
+      - point: Batch engine for heavy joins
+        keywords: [spark, batch, warehouse]
+      - point: Interactive SQL engine for ad hoc
+        keywords: [trino, athena, interactive, warehouse]
+      - point: Streaming engine for low latency
+        keywords: [flink, kafka streams, stream]
+      - point: Trade-off of one engine vs several
+        keywords: [one engine, operational, skills, trade-off]
+      - point: Shared table format/catalog
+        keywords: [iceberg, delta, catalog, shared]
+    explanation: Open table formats made "many engines, one copy of the data" practical.
+    references:
+      - title: Apache Iceberg — Multi-engine support
+        url: https://iceberg.apache.org/multi-engine-support/

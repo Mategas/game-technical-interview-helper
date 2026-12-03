@@ -1,0 +1,362 @@
+topic: dataops
+questions:
+  - id: dataops-001
+    type: single_choice
+    difficulty: 1
+    prompt: Why do data teams keep separate **dev, staging (CI) and prod** environments?
+    writtenPrompt: Why should data pipelines have separate environments, and how do you implement them in a warehouse?
+    options:
+      - { text: 'To test changes on real-shaped data without breaking what consumers read', correct: true }
+      - { text: 'Because cloud warehouses charge less when the same data is stored three times' }
+      - { text: 'So that every engineer gets a private copy of the production database to use' }
+      - { text: 'Because SQL code behaves differently on weekends unless it is isolated first' }
+    modelAnswer: |
+      Changes are built and tested away from production: each developer writes to their own
+      schema (dbt targets), CI builds changed models into a temporary schema, and only merged
+      code runs in prod. Zero-copy clones, deferral to prod tables or sampled data keep dev
+      realistic without copying everything, and dev should not contain raw PII.
+    rubric:
+      - point: Protect consumers from untested changes
+        keywords: [consumer, protect, break, untested]
+      - point: Per-developer / CI schemas or targets
+        keywords: [schema, target, ci, developer]
+      - point: Clones, deferral or sampling for realistic data
+        keywords: [clone, defer, sample]
+    explanation: '"Testing in prod" with shared tables is how dashboards break on a Tuesday afternoon.'
+    references:
+      - title: dbt — Environments
+        url: https://docs.getdbt.com/docs/environments-in-dbt
+
+  - id: dataops-002
+    type: ordering
+    difficulty: 2
+    prompt: Put the steps of the **write-audit-publish** (WAP) pattern in order.
+    writtenPrompt: Explain the write-audit-publish pattern and how you can implement it.
+    items:
+      - Write the new data to a staging table, branch or snapshot
+      - Audit it with data-quality checks
+      - Publish atomically to the production table or view
+      - Notify consumers / record the published version
+    modelAnswer: |
+      Write somewhere consumers can't see (a staging table, an Iceberg branch, a Nessie/lakeFS
+      branch, a dbt build into a temp schema), run checks against it, and only if they pass,
+      publish atomically (swap, fast-forward the branch, `INSERT OVERWRITE`). Failed audits
+      leave production untouched.
+    rubric:
+      - point: Write to an isolated location
+        keywords: [staging, branch, isolated, write]
+      - point: Audit with checks before exposure
+        keywords: [audit, check, test]
+      - point: Atomic publish
+        keywords: [atomic, publish, swap, fast-forward]
+    explanation: WAP is the data equivalent of a blue/green deployment.
+    references:
+      - title: Apache Iceberg — Branching and tagging
+        url: https://iceberg.apache.org/docs/latest/branching/
+
+  - id: dataops-003
+    type: multi_choice
+    difficulty: 2
+    prompt: What belongs in the **CI pipeline** of a dbt/SQL repository? Select all that apply.
+    writtenPrompt: What checks would you run in CI for a data transformation repository?
+    options:
+      - { text: 'SQL linting and formatting (e.g. SQLFluff)', correct: true }
+      - { text: 'Building modified models and their children in a temporary schema', correct: true }
+      - { text: 'Running data and unit tests on what was built', correct: true }
+      - { text: 'Checking contracts / breaking changes against production', correct: true }
+      - { text: 'Writing directly to production tables to save time' }
+      - { text: 'Skipping code review when tests pass' }
+    modelAnswer: |
+      Lint and compile, build only what changed (state:modified+ with defer) into an isolated
+      schema, run tests and unit tests, compare against production (row counts, contracts,
+      data diffs), then require review before merging. CD deploys the merged code to prod.
+    rubric:
+      - point: Lint/compile
+        keywords: [lint, sqlfluff, compile, format]
+      - point: Build changed models in isolation
+        keywords: [modified, isolated, temporary schema, slim]
+      - point: Tests, contracts, data diff
+        keywords: [test, contract, diff]
+      - point: Review before merge
+        keywords: [review, approval]
+    explanation: CI for data should check the data a change produces, not just that SQL compiles.
+    references:
+      - title: SQLFluff — Documentation
+        url: https://docs.sqlfluff.com/en/stable/
+
+  - id: dataops-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: managing warehouses, datasets, buckets and IAM grants with Terraform lets
+      you review exactly what will change before applying it.
+    writtenPrompt: Why manage data infrastructure (warehouses, buckets, permissions) as code?
+    answer: true
+    modelAnswer: |
+      True. `terraform plan` shows the diff between code and reality; changes go through pull
+      requests and review, are reproducible across environments, and drift from manual
+      console edits can be detected. Keep state in a secured remote backend with locking.
+    rubric:
+      - point: Plan shows changes before apply
+        keywords: [plan, diff, before apply]
+      - point: Review, reproducibility, environments
+        keywords: [review, pull request, reproduc, environment]
+      - point: Drift detection / remote state
+        keywords: [drift, state, backend, lock]
+    explanation: Permissions in code are also an audit trail of who granted what.
+    references:
+      - title: Terraform — Documentation
+        url: https://developer.hashicorp.com/terraform/docs
+
+  - id: dataops-005
+    type: fill_blank
+    difficulty: 1
+    prompt: |
+      Defining cloud resources (buckets, warehouses, permissions) in versioned files with tools
+      like Terraform or Pulumi is called infrastructure as ____.
+    accepted: [code, iac]
+    modelAnswer: |
+      Infrastructure as code (IaC): environments are reproducible, changes are reviewed and
+      the history lives in Git.
+    rubric:
+      - point: Names infrastructure as code
+        keywords: [code, iac]
+      - point: Benefits (reproducible, reviewed)
+        keywords: [reproduc, review, git, version]
+    explanation: Clicking in the console doesn't scale past one engineer.
+    references:
+      - title: Terraform — What is Terraform?
+        url: https://developer.hashicorp.com/terraform/intro
+
+  - id: dataops-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A reviewer finds `password="Sup3rS3cret"` in a DAG file. Where should pipeline
+      credentials live?
+    writtenPrompt: How should pipelines handle secrets such as database passwords and API keys?
+    options:
+      - { text: 'In a secrets manager, read at runtime by a narrowly scoped identity', correct: true }
+      - { text: 'In a separate Python file that is listed in .gitignore on every laptop' }
+      - { text: 'Base64-encoded in the DAG file, so that nobody can read the value directly' }
+      - { text: 'In a private Slack channel that only the data team is a member of' }
+    modelAnswer: |
+      Use a secrets manager (AWS Secrets Manager, GCP Secret Manager, Vault, or Airflow's
+      secrets backend backed by one), accessed by the job's identity at runtime, with rotation
+      and audit logs. Better still, avoid static secrets with workload identity where the
+      target supports it. The leaked password must be rotated now: it's in Git history.
+    rubric:
+      - point: Secrets manager / secrets backend
+        keywords: [secrets manager, secret manager, vault, secrets backend]
+      - point: Scoped identity, rotation, audit
+        keywords: [identity, rotat, audit, scoped]
+      - point: Rotate the leaked secret (Git history)
+        keywords: [rotate, history, leaked, revoke]
+    explanation: Base64 is encoding, not encryption.
+    references:
+      - title: Airflow — Secrets backend
+        url: https://airflow.apache.org/docs/apache-airflow/stable/security/secrets/secrets-backend/index.html
+
+  - id: dataops-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Ten Python pipelines share one Airflow worker image and keep breaking each other with
+      conflicting library versions. What is the standard fix?
+    writtenPrompt: Why run pipeline steps in their own containers, and how?
+    options:
+      - { text: 'Package each job as its own pinned container image and run it as an isolated task', correct: true }
+      - { text: 'Upgrade every library to its newest version in the shared image every month' }
+      - { text: 'Install packages at the start of each task with pip install, without pinning' }
+      - { text: 'Merge the ten pipelines into one big DAG so they all share the same versions' }
+    modelAnswer: |
+      Give each job its own image with pinned dependencies (lockfile), built and scanned in
+      CI, and run it with KubernetesPodOperator, a Cloud Run/ECS/Batch job or a Dagster/Argo
+      step. Jobs become reproducible and isolated, the orchestrator stays slim, and upgrades
+      happen per job.
+    rubric:
+      - point: One image per job with pinned dependencies
+        keywords: [image, container, pin, lock]
+      - point: Run as isolated tasks (K8s pod, Cloud Run, ECS)
+        keywords: [kubernetes, pod, cloud run, ecs, isolat]
+      - point: Built in CI; reproducible
+        keywords: [ci, reproduc, build]
+    explanation: Runtime `pip install` makes runs non-reproducible and fragile.
+    references:
+      - title: Airflow — KubernetesPodOperator
+        url: https://airflow.apache.org/docs/apache-airflow-providers-cncf-kubernetes/stable/operators.html
+
+  - id: dataops-008
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      The data on-call engineer gets **150 alerts a week**, one per failed task, most of which
+      auto-recover on retry. What should change?
+    writtenPrompt: How do you design alerting for data pipelines so on-call is sustainable?
+    options:
+      - { text: 'Page only on consumer-facing symptoms, routed to owners', correct: true }
+      - { text: 'Turn all alerts off and rely on stakeholders to report problems when they notice them' }
+      - { text: 'Send every alert to the whole company so that more people can help to look into it' }
+      - { text: 'Add more retries everywhere so that tasks fail far less often in practice' }
+    modelAnswer: |
+      Page only on things needing action now: SLA/freshness breaches for important data
+      products, or tasks failing after all retries. Route alerts to the owning team, include
+      context (lineage, impact, runbook link), send lower-severity issues to a ticket queue,
+      and review noisy alerts regularly. Track alert volume and actionability.
+    rubric:
+      - point: Alert on symptoms / SLA, not every failure
+        keywords: [symptom, sla, freshness, after retries, actionable]
+      - point: Ownership and routing
+        keywords: [owner, route, team]
+      - point: Context and runbooks
+        keywords: [runbook, context, lineage, impact]
+      - point: Severity levels and review of noise
+        keywords: [severity, ticket, noise, review]
+    explanation: SRE alerting principles apply directly to data pipelines.
+    references:
+      - title: Google SRE book — Monitoring distributed systems
+        url: https://sre.google/sre-book/monitoring-distributed-systems/
+
+  - id: dataops-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      You must change the grain of `fct_orders` (a breaking change) used by 12 dashboards and
+      two other teams. How do you deploy it?
+    writtenPrompt: How do you roll out a breaking change to a widely used table?
+    options:
+      - { text: 'Publish fct_orders_v2 alongside v1, migrate consumers, then deprecate and drop v1', correct: true }
+      - { text: 'Change fct_orders in place on a Friday evening when fewer people are working' }
+      - { text: 'Change the table in place and fix the dashboards that turn out to break afterwards' }
+      - { text: 'Keep the old grain forever and add the new columns to the existing table' }
+    modelAnswer: |
+      Treat it like an API change: build a new version in parallel (dbt model versions or a
+      `_v2` table/view), announce it with a migration guide and timeline, help consumers move
+      (lineage shows who), monitor usage of v1, and remove it after the deprecation window.
+    rubric:
+      - point: Versioned table in parallel
+        keywords: [version, v2, parallel, alongside]
+      - point: Communicate and migrate consumers (lineage)
+        keywords: [announce, communicat, migrat, consumer, lineage]
+      - point: Deprecate, monitor usage, remove
+        keywords: [deprecat, usage, remove, sunset]
+    explanation: Data products used by others deserve the same change management as APIs.
+    references:
+      - title: dbt — Model versions
+        url: https://docs.getdbt.com/docs/mesh/govern/model-versions
+
+  - id: dataops-010
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You want to test a risky transformation on the **full production lake** without
+      copying it, and throw the result away if it's wrong. What enables that?
+    writtenPrompt: How can you get Git-like branching for data in a lake or lakehouse?
+    options:
+      - { text: 'Data branching: Iceberg branches, Nessie or lakeFS (or warehouse zero-copy clones)', correct: true }
+      - { text: 'A Git repository that stores a copy of every Parquet file in the data lake' }
+      - { text: 'A second cloud account that receives a full nightly copy of production' }
+      - { text: 'Running the transformation in production and restoring from backup if needed' }
+    modelAnswer: |
+      Data versioning tools create metadata-only branches: lakeFS (object-store level),
+      Nessie (catalog-level, multi-table) and Iceberg branches (table-level). You write to the
+      branch, validate, then merge or discard; production readers never see it. Snowflake and
+      BigQuery clones give similar isolation in warehouses.
+    rubric:
+      - point: Metadata-only branches, no copy
+        keywords: [branch, metadata, no copy, zero-copy]
+      - point: Names a tool
+        keywords: [lakefs, nessie, iceberg, clone]
+      - point: Merge or discard after validation
+        keywords: [merge, discard, validat]
+    explanation: Branching makes WAP and safe experimentation cheap.
+    references:
+      - title: lakeFS — Documentation
+        url: https://docs.lakefs.io/
+      - title: Project Nessie — Documentation
+        url: https://projectnessie.org/
+
+  - id: dataops-011
+    type: matching
+    difficulty: 3
+    prompt: Match each metric to what it tells a data platform team.
+    writtenPrompt: Which metrics would you use to measure how well a data team delivers and operates?
+    pairs:
+      - { left: Deployment frequency, right: How often changes reach production }
+      - { left: Lead time for changes, right: Time from commit to running in production }
+      - { left: Change failure rate, right: Share of deployments that cause an incident or rollback }
+      - { left: Time to restore, right: How quickly a broken pipeline or dataset is fixed }
+      - { left: Data downtime, right: Time a dataset was missing, late or wrong for its consumers }
+    modelAnswer: |
+      The four DORA metrics measure delivery speed and stability; data downtime (number of
+      incidents × time to detect + time to resolve) measures what consumers experience. Track
+      them per data product, look at trends, and use them to justify investments (tests, CI,
+      observability), not to rank people.
+    rubric:
+      - point: DORA metrics
+        keywords: [dora, deployment frequency, lead time, change failure, restore]
+      - point: Data downtime / detection and resolution time
+        keywords: [data downtime, detect, resolve]
+      - point: Use trends to guide investment
+        keywords: [trend, invest, improve]
+    explanation: '"How do you measure your team''s reliability?" is a common senior question.'
+    references:
+      - title: DORA — Software delivery performance metrics
+        url: https://dora.dev/guides/dora-metrics/
+
+  - id: dataops-012
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A pipeline bug published wrong revenue numbers for two days. Write the outline of the
+      **postmortem**.
+    modelAnswer: |
+      Blameless, factual, published to stakeholders. Summary and impact (which data, which
+      consumers, which decisions, for how long). Timeline: change merged, data went wrong,
+      detection, mitigation, fix, backfill. Root cause and contributing factors (why tests
+      and review didn't catch it, why detection took two days). What went well. Action items
+      with owners and dates: e.g. a reconciliation check, a test for the case, faster
+      alerting, a review checklist. Follow up until the items are done.
+    rubric:
+      - point: Blameless and shared
+        keywords: [blameless, shared, stakeholder]
+      - point: Impact and timeline
+        keywords: [impact, timeline, detect, duration]
+      - point: Root cause and contributing factors
+        keywords: [root cause, contributing, why]
+      - point: Action items with owners
+        keywords: [action item, owner, follow up, deadline]
+    explanation: Postmortems are how teams turn incidents into better systems.
+    references:
+      - title: Google SRE book — Postmortem culture
+        url: https://sre.google/sre-book/postmortem-culture/
+
+  - id: dataops-013
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You lead a **data platform team** serving 15 product teams who want to build their own
+      pipelines. What do you build so they move fast without creating chaos?
+    modelAnswer: |
+      A paved road: templates/scaffolding for common pipeline types (ingestion, dbt project,
+      streaming job) with CI/CD, tests, observability and ownership metadata built in;
+      self-service provisioning (datasets, service accounts, schedules) through code or a
+      portal, with guardrails as policy (naming, tagging, PII handling, cost limits);
+      shared orchestration and a catalog with lineage; good docs and office hours. Measure
+      adoption, lead time and incidents, treat the platform as a product with its own
+      roadmap, and keep escape hatches for teams with unusual needs.
+    rubric:
+      - point: Templates / golden paths with best practices built in
+        keywords: [template, golden path, paved road, scaffold]
+      - point: Self-service with guardrails as policy
+        keywords: [self-serv, guardrail, policy, provision]
+      - point: Shared observability, catalog, CI/CD
+        keywords: [observab, catalog, lineage, ci/cd, ci]
+      - point: Platform as a product (metrics, feedback, docs)
+        keywords: [product, adoption, feedback, docs, roadmap]
+      - point: Escape hatches / flexibility
+        keywords: [escape hatch, flexib, exception]
+    explanation: This is platform engineering applied to data; it pairs with data mesh's self-serve principle.
+    references:
+      - title: Martin Fowler — What I talk about when I talk about platforms
+        url: https://martinfowler.com/articles/talk-about-platforms.html

@@ -68,53 +68,107 @@ topics:
   - id: etl-pipelines
     name: ETL/ELT & Pipelines
     guild: data-ai
-    description: Idempotency, backfills, incremental loads, CDC, late data, schema evolution.
+    description: Idempotency, backfills, incremental loads, late data, schema evolution, ETL vs ELT.
     spell: { name: Idempotent Rerun, effect: retry, flavor: "Run it again; nothing breaks." }
   - id: airflow
-    name: Airflow & Orchestration
+    name: Orchestration
     guild: data-ai
-    description: DAGs, scheduling, catchup, retries, sensors, data intervals.
+    description: >-
+      Airflow, Dagster, Prefect, Cloud Composer, Cloud Scheduler and Workflows, Step Functions,
+      Argo: DAGs, assets, scheduling, backfills, retries, sensors and event-driven triggers.
     spell: { name: Retry with Backoff, effect: time, flavor: 'Wait, then try again: you gain time.' }
   - id: spark
     name: Spark
     guild: data-ai
-    description: Partitions, shuffles, skew, joins, caching, AQE.
+    description: Partitions, shuffles, skew, joins, caching, AQE, memory, Structured Streaming.
     spell: { name: Partition Split, effect: eliminate, flavor: "Split the problem; discard what does not fit." }
   - id: streaming
     name: Kafka & Streaming
     guild: data-ai
-    description: Partitions, consumer groups, offsets, delivery semantics, windows, watermarks.
+    description: >-
+      Kafka, Kinesis, Pub/Sub, Pulsar, Flink: partitions, consumer groups, offsets, delivery
+      semantics, windows, watermarks, stateful processing.
     spell: { name: Offset Rewind, effect: retry, flavor: "Replay from the last committed offset." }
   - id: dbt
-    name: dbt
+    name: dbt & SQL Transformation
     guild: data-ai
-    description: Models, refs, materialisations, incremental models, tests, snapshots.
+    description: >-
+      dbt models, refs, materialisations, incremental models, tests, snapshots, macros; SQLMesh
+      and Dataform.
     spell: { name: dbt test, effect: shield, flavor: "A failing test stops bad data before it hits you." }
   - id: lakehouse
-    name: Lakehouse & Warehouses
+    name: Lakehouse & Table Formats
     guild: data-ai
-    description: Columnar formats, partitioning, Iceberg/Delta, file sizing, warehouse internals.
+    description: >-
+      Parquet, ORC, Avro; Iceberg, Delta Lake, Hudi; partitioning, file sizing, compaction, time
+      travel, catalogs.
     spell: { name: Compaction, effect: focus, flavor: "Merge the small files; regain your focus." }
   - id: data-quality
-    name: Data Quality & Governance
+    name: Data Quality & Observability
     guild: data-ai
-    description: Tests, contracts, observability, lineage, PII.
+    description: >-
+      Tests, data contracts, Great Expectations, Soda, anomaly detection, freshness SLAs,
+      incident handling.
     spell: { name: Data Contract, effect: clarify, flavor: "The contract tells you what was promised." }
   - id: python-data
     name: Python for Data
     guild: data-ai
-    description: Python idioms, generators, pandas pitfalls, memory, packaging.
+    description: Python idioms, generators, pandas, Polars, PyArrow, memory, testing, packaging.
     spell: { name: Generator Breath, effect: focus, flavor: "Lazy evaluation conserves your energy." }
   - id: cloud-data
-    name: Cloud for Data
+    name: Cloud Data Platforms
     guild: data-ai
-    description: Object storage, IAM, managed services, cost.
+    description: >-
+      AWS, GCP and Azure data services, Databricks, object storage, IAM, networking, cost
+      control.
     spell: { name: Autoscale, effect: heal, flavor: "More capacity appears when you need it." }
   - id: data-system-design
     name: Data System Design
     guild: data-ai
     description: Designing pipelines and platforms end to end.
     spell: { name: Lambda or Kappa, effect: hint, flavor: "Pick an architecture; see the path." }
+  - id: data-warehouses
+    name: Cloud Warehouses
+    guild: data-ai
+    description: >-
+      Snowflake, BigQuery, Redshift, ClickHouse, Synapse: MPP, clustering, pruning,
+      concurrency, materialised views, cost.
+    spell: { name: Partition Pruning, effect: eliminate, flavor: "Skip every block that can't hold the answer." }
+  - id: data-ingestion
+    name: Ingestion & CDC
+    guild: data-ai
+    description: >-
+      Change data capture, Debezium, Kafka Connect, Fivetran, Airbyte, API and file
+      extraction, reverse ETL.
+    spell: { name: Change Data Capture, effect: hint, flavor: "Read the log; see exactly what changed." }
+  - id: processing-engines
+    name: Query & Processing Engines
+    guild: data-ai
+    description: >-
+      Flink, Beam and Dataflow, Trino and Athena, DuckDB, Polars, Dask, Ray, Hive and
+      MapReduce: how engines execute and when to pick which.
+    spell: { name: Predicate Pushdown, effect: time, flavor: "Filter at the source; finish sooner." }
+  - id: data-governance
+    name: Data Governance & Privacy
+    guild: data-ai
+    description: >-
+      Catalogs, lineage, OpenLineage, access control, masking, PII, GDPR, retention,
+      ownership.
+    spell: { name: Column Mask, effect: shield, flavor: "The sensitive part of the blow is redacted." }
+  - id: data-architecture
+    name: Data Architecture & Paradigms
+    guild: data-ai
+    description: >-
+      Warehouse vs lake vs lakehouse, medallion, Lambda and Kappa, data mesh, data fabric,
+      semantic layers, data products, OLTP vs OLAP.
+    spell: { name: Medallion Layers, effect: heal, flavor: "Bronze, silver, gold: each layer restores a little." }
+  - id: dataops
+    name: DataOps & Platform
+    guild: data-ai
+    description: >-
+      CI/CD for data, environments, write-audit-publish, data versioning, Terraform,
+      containers for jobs, secrets, FinOps, on-call.
+    spell: { name: Write-Audit-Publish, effect: clarify, flavor: "Audit before you publish: read the fine print." }
   - id: statistics
     name: Statistics
     guild: data-ai

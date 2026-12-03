@@ -29,3 +29,350 @@ questions:
     references:
       - title: dbt — Data tests
         url: https://docs.getdbt.com/docs/build/data-tests
+
+  - id: data-quality-002
+    type: matching
+    difficulty: 1
+    prompt: Match each data-quality dimension to an example check.
+    writtenPrompt: |
+      Name the common dimensions of data quality (completeness, uniqueness, validity,
+      timeliness, consistency, accuracy) and give a check for each.
+    pairs:
+      - { left: Completeness, right: Required columns are not null; expected rows all arrived }
+      - { left: Uniqueness, right: No two rows share an order_id }
+      - { left: Validity, right: Status is one of the allowed values; emails match a pattern }
+      - { left: Timeliness, right: Data for yesterday is available by 07:00 }
+      - { left: Consistency, right: Order totals equal the sum of their line items }
+      - { left: Accuracy, right: Values match the real world or the system of record }
+    modelAnswer: |
+      Completeness (nulls, missing rows), uniqueness (keys), validity (types, ranges, allowed
+      values), timeliness (freshness), consistency (agreement between related data) and
+      accuracy (matches reality, often checked by reconciliation against a source of truth).
+    rubric:
+      - point: Names several dimensions
+        keywords: [completeness, uniqueness, validity, timeliness, consistency, accuracy]
+      - point: Gives a concrete check for each
+        keywords: [not null, unique, accepted, fresh, reconcil]
+    explanation: Accuracy is the hardest to test automatically; it usually needs an external reference.
+    references:
+      - title: Great Expectations — Documentation
+        url: https://docs.greatexpectations.io/docs/home/
+
+  - id: data-quality-003
+    type: single_choice
+    difficulty: 2
+    prompt: What is a **data contract**?
+    writtenPrompt: What is a data contract, what goes in one, and how is it enforced?
+    options:
+      - { text: 'A versioned producer–consumer agreement on schema, meaning and SLAs', correct: true }
+      - { text: 'A legal document signed with the vendor that sells you a SaaS data tool' }
+      - { text: 'A dbt test that checks that a column is not null on every run of the model' }
+      - { text: 'A list of which people are allowed to query which tables in the warehouse' }
+    modelAnswer: |
+      A data contract is an explicit agreement between the team producing data (often an
+      application team) and its consumers: schema and types, meaning of fields, quality rules,
+      freshness SLA, ownership, and how changes are versioned. It's enforced in CI (schema
+      checks on the producer's code), at ingestion (schema registry, validation) and with
+      tests, so breaking changes are caught before they hit pipelines.
+    rubric:
+      - point: Agreement between producer and consumer
+        keywords: [producer, consumer, agreement, owner]
+      - point: Schema, semantics, quality and SLAs
+        keywords: [schema, semantic, sla, quality, freshness]
+      - point: Enforced in CI / ingestion, versioned changes
+        keywords: [ci, enforce, version, registry, breaking]
+    explanation: Contracts move quality "left", to where data is created.
+    references:
+      - title: Open Data Contract Standard
+        url: https://bitol-io.github.io/open-data-contract-standard/latest/
+
+  - id: data-quality-004
+    type: true_false
+    difficulty: 2
+    prompt: 'True or false: testing only the final mart tables is enough to catch data-quality problems.'
+    writtenPrompt: Where in a pipeline should data-quality checks run, and why not only at the end?
+    answer: false
+    modelAnswer: |
+      False. Test at the boundaries: sources on arrival (freshness, schema, volume), key
+      transformations (uniqueness after joins, fan-out), and marts (business rules). Catching
+      issues at the source makes them cheaper to fix and easier to attribute, and stops bad
+      data before it spreads to every downstream model.
+    rubric:
+      - point: Test at sources/ingestion
+        keywords: [source, ingestion, arrival, early]
+      - point: Test intermediate transformations
+        keywords: [transform, join, intermediate]
+      - point: Cheaper and easier to attribute early
+        keywords: [cheaper, attribute, root cause, spread]
+    explanation: '"Shift left": the earlier a check runs, the smaller the blast radius.'
+    references:
+      - title: dbt — Data tests
+        url: https://docs.getdbt.com/docs/build/data-tests
+
+  - id: data-quality-005
+    type: matching
+    difficulty: 3
+    prompt: Match each data-quality / observability tool to its approach.
+    writtenPrompt: |
+      Compare Great Expectations, Soda, dbt tests, Elementary and Monte Carlo. How would
+      you choose between rule-based tests and observability tools?
+    pairs:
+      - { left: Great Expectations, right: Python library of declarative expectation suites with generated docs }
+      - { left: Soda, right: Checks written in a YAML language (SodaCL) run against many data sources }
+      - { left: dbt tests, right: SQL assertions that run as part of the transformation DAG }
+      - { left: Elementary, right: dbt-native observability that stores test results and detects anomalies }
+      - { left: Monte Carlo, right: SaaS observability that learns normal behaviour across the whole stack }
+    modelAnswer: |
+      Rule-based tools (Great Expectations, Soda, dbt tests) check what you know to test.
+      Observability tools (Monte Carlo, Elementary, cloud-native options) learn baselines for
+      freshness, volume, schema and distributions to catch unknown unknowns, and add lineage
+      for impact analysis. Most teams combine explicit tests for critical rules with
+      monitoring for everything else.
+    rubric:
+      - point: Rule-based tests catch known issues
+        keywords: [rule, known, explicit, assert]
+      - point: Observability learns baselines for unknowns
+        keywords: [anomal, baseline, learn, unknown]
+      - point: Combine both
+        keywords: [combine, both, together]
+    explanation: Tool names change; the rule-based vs anomaly-based split is what to remember.
+    references:
+      - title: Soda — Documentation
+        url: https://docs.soda.io/
+      - title: Elementary — Documentation
+        url: https://docs.elementary-data.com/
+
+  - id: data-quality-006
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      Which of these are commonly called the **pillars of data observability**? Select all
+      that apply.
+    writtenPrompt: What are the main signals of data observability, and what failure does each one catch?
+    options:
+      - { text: Freshness, correct: true }
+      - { text: Volume, correct: true }
+      - { text: Schema, correct: true }
+      - { text: Distribution, correct: true }
+      - { text: Lineage, correct: true }
+      - { text: CPU utilisation of the warehouse }
+      - { text: Number of dashboards per team }
+    modelAnswer: |
+      Freshness (is it late?), volume (too few/many rows?), schema (did columns change?),
+      distribution (null rate, value ranges, category mix shifted?) and lineage (what's
+      upstream and who's affected downstream?). Infrastructure metrics like CPU belong to
+      platform monitoring, not data observability.
+    rubric:
+      - point: Freshness and volume
+        keywords: [fresh, volume, row count]
+      - point: Schema and distribution
+        keywords: [schema, distribution, null rate]
+      - point: Lineage for impact analysis
+        keywords: [lineage, impact, downstream]
+    explanation: Distribution checks catch the scary failures where the pipeline "succeeds" with wrong data.
+    references:
+      - title: Monte Carlo — What is data observability?
+        url: https://www.montecarlodata.com/blog-what-is-data-observability/
+
+  - id: data-quality-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A row-count check on daily signups alerts **every Saturday and Sunday** because weekends
+      are always 40% lower. How do you fix the check?
+    writtenPrompt: How do you design a volume anomaly check that doesn't fire on normal seasonality?
+    options:
+      - { text: 'Compare to a baseline for the same weekday (or a seasonal model) with a tolerance', correct: true }
+      - { text: 'Turn the check off on weekends, since signups on those days rarely matter' }
+      - { text: 'Lower the threshold to 50% of the weekly average for every day of the week' }
+      - { text: 'Only alert if the check has failed on three or more consecutive days in a row' }
+    modelAnswer: |
+      The baseline is wrong, not the data. Compare with the same weekday over recent weeks (or
+      a model with weekly seasonality and holidays), and alert when outside a band (e.g.
+      ±3 standard deviations or a percentage). A flat lower threshold or disabled weekends
+      would miss real drops.
+    rubric:
+      - point: Seasonal (same-weekday) baseline
+        keywords: [weekday, seasonal, same day, baseline]
+      - point: Tolerance band / statistical threshold
+        keywords: [band, standard deviation, tolerance, threshold]
+      - point: Avoid alert fatigue without hiding real issues
+        keywords: [fatigue, false positive, miss]
+    explanation: Noisy alerts get muted, and then the real incident is missed.
+    references:
+      - title: Elementary — Anomaly detection tests
+        url: https://docs.elementary-data.com/data-tests/anomaly-detection-tests/volume-anomalies
+
+  - id: data-quality-008
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Rows that fail validation are often written to a separate ____ table (or dead-letter
+      location) instead of being loaded or silently dropped.
+    accepted: [quarantine, quarantined, dead-letter, dead letter, error, rejected, reject]
+    modelAnswer: |
+      A quarantine (or dead-letter / rejected-rows) table, with the reason and the run id.
+      Good rows keep flowing, bad rows are kept for inspection and replay, and the count of
+      quarantined rows becomes a monitored metric.
+    rubric:
+      - point: Quarantine / dead-letter table
+        keywords: [quarantine, dead-letter, dead letter, reject]
+      - point: Keep reason, monitor, replay
+        keywords: [reason, monitor, replay, reprocess]
+    explanation: Decide per dataset whether a few bad rows should block the load or be quarantined.
+    references:
+      - title: Delta Live Tables — Manage data quality with expectations
+        url: https://docs.databricks.com/en/delta-live-tables/expectations.html
+
+  - id: data-quality-009
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A freshness check on the revenue source fails at 06:00. The CFO dashboard refreshes at
+      07:00. What should the pipeline do?
+    writtenPrompt: When should a failed data check block downstream publishing, and when should it only warn?
+    options:
+      - { text: 'Block the publish and flag the dashboard as stale', correct: true }
+      - { text: 'Publish anyway, because recent data is better than none for the CFO' }
+      - { text: 'Delete the dashboard’s data so nobody can see possibly wrong numbers' }
+      - { text: 'Retry the failed check every minute until it eventually passes by itself' }
+    modelAnswer: |
+      For a critical consumer, a failed check should stop the publish step (a circuit
+      breaker): keep serving the last good version, mark the dashboard as stale (banner,
+      status page, message to the owner), page whoever owns the source, and publish once the
+      data is fixed. Lower-impact checks can warn instead. Severity follows consumer impact.
+    rubric:
+      - point: Block publishing for critical checks
+        keywords: [block, circuit breaker, stop, gate]
+      - point: Keep last good data, signal staleness
+        keywords: [last good, stale, banner, previous]
+      - point: Notify owners / consumers
+        keywords: [notify, alert, page, communicat]
+      - point: Severity depends on consumer impact
+        keywords: [severity, impact, warn]
+    explanation: Wrong numbers in front of a CFO cost more trust than late ones.
+    references:
+      - title: dbt — Test severity
+        url: https://docs.getdbt.com/reference/resource-configs/severity
+
+  - id: data-quality-010
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Define **SLAs/SLOs** for a critical data product, such as the daily finance revenue table.
+      What do you measure, and how do you make them real?
+    modelAnswer: |
+      Agree with consumers what matters: freshness (complete for D-1 by 07:00 local on 99% of
+      business days), completeness/quality (critical tests pass), and availability. Make them
+      measurable SLIs (time the table was published, test pass rate), publish targets as SLOs
+      with an owner and an escalation path, alert on burn before the deadline (e.g. upstream
+      late by 05:00), and review misses in postmortems. Track upstream dependencies' own
+      SLAs, because yours can't be stricter than theirs plus processing time.
+    rubric:
+      - point: Agree targets with consumers
+        keywords: [agree, consumer, business]
+      - point: Measurable SLIs (freshness, completeness)
+        keywords: [sli, freshness, complete, measur]
+      - point: Owner, alerting before breach
+        keywords: [owner, alert, escalat, early]
+      - point: Upstream dependencies bound your SLA
+        keywords: [upstream, dependenc]
+      - point: Review misses
+        keywords: [review, postmortem, retro]
+    explanation: Reliability language from SRE applies directly to data products.
+    references:
+      - title: Google SRE book — Service level objectives
+        url: https://sre.google/sre-book/service-level-objectives/
+
+  - id: data-quality-011
+    type: scenario
+    difficulty: 4
+    prompt: |
+      Monday morning: revenue for Saturday and Sunday is **100× higher** than usual. Every
+      pipeline run was green. The payments service released a new version on Friday.
+    steps:
+      - id: data-quality-011-a
+        type: single_choice
+        difficulty: 3
+        prompt: What is the most likely cause?
+        options:
+          - { text: 'The new release sends amounts in cents instead of currency units', correct: true }
+          - { text: 'The warehouse double-counted weekend rows during a slow run' }
+          - { text: 'Customers genuinely spent 100× more over the weekend' }
+          - { text: 'The dashboard cache is still holding stale weekend values' }
+        modelAnswer: |
+          An exact factor of 100 right after a producer release points to a unit change
+          (cents vs euros/dollars). Check a sample of raw events before and after the release.
+        rubric:
+          - point: Unit/semantic change from the producer
+            keywords: [cents, unit, semantic, release]
+          - point: Verify on raw data around the release time
+            keywords: [raw, sample, before, after]
+        explanation: Round factors (2×, 100×, 1000×) are clues to duplication or unit changes.
+      - id: data-quality-011-b
+        type: true_false
+        difficulty: 2
+        prompt: 'True or false: schema checks would have caught this.'
+        answer: false
+        modelAnswer: |
+          False. The column name and type (`amount INT`) didn't change; only its meaning did.
+          Distribution checks (mean/percentiles vs baseline) or a reconciliation against the
+          payment provider would have.
+        rubric:
+          - point: Schema unchanged, semantics changed
+            keywords: [schema, type, meaning, semantic]
+          - point: Distribution or reconciliation checks catch it
+            keywords: [distribution, reconcil, mean, percentile]
+        explanation: The most dangerous data bugs pass every schema test.
+      - id: data-quality-011-c
+        type: open_explain
+        difficulty: 4
+        prompt: How do you fix the data and stop it happening again?
+        modelAnswer: |
+          Short term: tell consumers, divide affected amounts by 100 in a controlled fix (or
+          re-run from raw with a version-aware parse), and backfill the weekend. Long term: a
+          data contract with the payments team stating units and requiring a version bump for
+          semantic changes, CI checks on the producer side, a distribution check on `amount`,
+          and a daily reconciliation against the payment provider's totals.
+        rubric:
+          - point: Communicate and backfill the affected days
+            keywords: [communicat, backfill, fix, re-run]
+          - point: Data contract with the producer
+            keywords: [contract, producer, version]
+          - point: Distribution check and reconciliation
+            keywords: [distribution, reconcil]
+        explanation: Fix the data, then fix the process that let it through.
+    explanation: |
+      Green pipelines with wrong numbers are the defining data-quality incident. Interviewers
+      look for detection, communication and prevention.
+    references:
+      - title: Open Data Contract Standard
+        url: https://bitol-io.github.io/open-data-contract-standard/latest/
+
+  - id: data-quality-012
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      After migrating orders into the new warehouse, how do you show the migration is
+      **complete and correct**?
+    writtenPrompt: How do you reconcile data between a source system and a warehouse after a load or migration?
+    options:
+      - { text: 'Reconcile counts, sums and key sets per day between source and target', correct: true }
+      - { text: 'Check that the load job finished with exit code 0 and no warnings logged' }
+      - { text: 'Ask one of the analysts whether the dashboards look about right to them' }
+      - { text: 'Compare the size of the two databases on disk, in gigabytes, after the load' }
+    modelAnswer: |
+      Reconciliation: compare row counts and sums of key measures per day (or per partition),
+      then the set of primary keys (missing/extra), and sample full-row hashes for changed
+      values. Automate it so it runs after every load, not just once.
+    rubric:
+      - point: Counts and sums per partition
+        keywords: [count, sum, per day, partition]
+      - point: Key-level comparison (missing/extra)
+        keywords: [key, missing, extra, anti-join]
+      - point: Row hashes / sampling; automate
+        keywords: [hash, sample, automat]
+    explanation: A green exit code proves the job ran, not that the data is right.
+    references:
+      - title: Google Cloud — Data Validation Tool
+        url: https://github.com/GoogleCloudPlatform/professional-services-data-validator

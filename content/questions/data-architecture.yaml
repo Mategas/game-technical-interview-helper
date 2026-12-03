@@ -1,0 +1,384 @@
+topic: data-architecture
+questions:
+  - id: data-architecture-001
+    type: matching
+    difficulty: 1
+    prompt: Match each workload type to its typical pattern.
+    writtenPrompt: Explain the difference between OLTP and OLAP workloads and the systems built for each.
+    pairs:
+      - { left: OLTP, right: Many small reads and writes of single rows; row-oriented databases }
+      - { left: OLAP, right: Few large scans and aggregations over many rows; columnar engines }
+      - { left: HTAP, right: One system attempting both transactional and analytical workloads }
+    modelAnswer: |
+      OLTP (Postgres, MySQL, DynamoDB) serves applications: point lookups and updates,
+      normalised schemas, indexes, strict transactions. OLAP (BigQuery, Snowflake, ClickHouse)
+      serves analysis: scanning columns of billions of rows. Running analytics on the OLTP
+      database hurts the app, which is why data is copied into an analytical system. HTAP
+      systems try to do both.
+    rubric:
+      - point: OLTP = small transactional reads/writes, row storage
+        keywords: [oltp, transaction, row, point]
+      - point: OLAP = large scans/aggregations, columnar
+        keywords: [olap, scan, aggregat, columnar]
+      - point: Why they're separated
+        keywords: [separate, hurt, copy, contention]
+    explanation: Most data engineering exists because of this split.
+    references:
+      - title: Martin Kleppmann — Designing Data-Intensive Applications (ch. 3)
+        url: https://dataintensive.net/
+
+  - id: data-architecture-002
+    type: matching
+    difficulty: 2
+    prompt: Match each storage architecture to its description.
+    writtenPrompt: Compare a data warehouse, a data lake and a lakehouse.
+    pairs:
+      - { left: Data warehouse, right: Structured, modelled data in a managed SQL engine with strong governance }
+      - { left: Data lake, right: Raw files of any format in cheap object storage; schema on read }
+      - { left: Lakehouse, right: Open table formats on object storage adding ACID and warehouse features }
+      - { left: Data mart, right: A subject-specific subset modelled for one department }
+    modelAnswer: |
+      Warehouses give fast SQL and governance but used to be closed and costly for raw or
+      unstructured data. Lakes are cheap and flexible but turned into "swamps" without
+      transactions or governance. Lakehouses (Iceberg/Delta + catalogs + engines) aim for
+      both: open files on object storage with ACID tables and SQL performance. Marts are
+      consumer-facing subsets on top of any of them.
+    rubric:
+      - point: Warehouse = managed, modelled, SQL
+        keywords: [warehouse, managed, structured, sql]
+      - point: Lake = raw files, cheap, schema on read
+        keywords: [lake, raw, object storage, schema on read]
+      - point: Lakehouse = table formats add ACID/governance
+        keywords: [lakehouse, acid, iceberg, delta, table format]
+    explanation: 'The lines have blurred: warehouses read Iceberg, lakehouses serve BI.'
+    references:
+      - title: Armbrust et al. — Lakehouse (CIDR 2021)
+        url: https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf
+
+  - id: data-architecture-003
+    type: ordering
+    difficulty: 2
+    prompt: Order the layers of a **medallion architecture**, from first landing to consumption.
+    writtenPrompt: What are the bronze, silver and gold layers, and what belongs in each?
+    items:
+      - Bronze (raw data as received, append-only)
+      - Silver (cleaned, de-duplicated, conformed, typed)
+      - Gold (business-level aggregates and data products)
+    modelAnswer: |
+      Bronze keeps raw data exactly as received (for replay and audits). Silver cleans it:
+      types, dedupe, standardised keys, joins into conformed entities. Gold serves
+      consumers: facts/dimensions, aggregates, feature tables, with business definitions.
+      It maps closely to dbt's staging/intermediate/marts.
+    rubric:
+      - point: Bronze is raw and replayable
+        keywords: [bronze, raw, replay, as received]
+      - point: Silver is cleaned and conformed
+        keywords: [silver, clean, dedup, conform]
+      - point: Gold is business-ready
+        keywords: [gold, business, aggregate, consumer]
+    explanation: The names are Databricks' marketing; the idea (raw → clean → serve) is universal.
+    references:
+      - title: Databricks — What is the medallion lakehouse architecture?
+        url: https://docs.databricks.com/en/lakehouse/medallion.html
+
+  - id: data-architecture-004
+    type: single_choice
+    difficulty: 2
+    prompt: What distinguishes the **Kappa** architecture from **Lambda**?
+    writtenPrompt: Explain Lambda and Kappa architectures and their trade-offs.
+    options:
+      - { text: 'Kappa uses one streaming path and reprocesses by replaying the log', correct: true }
+      - { text: 'Kappa adds a third, serverless layer on top of Lambda’s batch and speed ones' }
+      - { text: 'Kappa runs only nightly batches, and has no streaming component at all' }
+      - { text: 'Kappa stores every event twice, once in a lake and once in a warehouse' }
+    modelAnswer: |
+      Lambda runs a batch layer (complete, correct) and a speed layer (fast, approximate),
+      merged at serving time, so the same logic is written twice. Kappa uses a single stream
+      processing path; to fix logic you replay the retained log (Kafka with long retention or
+      tiered storage) through the new version. Kappa needs a replayable log and a stream
+      engine good enough for full reprocessing.
+    rubric:
+      - point: Lambda has batch + speed layers (duplicated logic)
+        keywords: [lambda, batch, speed, twice, duplicat]
+      - point: Kappa has one streaming path
+        keywords: [kappa, single, one path, stream]
+      - point: Reprocessing by replaying the log
+        keywords: [replay, log, retention, reprocess]
+    explanation: Unified engines (Flink, Beam, Spark) blur the distinction today.
+    references:
+      - title: Jay Kreps — Questioning the Lambda Architecture
+        url: https://www.oreilly.com/radar/questioning-the-lambda-architecture/
+
+  - id: data-architecture-005
+    type: matching
+    difficulty: 3
+    prompt: Match each **data mesh** principle to what it means.
+    writtenPrompt: What are the four principles of data mesh?
+    pairs:
+      - { left: Domain ownership, right: The teams closest to the data own and serve it }
+      - { left: Data as a product, right: Datasets have owners, SLAs, docs and consumers they care about }
+      - { left: Self-serve data platform, right: A central platform makes building and running data products easy }
+      - { left: Federated computational governance, right: Shared standards enforced automatically by the platform }
+    modelAnswer: |
+      Data mesh decentralises ownership to domains to remove the central-team bottleneck, but
+      only works with product thinking, a strong self-serve platform, and global rules
+      (interoperability, security, quality) applied as code.
+    rubric:
+      - point: Domain ownership
+        keywords: [domain, owner]
+      - point: Data as a product
+        keywords: [product, sla, consumer]
+      - point: Self-serve platform
+        keywords: [platform, self-serve]
+      - point: Federated governance as code
+        keywords: [federat, governance, standard, automat]
+    explanation: Coined by Zhamak Dehghani; often misunderstood as "no central team".
+    references:
+      - title: Martin Fowler — Data Mesh Principles and Logical Architecture
+        url: https://martinfowler.com/articles/data-mesh-principles.html
+
+  - id: data-architecture-006
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: adopting data mesh means removing the central data platform team so each
+      domain picks its own tools.
+    writtenPrompt: What are common misconceptions about data mesh, and what does a central team do in a mesh?
+    answer: false
+    modelAnswer: |
+      False. A mesh needs a strong central *platform* team providing the self-serve
+      infrastructure (storage, compute, catalog, CI, access control) and enforcing global
+      standards. What decentralises is ownership of data products, not the platform. Without
+      that, you get inconsistent silos.
+    rubric:
+      - point: Central platform team remains
+        keywords: [platform team, central, self-serve]
+      - point: Ownership decentralises, not infrastructure
+        keywords: [ownership, domain, product]
+      - point: Without standards you get silos
+        keywords: [silo, inconsistent, standard]
+    explanation: Mesh is an organisational change first, a technology change second.
+    references:
+      - title: Martin Fowler — Data Mesh Principles and Logical Architecture
+        url: https://martinfowler.com/articles/data-mesh-principles.html
+
+  - id: data-architecture-007
+    type: single_choice
+    difficulty: 3
+    prompt: What problem does a **semantic layer** (dbt Semantic Layer, Cube, LookML) solve?
+    writtenPrompt: What is a semantic layer and why do teams add one?
+    options:
+      - { text: 'Defining metrics once so every BI tool and app computes them the same way', correct: true }
+      - { text: 'Translating SQL written for one warehouse into another warehouse’s dialect' }
+      - { text: 'Storing embeddings of every table so people can search them in plain English' }
+      - { text: 'Compressing the gold tables so that dashboards load a little bit faster' }
+    modelAnswer: |
+      Metrics (revenue, active users) are defined once with their dimensions, filters and
+      joins; tools query the layer, which generates the SQL. That removes copies of the same
+      logic across dashboards, notebooks and apps, and adds caching and access control in
+      one place.
+    rubric:
+      - point: Metrics defined once, centrally
+        keywords: [once, central, metric, definition]
+      - point: Consistency across tools
+        keywords: [consistent, every tool, bi, same]
+      - point: Generates SQL / caching / access control
+        keywords: [generate, caching, access]
+    explanation: It's the technical answer to "why do we have three revenue numbers?".
+    references:
+      - title: dbt — About MetricFlow
+        url: https://docs.getdbt.com/docs/build/about-metricflow
+      - title: Cube — Documentation
+        url: https://cube.dev/docs
+
+  - id: data-architecture-008
+    type: fill_blank
+    difficulty: 1
+    prompt: The bronze / silver / gold layering of a lakehouse is called the ____ architecture.
+    accepted: [medallion, medallion architecture]
+    modelAnswer: |
+      The medallion architecture: bronze (raw), silver (clean, conformed), gold
+      (business-ready).
+    rubric:
+      - point: Names medallion
+        keywords: [medallion]
+      - point: Describes the layers
+        keywords: [bronze, silver, gold, raw]
+    explanation: Similar layering exists under other names (raw/staging/marts, landing/core/presentation).
+    references:
+      - title: Databricks — What is the medallion lakehouse architecture?
+        url: https://docs.databricks.com/en/lakehouse/medallion.html
+
+  - id: data-architecture-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A service writes an order to Postgres and then publishes `OrderCreated` to Kafka. Some
+      events are missing downstream after crashes. Which pattern fixes it?
+    writtenPrompt: What is the dual-write problem and how does the transactional outbox pattern solve it?
+    options:
+      - { text: 'Transactional outbox, relayed to Kafka via CDC', correct: true }
+      - { text: 'Publish the event to Kafka first and write the order to Postgres only afterwards' }
+      - { text: 'Retry the Kafka publish three times inside the request handler before giving up' }
+      - { text: 'Use a distributed lock around the two writes so they always happen together' }
+    modelAnswer: |
+      Writing to two systems without a shared transaction (dual write) means a crash between
+      them loses or invents events. With an outbox, the order and its event row commit
+      atomically in Postgres; a relay (Debezium reading the outbox via CDC, or a poller)
+      publishes to Kafka at-least-once. Consumers dedupe on event id.
+    rubric:
+      - point: Dual-write inconsistency on crash
+        keywords: [dual write, crash, two systems, inconsisten]
+      - point: Outbox table in the same transaction
+        keywords: [outbox, same transaction, atomic]
+      - point: CDC/relay publishes at-least-once; consumers dedupe
+        keywords: [cdc, debezium, relay, at-least-once, dedup]
+    explanation: Data engineers meet this when asking app teams for reliable event streams.
+    references:
+      - title: microservices.io — Transactional outbox
+        url: https://microservices.io/patterns/data/transactional-outbox.html
+      - title: Debezium — Outbox event router
+        url: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
+
+  - id: data-architecture-010
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A partner needs read access to a few of your Snowflake (or Databricks) tables, always
+      up to date. What is the modern approach?
+    writtenPrompt: How can you share live data with another organisation without building export pipelines?
+    options:
+      - { text: 'Secure data sharing (Snowflake shares, Delta Sharing, BigQuery Analytics Hub)', correct: true }
+      - { text: 'A nightly CSV export dropped on an SFTP server that the partner then loads' }
+      - { text: 'Give the partner a service account for the production warehouse as a whole' }
+      - { text: 'Email them a refreshed spreadsheet once a week with the latest numbers' }
+    modelAnswer: |
+      Native sharing grants another account read access to specific tables or views without
+      copying: always fresh, governed and revocable, with the consumer paying for their own
+      compute. Delta Sharing is an open protocol; Iceberg REST catalogs enable similar
+      cross-engine access. Share curated views, not raw tables, and audit usage.
+    rubric:
+      - point: Native sharing without copies
+        keywords: [share, sharing, no copy, without copying, live]
+      - point: Governed and revocable
+        keywords: [revoc, govern, grant, audit]
+      - point: Share curated views
+        keywords: [view, curated, secure view]
+    explanation: '"Zero-copy" sharing replaced many file-based partner integrations.'
+    references:
+      - title: Snowflake — Introduction to secure data sharing
+        url: https://docs.snowflake.com/en/user-guide/data-sharing-intro
+      - title: Delta Sharing — Protocol
+        url: https://delta.io/sharing/
+
+  - id: data-architecture-011
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: in an ELT architecture you should keep the raw data (bronze/landing layer)
+      even after it has been transformed into clean tables.
+    writtenPrompt: Why do modern data architectures keep raw data, and what are the costs?
+    answer: true
+    modelAnswer: |
+      True, usually: raw data lets you re-run transformations after a bug fix or a new
+      requirement, audit what a source actually sent, and backfill new columns. Costs: storage
+      (cheap, and lifecycle rules help) and privacy (raw PII must follow retention and
+      deletion rules too).
+    rubric:
+      - point: Replay / rebuild after logic changes
+        keywords: [replay, re-run, rebuild, backfill]
+      - point: Audit of what the source sent
+        keywords: [audit, source sent, evidence]
+      - point: Storage and privacy costs
+        keywords: [cost, storage, privacy, pii, retention]
+    explanation: '"Immutable raw, reproducible derived" is a core principle of functional data engineering.'
+    references:
+      - title: Maxime Beauchemin — Functional data engineering
+        url: https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a
+
+  - id: data-architecture-012
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Your company runs a 15-year-old **on-premises warehouse** (Oracle/Teradata) with 3,000
+      stored procedures. Plan the migration to a cloud lakehouse or warehouse.
+    modelAnswer: |
+      Inventory and prioritise: catalogue tables, procedures, jobs and consumers, use query
+      logs to find what's actually used (often a fraction), and retire the rest. Choose the
+      target with a proof of concept. Migrate in waves by domain or consumer, not big-bang:
+      land raw data in the cloud first (CDC/replication), translate logic into dbt/SQL (with
+      SQL translation tools for the bulk, hand-review for tricky parts), and run old and new
+      in parallel with automated reconciliation until numbers match. Move consumers, then
+      decommission. Plan for skills, cost governance and a freeze on new legacy work.
+    rubric:
+      - point: Inventory and usage analysis; retire unused
+        keywords: [inventory, usage, query log, retire, unused]
+      - point: Incremental waves, not big-bang
+        keywords: [wave, incremental, phase, big-bang, domain]
+      - point: Parallel run with reconciliation
+        keywords: [parallel, reconcil, compare]
+      - point: Translate logic (dbt, tooling)
+        keywords: [translat, dbt, rewrite, convert]
+      - point: Consumers, decommission, people
+        keywords: [consumer, decommission, skills, training, freeze]
+    explanation: Migrations fail on scope and trust, rarely on technology.
+    references:
+      - title: Google Cloud — BigQuery migration service
+        url: https://cloud.google.com/bigquery/docs/migration-intro
+
+  - id: data-architecture-013
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A 60-person company with one central data team of 4 asks whether to adopt **data mesh**.
+      What do you advise?
+    modelAnswer: |
+      Probably not a full mesh. Mesh solves scale problems (dozens of domains, a central team
+      as the bottleneck) and costs a lot: a self-serve platform, data-literate engineers in
+      every domain, federated governance. At 60 people, a central team with clear ownership
+      of a few data products, good contracts with producing teams, and a solid platform gets
+      most of the benefit. Borrow the cheap parts now (data-as-a-product thinking, owners,
+      SLAs, contracts) and revisit when domains or the backlog grow. Say what signal would
+      change the advice.
+    rubric:
+      - point: Mesh solves scale/organisational bottlenecks
+        keywords: [scale, bottleneck, domain, many teams]
+      - point: Mesh has real costs (platform, skills, governance)
+        keywords: [cost, platform, skills, governance, overhead]
+      - point: Recommends a fit-for-size alternative
+        keywords: [central, not yet, small, alternative]
+      - point: Adopts the cheap principles now
+        keywords: [product, owner, contract, sla]
+      - point: States what would change the advice
+        keywords: [revisit, signal, when, change]
+    explanation: Recommending against the trendy option, with reasons, is a strong senior signal.
+    references:
+      - title: Zhamak Dehghani — How to Move Beyond a Monolithic Data Lake to a Distributed Data Mesh
+        url: https://martinfowler.com/articles/data-monolith-to-mesh.html
+
+  - id: data-architecture-014
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      What does the term **"modern data stack"** usually refer to, and what are its critics'
+      main complaints?
+    modelAnswer: |
+      A cloud warehouse at the centre, managed ingestion (Fivetran/Airbyte), SQL
+      transformations in dbt, an orchestrator, BI, plus reverse ETL, observability and a
+      catalog: each a separate SaaS tool, ELT-based. It made data teams productive quickly.
+      Critics point to tool sprawl and integration overhead, usage-based costs that grow
+      fast, many vendors to govern, and a focus on tools over modelling. The response has
+      been consolidation (platforms bundling these features) and cost discipline.
+    rubric:
+      - point: Warehouse-centric ELT with SaaS tools
+        keywords: [warehouse, elt, dbt, fivetran, saas]
+      - point: Benefits (speed of setup)
+        keywords: [fast, quick, productive, managed]
+      - point: Criticisms (sprawl, cost, integration)
+        keywords: [sprawl, cost, integration, vendor]
+      - point: Consolidation trend
+        keywords: [consolidat, bundle, platform]
+    explanation: Showing you know both the pattern and its trade-offs beats reciting vendor names.
+    references:
+      - title: a16z — Emerging architectures for modern data infrastructure
+        url: https://a16z.com/emerging-architectures-for-modern-data-infrastructure/

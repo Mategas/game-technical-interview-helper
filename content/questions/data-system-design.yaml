@@ -56,7 +56,7 @@ questions:
         difficulty: 3
         prompt: What do you check first?
         options:
-          - { text: 'Whether the load ran twice: duplicate rows for yesterday, e.g. two load batches', correct: true }
+          - { text: 'Whether the load ran twice (duplicate rows)', correct: true }
           - { text: 'Whether the dashboard tool has a caching bug' }
           - { text: 'Whether the Spark cluster needs more memory' }
           - { text: 'Whether finance is using the right exchange rate' }
@@ -111,3 +111,298 @@ questions:
     references:
       - title: Google SRE book — Postmortem culture
         url: https://sre.google/sre-book/postmortem-culture/
+
+  - id: data-system-design-003
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Back-of-the-envelope: **50,000 events per second**, about **1 KB** each, all day. Roughly
+      how much raw data is that per day?
+    writtenPrompt: |
+      Estimate the daily raw volume of 50,000 events per second at about 1 KB each, and say
+      what that number tells you about the design.
+    options:
+      - { text: '≈ 4.3 TB per day', correct: true }
+      - { text: '≈ 430 GB per day' }
+      - { text: '≈ 43 TB per day' }
+      - { text: '≈ 50 GB per day' }
+    modelAnswer: |
+      50,000 × 86,400 s ≈ 4.3 billion events/day × 1 KB ≈ 4.3 TB/day raw, ~1.6 PB a year before
+      compression (columnar compression often gives 5–10×). That says: object storage with a
+      columnar table format, date/hour partitioning, retention policies, and distributed
+      processing rather than a single machine.
+    rubric:
+      - point: Seconds per day ≈ 86,400 (~10^5)
+        keywords: ['86,400', '86400', 1e5, seconds per day]
+      - point: Arrives at ~4 TB/day
+        keywords: [4.3, '4 tb', terabyte]
+      - point: Draws design conclusions (storage, compression, partitioning)
+        keywords: [compress, partition, object storage, retention]
+    explanation: Estimation is about orders of magnitude and what they imply, not exact arithmetic.
+    references:
+      - title: Google SRE — Non-abstract large system design
+        url: https://sre.google/workbook/non-abstract-design/
+
+  - id: data-system-design-004
+    type: ordering
+    difficulty: 2
+    prompt: Put the phases of a good data system design interview answer in order.
+    writtenPrompt: How do you structure your answer in a data system design interview?
+    items:
+      - Clarify requirements, consumers and constraints
+      - Estimate scale (volume, velocity, retention)
+      - Sketch the high-level data flow
+      - Deep-dive the hardest parts (late data, duplicates, joins, storage layout)
+      - Cover operations (monitoring, backfills, failure modes, cost) and trade-offs
+    modelAnswer: |
+      Requirements first (who consumes what, with which latency and correctness), then scale,
+      then an end-to-end flow, then depth where it's hard, and finally how you'd run it and
+      what you traded off. Say your assumptions out loud.
+    rubric:
+      - point: Requirements and consumers first
+        keywords: [requirement, clarify, consumer]
+      - point: Scale estimate
+        keywords: [estimate, scale, volume]
+      - point: High-level then deep-dive
+        keywords: [high-level, deep-dive, deep dive]
+      - point: Operations and trade-offs
+        keywords: [operation, monitor, trade-off, cost]
+    explanation: Candidates who jump to tools before requirements lose points fast.
+    references:
+      - title: Martin Kleppmann — Designing Data-Intensive Applications
+        url: https://dataintensive.net/
+
+  - id: data-system-design-005
+    type: diagram_review
+    difficulty: 2
+    prompt: |
+      The product app gets slow every morning at 9:00. Click the component that causes it.
+    writtenPrompt: |
+      BI dashboards query the same Postgres database the product app writes to, and the app
+      slows down every morning. What's wrong and what would you build instead?
+    diagram:
+      mermaid: |
+        flowchart LR
+          U[Users] --> A[Product app]
+          A --> P[(Primary Postgres)]
+          D[BI dashboards] --> P
+          P --> R[(Nightly backup)]
+    faultyNodes: [D]
+    modelAnswer: |
+      Heavy analytical queries run on the OLTP primary and compete with the app's
+      transactions. Separate them: replicate data out (read replica for light needs; CDC or
+      batch extracts into a warehouse/lakehouse for analytics) and point dashboards there.
+    rubric:
+      - point: Analytics competes with OLTP workload
+        keywords: [oltp, compete, contention, primary, load]
+      - point: Move analytics to a replica / warehouse
+        keywords: [replica, warehouse, lakehouse, separate]
+      - point: CDC or batch extraction
+        keywords: [cdc, extract, replicat]
+    explanation: OLTP vs OLAP separation is often the first reason a company hires a data engineer.
+    references:
+      - title: Martin Kleppmann — Designing Data-Intensive Applications
+        url: https://dataintensive.net/
+
+  - id: data-system-design-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Finance needs **daily** revenue reports, exact to the cent, by 08:00. A teammate proposes
+      a Kafka + Flink streaming pipeline. What is the better call?
+    writtenPrompt: How do you decide between batch and streaming for a new pipeline?
+    options:
+      - { text: 'Batch: daily latency is enough, and it’s simpler to make exact and to backfill', correct: true }
+      - { text: 'Streaming, because it is the modern choice and batch is now considered legacy' }
+      - { text: 'Streaming, because a batch pipeline cannot be made exact to the cent anyway' }
+      - { text: 'Both side by side, so the two results can be compared against each other daily' }
+    modelAnswer: |
+      Latency requirements drive the choice. Daily reporting is a batch problem: cheaper,
+      easier to test, re-run and reconcile. Streaming earns its complexity when consumers act
+      on data within seconds or minutes (fraud, personalisation, operations). Running both
+      (Lambda) doubles the logic to maintain.
+    rubric:
+      - point: Latency requirement drives the choice
+        keywords: [latency, requirement, daily]
+      - point: Batch is simpler, cheaper, easier to backfill
+        keywords: [simple, cheaper, backfill, reconcil]
+      - point: When streaming is worth it
+        keywords: [seconds, real-time, fraud, operational]
+    explanation: '"Do we really need real-time?" is a question interviewers want you to ask.'
+    references:
+      - title: O’Reilly — Streaming 101
+        url: https://www.oreilly.com/radar/the-world-beyond-batch-streaming-101/
+
+  - id: data-system-design-007
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Replicate a busy **Postgres** OLTP database (300 tables, 2 TB) into the lakehouse so
+      analysts see changes within **15 minutes**. Walk me through the design.
+    clarification: |
+      Some tables have hard deletes. The source team won't accept heavy query load on the
+      primary. Analysts want both current state and history for a few tables.
+    modelAnswer: |
+      Log-based CDC: Debezium (or a managed equivalent such as Datastream/DMS) reads the
+      Postgres WAL through a replication slot, so no query load and deletes are captured. An
+      initial snapshot seeds each table, then change events flow to Kafka (one topic per
+      table, keyed by primary key) with a schema registry. A sink job lands raw change events
+      append-only (history), and a MERGE every few minutes builds current-state tables in
+      Iceberg/Delta, applying deletes and ordering by LSN. Monitor replication-slot lag (a
+      stuck consumer makes WAL pile up on the primary), handle schema changes, and
+      reconcile row counts periodically.
+    rubric:
+      - point: Log-based CDC reading the WAL
+        keywords: [cdc, wal, debezium, log-based, replication slot]
+      - point: Initial snapshot then streaming changes
+        keywords: [snapshot, initial load]
+      - point: Raw change log plus merged current-state tables
+        keywords: [merge, current state, history, append]
+      - point: Deletes and ordering (LSN)
+        keywords: [delete, tombstone, lsn, order]
+      - point: Operational risks (slot lag, schema changes, reconciliation)
+        keywords: [lag, slot, schema change, reconcil]
+    explanation: A stuck replication slot can fill the primary's disk, a detail that impresses interviewers.
+    references:
+      - title: Debezium — PostgreSQL connector
+        url: https://debezium.io/documentation/reference/stable/connectors/postgresql.html
+
+  - id: data-system-design-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A 40-person startup asks you to set up its **first data platform**: Postgres app
+      database, Stripe, HubSpot and product events. One data engineer, small budget, dashboards
+      for founders. What do you build?
+    modelAnswer: |
+      Keep it boring and managed: an ingestion tool (Fivetran/Airbyte or the warehouse's
+      connectors) for Postgres, Stripe and HubSpot; product events via a tracking SDK
+      (Segment/RudderStack/Snowplow) into a cloud warehouse (BigQuery, Snowflake or similar);
+      dbt for staging and marts with tests; a simple orchestrator or the tools' schedulers;
+      a BI tool for dashboards. Define a few core metrics with the founders, model them
+      first, and document. Skip Spark, Kafka and Kubernetes until the scale demands them;
+      control cost with small warehouses and auto-suspend.
+    rubric:
+      - point: Managed ingestion for SaaS and DB sources
+        keywords: [fivetran, airbyte, managed, connector]
+      - point: Cloud warehouse + dbt
+        keywords: [warehouse, bigquery, snowflake, dbt]
+      - point: Event tracking pipeline
+        keywords: [segment, snowplow, rudderstack, event, tracking]
+      - point: Start from a few core metrics with stakeholders
+        keywords: [metric, founder, stakeholder, core]
+      - point: Avoid over-engineering; mind cost
+        keywords: [simple, boring, over-engineer, cost, scale]
+    explanation: Matching the solution to the company's size is the point of this question.
+    references:
+      - title: a16z — Emerging architectures for modern data infrastructure
+        url: https://a16z.com/emerging-architectures-for-modern-data-infrastructure/
+
+  - id: data-system-design-009
+    type: scenario
+    difficulty: 5
+    prompt: |
+      Design the **telemetry pipeline** for a mobile game with 5M daily players. The client
+      sends gameplay events (level start/end, purchases, crashes). Designers want live-ops
+      dashboards within minutes; economists want exact daily purchase revenue.
+    steps:
+      - id: data-system-design-009-a
+        type: single_choice
+        difficulty: 4
+        prompt: Clients go offline and resend batches. How do you avoid counting events twice?
+        options:
+          - { text: 'Give each event a client-generated UUID and de-duplicate on it downstream', correct: true }
+          - { text: 'Trust the client SDK to never send an event more than once to the server' }
+          - { text: 'Drop any event that arrives more than one minute after its timestamp' }
+          - { text: 'De-duplicate on the event timestamp, since two events never share one' }
+        modelAnswer: |
+          A UUID generated when the event is created survives retries, so the pipeline can
+          dedupe on it (within a window in streaming, and fully in the batch layer).
+          Timestamps collide; dropping late events loses offline play.
+        rubric:
+          - point: Client-generated unique event id
+            keywords: [uuid, event id, unique id, client-generated]
+          - point: Dedupe downstream (windowed and batch)
+            keywords: [dedup, window, batch]
+        explanation: Retries make at-least-once the default for mobile clients.
+      - id: data-system-design-009-b
+        type: single_choice
+        difficulty: 4
+        prompt: Live dashboards and exact daily revenue have different needs. How do you serve both?
+        options:
+          - { text: 'Stream to a real-time store for live-ops; build exact daily revenue in batch from raw', correct: true }
+          - { text: 'Use only the streaming aggregates and copy them into the finance tables each night' }
+          - { text: 'Make live-ops wait for the daily batch so every number ever shown is exact' }
+          - { text: 'Let economists query the raw events in the real-time store and do their own sums' }
+        modelAnswer: |
+          Land all events raw (the source of truth). A streaming path feeds approximate,
+          minute-level dashboards (e.g. Flink into ClickHouse/Druid/BigQuery). A batch path
+          recomputes exact, deduplicated, late-data-complete revenue daily, reconciled against
+          the app stores' payment reports.
+        rubric:
+          - point: Raw event store as source of truth
+            keywords: [raw, source of truth, land]
+          - point: Fast approximate path for live-ops
+            keywords: [stream, real-time, approximate, live]
+          - point: Exact batch path reconciled to payments
+            keywords: [batch, exact, reconcil, app store]
+        explanation: Different consumers, different correctness/latency trade-offs.
+      - id: data-system-design-009-c
+        type: open_explain
+        difficulty: 5
+        prompt: Game designers add new event types every week. How do you keep the pipeline from breaking?
+        modelAnswer: |
+          Version event schemas in a registry or a tracking plan in Git, validated in the
+          client CI and at ingestion; unknown or invalid events go to a quarantine path rather
+          than being dropped. Store raw events with a flexible column (JSON/VARIANT) plus typed
+          columns for core fields, so new events land immediately and get modelled later.
+          Alert on new or malformed event types and give designers self-serve docs.
+        rubric:
+          - point: Schema registry / tracking plan, validated in CI and at ingestion
+            keywords: [registry, tracking plan, validat, ci, contract]
+          - point: Quarantine invalid events
+            keywords: [quarantine, dead-letter, dlq]
+          - point: Semi-structured raw storage plus typed core fields
+            keywords: [json, variant, semi-structured, flexible]
+          - point: Alerts and self-serve docs
+            keywords: [alert, docs, self-serve, catalog]
+        explanation: Schema governance is what keeps event pipelines healthy as products change.
+    explanation: |
+      Telemetry design combines idempotency, dual latency paths and schema evolution: three
+      favourite interview themes in one.
+    references:
+      - title: Snowplow — Documentation
+        url: https://docs.snowplow.io/
+
+  - id: data-system-design-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A B2B SaaS product wants **customer-facing analytics**: each of 2,000 tenants sees
+      dashboards over their own data, sub-second, refreshed within a minute. Design it.
+    modelAnswer: |
+      This is OLAP serving, not internal BI. Stream changes (CDC/events) into a real-time OLAP
+      store built for high-concurrency low-latency queries (ClickHouse, Apache Pinot, Druid,
+      or a warehouse with aggressive caching if load is modest). Partition/sort by tenant id
+      so each query touches one tenant's data; pre-aggregate common rollups (materialised
+      views). Enforce isolation in the API layer (tenant id from auth, never from the
+      client) plus row-level policies; cap per-tenant query cost; and keep the warehouse as
+      the source for heavy internal analytics. Plan for noisy-neighbour tenants and for
+      backfills when metric definitions change.
+    rubric:
+      - point: Real-time OLAP store for concurrency/latency
+        keywords: [clickhouse, pinot, druid, olap, concurrency]
+      - point: Layout by tenant / pre-aggregation
+        keywords: [tenant, sort, partition, pre-aggregat, rollup, materiali]
+      - point: Tenant isolation enforced server-side
+        keywords: [isolation, row-level, auth, security]
+      - point: Ingestion freshness via CDC/streams
+        keywords: [cdc, stream, minute, fresh]
+      - point: Noisy neighbours / cost limits / backfills
+        keywords: [noisy, limit, quota, backfill]
+    explanation: Internal BI warehouses are rarely the right engine for thousands of concurrent external users.
+    references:
+      - title: ClickHouse — Documentation
+        url: https://clickhouse.com/docs
+      - title: Apache Pinot — Documentation
+        url: https://docs.pinot.apache.org/

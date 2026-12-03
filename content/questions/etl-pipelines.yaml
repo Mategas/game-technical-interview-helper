@@ -72,3 +72,362 @@ questions:
     references:
       - title: dbt — Incremental models
         url: https://docs.getdbt.com/docs/build/incremental-models
+
+  - id: etl-pipelines-003
+    type: single_choice
+    difficulty: 1
+    prompt: What is the key difference between **ETL** and **ELT**?
+    writtenPrompt: Explain ETL versus ELT, and why ELT became the common pattern with cloud warehouses.
+    options:
+      - { text: 'Where the transform runs: before or after loading', correct: true }
+      - { text: 'ETL is only used for batch data, while ELT is only ever used for streaming data' }
+      - { text: 'ELT drops the transform step completely and leaves the data raw for analysts' }
+      - { text: 'ETL needs Python code, while ELT is always written in pure SQL by analysts' }
+    modelAnswer: |
+      ETL transforms data in a separate engine before loading the result. ELT loads raw data
+      first and transforms it inside the warehouse/lakehouse (often with dbt). Cheap storage
+      and elastic warehouse compute made ELT popular: raw data is kept, so you can re-run
+      transforms. ETL still fits when data must be cleaned or masked before landing (PII) or
+      when the target can't do heavy compute.
+    rubric:
+      - point: Transform before load vs after load
+        keywords: [before, after, inside the warehouse, order]
+      - point: ELT keeps raw data and uses warehouse compute
+        keywords: [raw, warehouse compute, re-run, dbt]
+      - point: When ETL still makes sense
+        keywords: [pii, mask, before landing, constrained]
+    explanation: Neither is "better"; interviewers want to hear the trade-off.
+    references:
+      - title: dbt — ETL vs ELT
+        url: https://www.getdbt.com/blog/etl-vs-elt
+
+  - id: etl-pipelines-004
+    type: matching
+    difficulty: 2
+    prompt: Match each load pattern to when you would use it.
+    writtenPrompt: |
+      Explain full refresh, append-only incremental, merge/upsert, partition overwrite and
+      SCD Type 2 loads, and when you'd pick each.
+    pairs:
+      - { left: Full refresh, right: Small tables, or when history in the source can change anywhere }
+      - { left: Append-only incremental, right: Immutable events that are never updated }
+      - { left: Merge / upsert, right: Mutable records identified by a primary key }
+      - { left: Partition overwrite, right: Re-computing whole days or hours idempotently }
+      - { left: SCD Type 2, right: Keeping every historical version of a record }
+    modelAnswer: |
+      Full refresh is simplest and always correct but costs grow with size. Append suits
+      immutable events. Merge handles updates by key. Partition overwrite (`INSERT OVERWRITE`)
+      is idempotent for time-partitioned data. SCD2 keeps history with validity ranges.
+    rubric:
+      - point: Full refresh simple but expensive
+        keywords: [full refresh, simple, expensive, small]
+      - point: Merge for updates by key
+        keywords: [merge, upsert, key]
+      - point: Partition overwrite is idempotent
+        keywords: [partition, overwrite, idempotent]
+      - point: SCD2 for history
+        keywords: [scd, history, version]
+    explanation: Choosing the load pattern per table is a core DE design skill.
+    references:
+      - title: dbt — Incremental strategies
+        url: https://docs.getdbt.com/docs/build/incremental-strategy
+
+  - id: etl-pipelines-005
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: an incremental extract that selects rows with `updated_at > last_watermark`
+      will also pick up rows **deleted** in the source.
+    writtenPrompt: What does a timestamp-based incremental extract miss, and how do you handle it?
+    answer: false
+    modelAnswer: |
+      False. A deleted row has no row left to select, so it never shows up. Options: soft
+      deletes in the source (`deleted_at`), change data capture from the database log, or a
+      periodic full key comparison to find missing keys. Also watch out for rows updated
+      without touching `updated_at`.
+    rubric:
+      - point: Hard deletes are invisible to timestamp extracts
+        keywords: [delete, invisible, never, missing]
+      - point: Soft deletes, CDC or periodic reconciliation
+        keywords: [soft delete, cdc, change data capture, reconcil, full compare]
+    explanation: Hard deletes are the classic gap in "updated_at" incremental loads.
+    references:
+      - title: Debezium — Features (captures deletes)
+        url: https://debezium.io/documentation/reference/stable/features.html
+
+  - id: etl-pipelines-006
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This incremental extract occasionally **misses rows** that were written while it was
+      running. Which line causes it?
+    writtenPrompt: |
+      An incremental extract stores `now()` as its new watermark after each run and sometimes
+      misses rows. Why, and what should it store instead?
+    code:
+      language: python
+      source: |
+        def extract(conn, state):
+            since = state["watermark"]
+            rows = conn.execute(
+                "SELECT * FROM orders WHERE updated_at > %s ORDER BY updated_at",
+                (since,),
+            ).fetchall()
+            write_to_lake(rows)
+            state["watermark"] = datetime.now(timezone.utc)
+            return state
+    bugLines: [8]
+    fix:
+      options:
+        - { text: 'Set the watermark to max(updated_at) of the rows read, and re-read a small overlap', correct: true }
+        - { text: 'Use datetime.now() without a timezone' }
+        - { text: 'Change > to < in the query' }
+        - { text: 'Move write_to_lake after the watermark update' }
+    modelAnswer: |
+      Rows committed after the query's snapshot but before `now()` (or with `updated_at` set
+      slightly in the past by a long transaction) fall between the old and new watermark and
+      are never read. Store the max `updated_at` actually seen, re-read a small lookback
+      window, and de-duplicate on the key so the overlap is harmless.
+    rubric:
+      - point: now() skips rows committed during the run / clock gaps
+        keywords: [now, during, gap, skip, miss]
+      - point: Use the max value actually read
+        keywords: [max, seen, read]
+      - point: Overlap window plus dedupe
+        keywords: [overlap, lookback, dedup, idempotent]
+    explanation: Watermarks should come from the data, not the clock.
+    references:
+      - title: Airflow — Best practices (deterministic tasks)
+        url: https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html
+
+  - id: etl-pipelines-007
+    type: fill_blank
+    difficulty: 1
+    prompt: |
+      Re-running a pipeline for **past** dates, for example after fixing a bug or adding a
+      new column, is called a ____.
+    accepted: [backfill, backfilling, a backfill]
+    modelAnswer: |
+      A backfill. It only works safely if each run is idempotent and scoped to its own time
+      range, and you limit concurrency so sources and the warehouse aren't overwhelmed.
+    rubric:
+      - point: Names backfill
+        keywords: [backfill]
+      - point: Needs idempotent, partition-scoped runs
+        keywords: [idempotent, partition, scoped]
+    explanation: Design every pipeline as if it will be backfilled, because it will.
+    references:
+      - title: Airflow — Backfill
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html
+
+  - id: etl-pipelines-008
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      Mobile events can arrive **up to 3 days late**. A daily batch aggregates events by
+      event date. What keeps the aggregates correct? Select all that apply.
+    writtenPrompt: |
+      Events can arrive up to 3 days late. How do you keep daily aggregates by event date
+      correct in a batch pipeline?
+    options:
+      - { text: 'Each run re-processes the last 3 event dates and overwrites those partitions', correct: true }
+      - { text: 'Partition raw data by arrival date and aggregates by event date', correct: true }
+      - { text: 'Track load time on each event so late arrivals can be measured', correct: true }
+      - { text: 'Drop any event whose event date is older than today’s run date' }
+      - { text: 'Aggregate by arrival date and simply call that column the event date' }
+    modelAnswer: |
+      Use a lookback window: each run recomputes the affected event dates (the last 3) and
+      overwrites them, which only works if the aggregation is idempotent. Keep both
+      timestamps (event time and ingestion time) so you can measure lateness, and tell
+      consumers that recent days can still change.
+    rubric:
+      - point: Lookback window that recomputes recent partitions
+        keywords: [lookback, recompute, re-process, last 3]
+      - point: Event time vs ingestion/arrival time
+        keywords: [event time, event date, arrival, ingestion, load time]
+      - point: Communicate that recent data can change
+        keywords: [communicat, restat, can change, provisional]
+    explanation: 'Late data in batch is handled the same way as in streaming: decide how long to wait and restate.'
+    references:
+      - title: O’Reilly — Streaming 101 (event time vs processing time)
+        url: https://www.oreilly.com/radar/the-world-beyond-batch-streaming-101/
+
+  - id: etl-pipelines-009
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A fact row arrives for `customer_id = 991` but that customer isn't in `dim_customer` yet
+      (the CRM extract runs later). What is the usual way to handle it?
+    writtenPrompt: How do you handle a late-arriving dimension, where a fact references a key the dimension doesn't have yet?
+    options:
+      - { text: 'Insert an inferred member row and update it later', correct: true }
+      - { text: 'Drop the fact row, since facts must never reference missing dimension members' }
+      - { text: 'Fail the whole pipeline until the CRM extract is moved earlier in the day' }
+      - { text: 'Link the fact to a random existing customer and fix it up by hand later' }
+    modelAnswer: |
+      Create an "inferred member": a dimension row with the natural key and unknown
+      attributes, so the fact gets a valid surrogate key and isn't lost. When the real record
+      arrives, update the inferred row in place. Alternatively map to a shared "unknown" member
+      and re-key facts later, which is more work.
+    rubric:
+      - point: Inferred / placeholder member
+        keywords: [inferred, placeholder, unknown member, stub]
+      - point: Don't lose the fact
+        keywords: [keep, not lose, valid key]
+      - point: Update when the real record arrives
+        keywords: [update, later, arrives]
+    explanation: Dropping facts silently under-reports revenue; failing blocks everyone.
+    references:
+      - title: Kimball Group — Late arriving dimensions
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/late-arriving-dimension/
+
+  - id: etl-pipelines-010
+    type: diagram_review
+    difficulty: 3
+    prompt: |
+      Dashboards sometimes show **half-loaded** numbers in the morning. Click the step that
+      causes it.
+    writtenPrompt: |
+      A nightly job truncates the production table and then inserts new data in batches.
+      Dashboards sometimes show partial numbers. Why, and how do you fix it?
+    diagram:
+      mermaid: |
+        flowchart LR
+          A[Extract from source] --> B[Validate in staging]
+          B --> C[TRUNCATE prod table, then INSERT in batches]
+          C --> D[Dashboards read prod table]
+    faultyNodes: [C]
+    modelAnswer: |
+      Between the truncate and the last insert, readers see an empty or partial table. Make
+      the publish atomic: build into a staging table and swap (rename, `CREATE OR REPLACE`,
+      `INSERT OVERWRITE` in one transaction, or a view pointing at the new version). This is
+      the publish step of write-audit-publish.
+    rubric:
+      - point: Readers see intermediate state
+        keywords: [partial, empty, intermediate, half]
+      - point: Atomic swap / single transaction
+        keywords: [atomic, swap, rename, transaction, overwrite]
+      - point: Build and validate before publishing
+        keywords: [staging, validate, audit, publish]
+    explanation: Consumers should only ever see the old version or the complete new one.
+    references:
+      - title: Apache Iceberg — Branching and tagging (write-audit-publish)
+        url: https://iceberg.apache.org/docs/latest/branching/
+
+  - id: etl-pipelines-011
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Your extractor calls a partner API that starts returning **HTTP 429** during busy hours.
+      What should the client do?
+    writtenPrompt: How should a data extractor handle rate limits (HTTP 429) and transient errors from an API?
+    options:
+      - { text: 'Retry with exponential backoff and jitter, honouring any Retry-After header', correct: true }
+      - { text: 'Retry immediately in a tight loop until the API accepts the request again' }
+      - { text: 'Treat the run as a success and skip the pages that returned an error' }
+      - { text: 'Open more parallel connections so that some of the requests get through' }
+    modelAnswer: |
+      429 means "slow down". Back off exponentially with random jitter (so many clients don't
+      retry in lockstep), respect `Retry-After`, cap the attempts, and fail loudly if it never
+      recovers. Proactively throttle under the documented limit, and checkpoint progress so a
+      retry resumes instead of restarting.
+    rubric:
+      - point: Exponential backoff
+        keywords: [exponential, backoff, back off]
+      - point: Jitter / Retry-After
+        keywords: [jitter, retry-after]
+      - point: Cap retries, fail loudly, checkpoint progress
+        keywords: [cap, max retries, fail, checkpoint, resume]
+    explanation: More parallelism makes rate limiting worse; skipping pages loses data silently.
+    references:
+      - title: AWS Architecture Blog — Exponential backoff and jitter
+        url: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+
+  - id: etl-pipelines-012
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      The source team **adds a new nullable column** to a table you ingest. What should a
+      well-designed pipeline do by default?
+    writtenPrompt: How should a pipeline react to schema changes in a source, from additive to breaking?
+    options:
+      - { text: 'Evolve the raw layer to include it and alert; leave curated models unchanged', correct: true }
+      - { text: 'Fail every downstream job until somebody approves the change by hand' }
+      - { text: 'Silently drop the new column everywhere so that nothing downstream changes' }
+      - { text: 'Rebuild every table from scratch with the new schema on the next run' }
+    modelAnswer: |
+      Additive changes are safe: let the raw/bronze layer evolve (Delta/Iceberg schema
+      evolution, `ALLOW_FIELD_ADDITION`), notify the owners, and add it to curated models
+      deliberately. Breaking changes (renames, type changes, dropped columns) should fail
+      fast or quarantine data, ideally prevented by a data contract with the producer.
+    rubric:
+      - point: Additive changes evolve the raw layer
+        keywords: [additive, evolve, raw, bronze, schema evolution]
+      - point: Alert / notify, add to curated models deliberately
+        keywords: [alert, notify, deliberate, curated]
+      - point: Breaking changes fail fast / contracts
+        keywords: [breaking, fail, quarantine, contract]
+    explanation: Treat additive and breaking changes differently.
+    references:
+      - title: Delta Lake — Schema enforcement and evolution
+        url: https://docs.delta.io/latest/delta-batch.html#schema-validation
+
+  - id: etl-pipelines-013
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Files land in a bucket from several partners, sometimes **resent** with the same name
+      or a new name. How do you make sure each file is loaded **exactly once**?
+    modelAnswer: |
+      Keep a load manifest (a control table) keyed on something stable: a content hash or
+      the partner's file id plus checksum, not only the file name. Before loading, check the
+      manifest; load and record it in the same transaction, or make the load idempotent
+      (merge on business keys, or overwrite the partition the file belongs to). Handle
+      corrections explicitly ("same id, new content means replace"), move processed files to
+      an archive prefix, and alert on files that never load. Managed options (Snowpipe,
+      Auto Loader, BigQuery Data Transfer) keep this file-tracking state for you.
+    rubric:
+      - point: Manifest / control table of loaded files
+        keywords: [manifest, control table, track, ledger]
+      - point: Identify files by content hash or id, not only name
+        keywords: [hash, checksum, file id, content]
+      - point: Atomic record + load, or idempotent writes
+        keywords: [transaction, atomic, idempotent, merge]
+      - point: Corrections and resends handled explicitly
+        keywords: [resend, correction, replace]
+      - point: Managed loaders track this for you
+        keywords: [auto loader, snowpipe, managed]
+    explanation: '"Exactly once" in batch is a bookkeeping problem: remember what you loaded.'
+    references:
+      - title: Databricks — Auto Loader
+        url: https://docs.databricks.com/en/ingestion/cloud-object-storage/auto-loader/index.html
+      - title: Snowflake — Snowpipe
+        url: https://docs.snowflake.com/en/user-guide/data-load-snowpipe-intro
+
+  - id: etl-pipelines-014
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design an **idempotent** daily pipeline that pulls orders from a paginated REST API and
+      loads them into the warehouse. What makes it safe to re-run?
+    modelAnswer: |
+      Scope each run to its data interval (`updated_since=start&updated_until=end`), not
+      "now". Land raw JSON responses unchanged in object storage under a path for that
+      interval, overwriting on re-run. Load to a staging table, de-duplicate on `order_id`
+      (latest `updated_at`), then MERGE into the target. Persist pagination progress so a
+      crash resumes, handle 429/5xx with backoff, and validate counts before publishing.
+    rubric:
+      - point: Runs scoped to a fixed interval
+        keywords: [interval, window, logical date, fixed]
+      - point: Raw landing that's overwritten per run
+        keywords: [raw, landing, overwrite, object storage]
+      - point: Dedupe and merge on a key
+        keywords: [dedup, merge, upsert, key]
+      - point: Retries and resumable pagination
+        keywords: [retry, backoff, resume, pagination, cursor]
+      - point: Validation before publish
+        keywords: [validat, count, check]
+    explanation: 'Idempotency is a property of the whole pipeline: interval, write mode and keys.'
+    references:
+      - title: Maxime Beauchemin — Functional data engineering
+        url: https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a

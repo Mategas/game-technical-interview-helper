@@ -94,3 +94,402 @@ questions:
     references:
       - title: Apache Flink — Timely stream processing (event time and watermarks)
         url: https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/
+
+  - id: streaming-004
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Kafka guarantees message order **only within** what?
+    writtenPrompt: What ordering guarantee does Kafka give, and how do you keep all events for one order in sequence?
+    options:
+      - { text: 'A single partition', correct: true }
+      - { text: 'A whole topic, across every one of its partitions' }
+      - { text: 'A consumer group, whatever the partition count' }
+      - { text: 'A broker, for every topic stored on that broker' }
+    modelAnswer: |
+      Order is guaranteed only within a partition. To keep all events of one entity in order,
+      give them the same key (e.g. `order_id`): the default partitioner hashes the key, so
+      they land in the same partition.
+    rubric:
+      - point: Ordering is per partition
+        keywords: [partition, per partition, within]
+      - point: Use a key so related events share a partition
+        keywords: [key, hash, same partition]
+    explanation: |
+      Changing the partition count later changes which partition a key maps to, which can
+      break ordering across the change.
+    references:
+      - title: Apache Kafka — Introduction (topics and partitions)
+        url: https://kafka.apache.org/documentation/#intro_concepts_and_terms
+
+  - id: streaming-005
+    type: matching
+    difficulty: 2
+    prompt: Match each streaming platform to its closest description.
+    writtenPrompt: |
+      Compare Apache Kafka, Amazon Kinesis Data Streams, Google Pub/Sub, Apache Pulsar and
+      Redpanda. How do they differ?
+    pairs:
+      - { left: Apache Kafka, right: Open-source partitioned log; you run brokers or buy a managed service }
+      - { left: Amazon Kinesis Data Streams, right: AWS-managed stream scaled in shards }
+      - { left: Google Pub/Sub, right: Serverless GCP messaging with per-message acks and no partitions to manage }
+      - { left: Apache Pulsar, right: Brokers separated from BookKeeper storage, with built-in tiering and multi-tenancy }
+      - { left: Redpanda, right: Kafka-API-compatible broker written in C++ without the JVM }
+    modelAnswer: |
+      Kafka is the de-facto partitioned log. Kinesis is AWS's managed equivalent, scaled by
+      shards. Pub/Sub is serverless with per-message acknowledgement (ordering needs ordering
+      keys). Pulsar separates compute and storage. Redpanda speaks the Kafka protocol with a
+      different implementation. The concepts (partitions/shards, offsets, retention, consumer
+      groups/subscriptions) carry over between them.
+    rubric:
+      - point: Kafka/Kinesis are partitioned (sharded) logs
+        keywords: [log, partition, shard]
+      - point: Pub/Sub is serverless with per-message ack
+        keywords: [serverless, ack, pub/sub]
+      - point: Concepts transfer between platforms
+        keywords: [same concepts, transfer, equivalent, similar]
+    explanation: |
+      Interviewers on a GCP or AWS stack will often ask you to map Kafka knowledge onto their
+      managed service.
+    references:
+      - title: Amazon Kinesis Data Streams — Key concepts
+        url: https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html
+      - title: Google Pub/Sub — Overview
+        url: https://cloud.google.com/pubsub/docs/overview
+      - title: Apache Pulsar — Architecture overview
+        url: https://pulsar.apache.org/docs/next/concepts-architecture-overview/
+
+  - id: streaming-006
+    type: matching
+    difficulty: 2
+    prompt: Match each window type to its description.
+    writtenPrompt: Explain tumbling, hopping (sliding), session and global windows with an example of each.
+    pairs:
+      - { left: Tumbling window, right: 'Fixed size, no overlap: every event is in exactly one window' }
+      - { left: Hopping / sliding window, right: 'Fixed size, starts every interval, so windows overlap' }
+      - { left: Session window, right: Closes after a gap of inactivity; size varies per key }
+      - { left: Global window, right: One window for all time; needs a custom trigger to emit }
+    modelAnswer: |
+      Tumbling: "revenue per minute". Hopping: "5-minute average updated every minute". Session:
+      "a user's visit, closed after 30 minutes of inactivity". Global: one window that only
+      emits on a trigger you define (e.g. every 100 events).
+    rubric:
+      - point: Tumbling = fixed, non-overlapping
+        keywords: [tumbling, non-overlap, no overlap]
+      - point: Hopping/sliding = overlapping
+        keywords: [hopping, sliding, overlap]
+      - point: Session = gap-based
+        keywords: [session, gap, inactivity]
+    explanation: Window choice is usually the first design decision for a streaming aggregate.
+    references:
+      - title: Apache Flink — Windows
+        url: https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/
+
+  - id: streaming-007
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: once a Kafka consumer group has read a message and committed its offset,
+      the message is deleted from the topic.
+    writtenPrompt: When does Kafka delete messages, and how is that different from a traditional queue?
+    answer: false
+    modelAnswer: |
+      False. Kafka keeps messages for the topic's **retention** (time or size), independent of
+      consumers. Offsets are just each group's bookmark, so many groups can read the same data
+      and a group can rewind and replay. Compacted topics keep the latest value per key instead.
+    rubric:
+      - point: Deletion is driven by retention, not consumption
+        keywords: [retention, time, size]
+      - point: Offsets are per-group bookmarks; replay is possible
+        keywords: [offset, bookmark, replay, rewind]
+      - point: Log compaction keeps the latest value per key
+        keywords: [compact, latest value, per key]
+    explanation: |
+      This is the core difference between a log (Kafka, Kinesis) and a queue (SQS, RabbitMQ)
+      where acknowledged messages are removed.
+    references:
+      - title: Apache Kafka — Log compaction
+        url: https://kafka.apache.org/documentation/#compaction
+
+  - id: streaming-008
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Consumer lag on a topic keeps growing every evening peak and recovers at night. The
+      consumers are CPU-bound and the topic has 12 partitions with 12 consumers. What helps most?
+    writtenPrompt: |
+      Consumer lag grows at peak and the 12 consumers on a 12-partition topic are CPU-bound.
+      How do you scale consumption?
+    options:
+      - { text: 'Increase partitions (planning for key remapping), then add consumers', correct: true }
+      - { text: 'Add 12 more consumers to the same group, leaving partitions as they are' }
+      - { text: 'Shorten retention so there is less data waiting to be read' }
+      - { text: 'Switch producers to acks=0 so messages arrive faster' }
+    modelAnswer: |
+      Consumers in a group can't exceed partitions, so you must add partitions to add
+      parallelism (or make each consumer faster: batch writes, async I/O). Adding partitions
+      remaps keys, which can break per-key ordering during the change, so plan it. Shorter
+      retention would lose data; acks=0 doesn't help the consumer side.
+    rubric:
+      - point: Parallelism is capped by partitions
+        keywords: [partition, cap, parallel]
+      - point: Add partitions, aware of key remapping
+        keywords: [add partitions, remap, ordering]
+      - point: Or make consumers faster (batching, async)
+        keywords: [batch, async, faster, optimi]
+    explanation: This is why partition count is chosen with growth headroom up front.
+    references:
+      - title: Apache Kafka — Consumer configs and groups
+        url: https://kafka.apache.org/documentation/#consumerconfigs
+
+  - id: streaming-009
+    type: multi_choice
+    difficulty: 4
+    prompt: |
+      What does Kafka's **exactly-once** support (idempotent producers + transactions) really
+      cover? Select all that apply.
+    writtenPrompt: |
+      What does "exactly-once" mean in Kafka, what does it cover, and where does it stop?
+    options:
+      - { text: 'No duplicates from producer retries within a partition', correct: true }
+      - { text: 'Atomically writing output records and committing input offsets in a read-process-write loop within Kafka', correct: true }
+      - { text: 'Exactly-once writes into an external Postgres database with no extra work' }
+      - { text: 'Consumers with read_committed see only committed transactional writes', correct: true }
+      - { text: 'Protection against the producer application itself sending the same event twice' }
+    modelAnswer: |
+      Idempotent producers stop broker-side duplicates from retries; transactions let a
+      Kafka→Kafka job write outputs and commit offsets atomically, and `read_committed`
+      consumers skip aborted data. It stops at Kafka's boundary: writing to an external DB
+      needs idempotent upserts or storing offsets in the same DB transaction, and duplicates
+      created by the application itself still need a business key to dedupe on.
+    rubric:
+      - point: Idempotent producer removes retry duplicates
+        keywords: [idempotent producer, retry, duplicate]
+      - point: Transactions tie output writes to offset commits
+        keywords: [transaction, atomic, offset]
+      - point: Doesn't extend to external sinks automatically
+        keywords: [external, sink, database, boundary]
+      - point: Application-level duplicates need dedupe keys
+        keywords: [dedupe, business key, event id]
+    explanation: |
+      "Effectively-once" end to end usually means at-least-once delivery plus idempotent
+      processing.
+    references:
+      - title: Apache Kafka — Message delivery semantics
+        url: https://kafka.apache.org/documentation/#semantics
+
+  - id: streaming-010
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      A central service that stores Avro/Protobuf/JSON schemas for topics and rejects
+      producer changes that would break consumers is called a schema ____.
+    accepted: [registry, schema registry]
+    modelAnswer: |
+      A schema registry (Confluent Schema Registry, AWS Glue Schema Registry, Apicurio).
+      Producers register schemas, messages carry a schema id, and compatibility rules
+      (backward, forward, full) stop breaking changes, such as removing a required field.
+    rubric:
+      - point: Names the schema registry
+        keywords: [registry]
+      - point: Compatibility modes
+        keywords: [backward, forward, full, compatib]
+    explanation: |
+      Backward compatibility (new schema can read old data) is the usual default for
+      consumers that upgrade first.
+    references:
+      - title: Confluent — Schema evolution and compatibility
+        url: https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html
+
+  - id: streaming-011
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A Flink job keeps a running total **per user** over months of events. What makes this
+      safe across crashes and restarts?
+    writtenPrompt: How does a stateful stream processor like Flink survive a crash without losing or double-counting state?
+    options:
+      - { text: 'Periodic checkpoints of state and source offsets, restored together', correct: true }
+      - { text: 'Keeping the per-user totals only in each task manager’s heap memory' }
+      - { text: 'Re-reading the whole topic from the beginning after every restart' }
+      - { text: 'Writing every update straight to the sink and keeping no state at all' }
+    modelAnswer: |
+      Flink periodically snapshots operator state (in a state backend such as RocksDB) together
+      with source positions, using checkpoint barriers so the snapshot is consistent. On
+      failure it restores the last checkpoint and replays from those offsets, giving
+      exactly-once state. Savepoints are the manual version, used for upgrades.
+    rubric:
+      - point: Consistent checkpoints of state plus offsets
+        keywords: [checkpoint, snapshot, offset, barrier]
+      - point: State backend (e.g. RocksDB)
+        keywords: [rocksdb, state backend]
+      - point: Restore and replay; savepoints for upgrades
+        keywords: [restore, replay, savepoint]
+    explanation: Replaying from offsets alone wouldn't restore months of accumulated state.
+    references:
+      - title: Apache Flink — Checkpointing
+        url: https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/fault-tolerance/checkpointing/
+
+  - id: streaming-012
+    type: diagram_review
+    difficulty: 3
+    prompt: |
+      Malformed events occasionally crash this consumer, and it then re-reads the same bad
+      event forever. Which step needs to change?
+    writtenPrompt: |
+      A consumer crashes on a malformed event, restarts, reads the same event again and
+      crashes again. How do you design around "poison pill" messages?
+    diagram:
+      mermaid: |
+        flowchart LR
+          A[(Kafka topic)] --> B[Consumer reads batch]
+          B --> C[Parse and validate each event; raise on error]
+          C --> D[Write to warehouse]
+          D --> E[Commit offsets]
+    faultyNodes: [C]
+    modelAnswer: |
+      Parsing raises on a bad record, so the offset is never committed and the same "poison
+      pill" crashes every restart. Catch per-record failures, send the bad record (with the
+      error and its offset) to a dead-letter topic, alert on DLQ volume, and keep going. Fix
+      and replay DLQ records later.
+    rubric:
+      - point: Poison pill blocks progress because offsets never advance
+        keywords: [poison, stuck, never commit, forever]
+      - point: Route bad records to a dead-letter queue/topic
+        keywords: [dead-letter, dlq, dead letter, quarantine]
+      - point: Alert and replay later
+        keywords: [alert, monitor, replay, reprocess]
+    explanation: Validation is good; letting one bad record stop the whole stream is not.
+    references:
+      - title: Confluent — Kafka Connect error handling and dead letter queues
+        url: https://www.confluent.io/blog/kafka-connect-deep-dive-error-handling-dead-letter-queues/
+
+  - id: streaming-013
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      Compare **Kafka Streams**, **Apache Flink** and **Spark Structured Streaming**. When would
+      you choose each?
+    modelAnswer: |
+      Kafka Streams is a library inside your Java/Kotlin service: no cluster, Kafka in and out,
+      great for event-driven microservices. Flink is a dedicated true-streaming engine with
+      rich state, event time and low latency; pick it for complex stateful jobs at scale (also
+      Flink SQL, managed on AWS/Confluent). Spark Structured Streaming uses micro-batches
+      (seconds of latency), and shines when the team already runs Spark/Databricks and wants
+      one API for batch and streaming. Beam/Dataflow is the GCP-managed option with a
+      portable API.
+    rubric:
+      - point: Kafka Streams is an embedded library, Kafka-to-Kafka
+        keywords: [library, embedded, microservice, kafka streams]
+      - point: Flink for low-latency, complex state, event time
+        keywords: [flink, low latency, state, event time]
+      - point: Spark is micro-batch, unifies batch and streaming
+        keywords: [micro-batch, microbatch, spark, unif, batch and stream]
+      - point: Decision factors (latency, team skills, ops)
+        keywords: [latency, team, ops, managed, existing]
+    explanation: Mentioning managed options shows you've thought about who runs it at 3 am.
+    references:
+      - title: Apache Kafka — Kafka Streams
+        url: https://kafka.apache.org/documentation/streams/
+      - title: Apache Flink — Overview
+        url: https://nightlies.apache.org/flink/flink-docs-stable/
+
+  - id: streaming-014
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: with `acks=all` and `min.insync.replicas=2` on a 3-replica topic, an
+      acknowledged write survives the loss of any one broker.
+    writtenPrompt: Explain how acks and min.insync.replicas together control Kafka write durability.
+    answer: true
+    modelAnswer: |
+      True. `acks=all` waits for all in-sync replicas, and `min.insync.replicas=2` means a
+      write is only acknowledged if at least two replicas have it, so losing one broker
+      keeps a copy. If fewer than two replicas are in sync, producers get errors instead of
+      silently writing to one broker: availability is traded for durability.
+    rubric:
+      - point: acks=all waits for in-sync replicas
+        keywords: [acks=all, in-sync, isr]
+      - point: min.insync.replicas sets the minimum copies
+        keywords: [min.insync, minimum, two copies, 2]
+      - point: Trade-off between durability and availability
+        keywords: [durab, availab, trade-off, error]
+    explanation: '`acks=1` acknowledges after the leader alone, so a leader crash can lose data.'
+    references:
+      - title: Apache Kafka — Producer configs (acks)
+        url: https://kafka.apache.org/documentation/#producerconfigs_acks
+
+  - id: streaming-015
+    type: scenario
+    difficulty: 5
+    prompt: |
+      You own a real-time **fraud-scoring** pipeline: card transactions arrive on Kafka, a
+      Flink job enriches each one with the customer's last 24 hours of activity, and scores
+      must be produced within **500 ms** at 20k events/s.
+    steps:
+      - id: streaming-015-a
+        type: single_choice
+        difficulty: 4
+        prompt: How should the job hold "last 24 hours of activity per customer"?
+        options:
+          - { text: 'Keyed state per customer in the job (RocksDB backend) with a TTL', correct: true }
+          - { text: 'Query the warehouse for each transaction to get the history' }
+          - { text: 'Keep a global Python dictionary on the job manager' }
+          - { text: 'Re-read the last 24 hours of the topic on every event' }
+        modelAnswer: |
+          Key the stream by customer and keep their recent activity in keyed state with a
+          24-hour TTL. It's local, fast, partitioned with the stream and checkpointed. A
+          warehouse lookup per event would blow the latency budget.
+        rubric:
+          - point: Keyed state partitioned by customer
+            keywords: [keyed state, key by, per customer]
+          - point: TTL / bounded state
+            keywords: [ttl, expire, 24 hours]
+          - point: Remote lookups break the latency budget
+            keywords: [latency, warehouse, remote, lookup]
+        explanation: Co-locating state with the stream partition is how stream processors hit low latency.
+      - id: streaming-015-b
+        type: single_choice
+        difficulty: 4
+        prompt: |
+          A customer's events sometimes arrive out of order by a few seconds. Scoring must not
+          wait long. What do you do?
+        options:
+          - { text: 'Use a short bounded-out-of-orderness watermark and score on arrival', correct: true }
+          - { text: 'Set the watermark delay to 24 hours so no event is ever late' }
+          - { text: 'Switch the whole job to processing time and ignore the event timestamps' }
+          - { text: 'Buffer all events for a minute and sort them before scoring' }
+        modelAnswer: |
+          Fraud scoring is latency-first: score each event as it arrives with the state you
+          have, and use a short watermark (seconds) for the time-based parts. A 24-hour delay
+          or a sort buffer would break the 500 ms budget.
+        rubric:
+          - point: Latency vs completeness trade-off
+            keywords: [latency, trade-off, completeness]
+          - point: Short bounded watermark
+            keywords: [watermark, bounded, seconds]
+        explanation: The right watermark depends on what the consumer of the result values more.
+      - id: streaming-015-c
+        type: open_explain
+        difficulty: 5
+        prompt: You need to deploy a new scoring model and change the state layout. How do you roll it out safely?
+        modelAnswer: |
+          Take a savepoint, deploy the new version with a state migration (or start fresh
+          state bootstrapped from history with the State Processor API), and run it in shadow
+          mode first: consume the same topic in a new consumer group and write scores to a
+          separate topic, compare with production, then switch consumers over. Keep the old
+          savepoint to roll back.
+        rubric:
+          - point: Savepoint and state migration/bootstrap
+            keywords: [savepoint, migrat, bootstrap, state processor]
+          - point: Shadow / parallel run before switching
+            keywords: [shadow, parallel, side by side, separate topic, canary]
+          - point: Rollback plan
+            keywords: [rollback, roll back, old savepoint]
+        explanation: Stateful streaming upgrades are where senior candidates separate themselves.
+    explanation: |
+      Low-latency stateful pipelines combine three ideas: keyed state, a deliberate watermark,
+      and a safe upgrade path.
+    references:
+      - title: Apache Flink — Working with state
+        url: https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/fault-tolerance/state/

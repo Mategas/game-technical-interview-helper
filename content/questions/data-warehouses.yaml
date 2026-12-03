@@ -1,0 +1,398 @@
+topic: data-warehouses
+questions:
+  - id: data-warehouses-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Snowflake, BigQuery and Databricks SQL **separate storage and compute**. What does that
+      let you do?
+    writtenPrompt: What does "separation of storage and compute" mean in a cloud warehouse, and why does it matter?
+    options:
+      - { text: 'Scale and pay for query compute independently of how much data is stored', correct: true }
+      - { text: 'Store every table twice, once for reads and once for writes, to avoid locks' }
+      - { text: 'Run queries without any network traffic between nodes inside the warehouse' }
+      - { text: 'Keep data on the analysts’ laptops while the queries run in the cloud' }
+    modelAnswer: |
+      Data lives in cheap, durable object storage; compute clusters (warehouses, slots) are
+      started, resized and stopped independently. You can give different workloads their own
+      compute over the same data, scale up for heavy jobs, and pay nothing for idle compute.
+      Older MPP systems coupled the two, so more data meant buying more nodes.
+    rubric:
+      - point: Data in shared object storage
+        keywords: [object storage, shared storage, storage]
+      - point: Compute scales/stops independently
+        keywords: [independent, scale, suspend, stop]
+      - point: Workload isolation and cost benefits
+        keywords: [isolation, workload, cost, idle]
+    explanation: This is the architectural shift that made cloud warehouses elastic.
+    references:
+      - title: Snowflake — Key concepts and architecture
+        url: https://docs.snowflake.com/en/user-guide/intro-key-concepts
+
+  - id: data-warehouses-002
+    type: fill_blank
+    difficulty: 1
+    prompt: |
+      In BigQuery's **on-demand** pricing model, you pay for the number of bytes ____ by each
+      query.
+    accepted: [scanned, processed, read, billed]
+    modelAnswer: |
+      Bytes processed (scanned). That's why selecting only the columns you need, filtering on
+      partition columns and clustering matter so much: they directly reduce cost.
+      Capacity (editions/slot) pricing instead charges for compute over time.
+    rubric:
+      - point: Bytes scanned/processed
+        keywords: [scanned, processed, bytes]
+      - point: Columns, partitions, clustering reduce cost
+        keywords: [column, partition, cluster]
+    explanation: The dry-run estimate in the console tells you the bytes before you run.
+    references:
+      - title: BigQuery — Pricing
+        url: https://cloud.google.com/bigquery/pricing
+
+  - id: data-warehouses-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: in BigQuery, `SELECT * FROM events LIMIT 10` on an unclustered table bills
+      for reading every column of the whole table.
+    writtenPrompt: Why doesn't LIMIT reduce the cost of a query in BigQuery, and what does?
+    answer: true
+    modelAnswer: |
+      True. LIMIT is applied after the scan, so on-demand cost is the full size of the
+      selected columns (all of them with `SELECT *`). Use the table preview, select specific
+      columns, and filter on partition/cluster columns. (Clustered tables can sometimes stop
+      early, but don't rely on it.)
+    rubric:
+      - point: LIMIT applies after the scan
+        keywords: [after, scan, full table]
+      - point: Select columns, use preview
+        keywords: [columns, preview, select *]
+      - point: Partition / cluster filters reduce bytes
+        keywords: [partition, cluster, filter]
+    explanation: '`SELECT *` is the most expensive habit in column-billed warehouses.'
+    references:
+      - title: BigQuery — Control costs (best practices)
+        url: https://cloud.google.com/bigquery/docs/best-practices-costs
+
+  - id: data-warehouses-004
+    type: matching
+    difficulty: 2
+    prompt: Match each warehouse to a concept it is known for.
+    writtenPrompt: |
+      Describe how Snowflake, BigQuery, Redshift, ClickHouse and Databricks SQL organise
+      compute and storage, in a sentence each.
+    pairs:
+      - { left: Snowflake, right: Virtual warehouses (T-shirt-sized clusters) over micro-partitions }
+      - { left: BigQuery, right: Serverless queries that consume slots; billed by bytes or capacity }
+      - { left: Redshift, right: Distribution and sort keys deciding how rows spread across nodes }
+      - { left: ClickHouse, right: MergeTree tables built for very fast real-time aggregations }
+      - { left: Databricks SQL, right: SQL warehouses with the Photon engine over Delta tables }
+    modelAnswer: |
+      Snowflake sizes compute as virtual warehouses and stores data in immutable
+      micro-partitions with automatic metadata pruning. BigQuery is serverless: queries use
+      slots. Redshift exposes data distribution (DISTKEY/SORTKEY) to the user. ClickHouse is
+      a columnar OLAP database known for real-time, high-concurrency analytics. Databricks
+      SQL runs warehouse workloads on lakehouse tables.
+    rubric:
+      - point: Snowflake virtual warehouses / micro-partitions
+        keywords: [virtual warehouse, micro-partition]
+      - point: BigQuery slots / serverless
+        keywords: [slot, serverless]
+      - point: Redshift distribution and sort keys
+        keywords: [distkey, sortkey, distribution]
+      - point: ClickHouse / Databricks positioning
+        keywords: [clickhouse, mergetree, photon, delta]
+    explanation: The vocabulary differs; the levers (prune less data, size compute, isolate workloads) are the same.
+    references:
+      - title: BigQuery — Introduction to slots
+        url: https://cloud.google.com/bigquery/docs/slots
+      - title: ClickHouse — MergeTree table engine
+        url: https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree
+
+  - id: data-warehouses-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A 30 TB BigQuery `events` table is queried almost always with a date range and often
+      with a `customer_id`. Which layout?
+    writtenPrompt: How would you lay out a large BigQuery table that's filtered by date and by customer?
+    options:
+      - { text: 'Partition by event date, cluster by customer_id', correct: true }
+      - { text: 'Partition by customer_id, cluster by event date' }
+      - { text: 'Create one separate table per customer, named after it' }
+      - { text: 'No layout at all; slots make full scans cheap anyway' }
+    modelAnswer: |
+      Partition on the coarse, always-used filter (date): queries prune whole partitions.
+      Cluster on the high-cardinality filter (`customer_id`): within each partition, blocks
+      are sorted so filters skip most of them. Partitioning by customer would create too many
+      partitions (BigQuery limits a table to 10,000), and a table per customer is a schema
+      management nightmare. Consider `require_partition_filter` to block accidental full scans.
+    rubric:
+      - point: Partition by date
+        keywords: [partition, date]
+      - point: Cluster by the high-cardinality column
+        keywords: [cluster, customer_id, high-cardinality]
+      - point: Partition limits / avoid sharded tables
+        keywords: [limit, too many, sharded, table per]
+      - point: require_partition_filter
+        keywords: [require_partition_filter, require partition]
+    explanation: Snowflake's equivalent is a clustering key; Databricks has liquid clustering.
+    references:
+      - title: BigQuery — Introduction to clustered tables
+        url: https://cloud.google.com/bigquery/docs/clustered-tables
+
+  - id: data-warehouses-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      At 09:00, 200 analysts open dashboards on one Snowflake warehouse. Each query is small
+      but they **queue** for minutes. What is the right fix?
+    writtenPrompt: In Snowflake, when do you scale up a warehouse and when do you scale out?
+    options:
+      - { text: 'Scale out: a multi-cluster warehouse that adds clusters under concurrency', correct: true }
+      - { text: 'Scale up: change the warehouse size from Medium to a 4X-Large one' }
+      - { text: 'Disable the result cache so every query runs against the fresh data' }
+      - { text: 'Ask the analysts to stagger their dashboards over the course of the day' }
+    modelAnswer: |
+      Queuing many small queries is a concurrency problem: a multi-cluster warehouse (scale
+      out) adds clusters when queries queue and removes them after. Scaling up (bigger size)
+      speeds up individual large or spilling queries. Different problems, different levers.
+    rubric:
+      - point: Concurrency → scale out (multi-cluster)
+        keywords: [scale out, multi-cluster, concurrency, queue]
+      - point: Large/slow single queries → scale up
+        keywords: [scale up, bigger, size, spill]
+    explanation: Separate warehouses per workload (ELT vs BI vs data science) also prevent contention.
+    references:
+      - title: Snowflake — Multi-cluster warehouses
+        url: https://docs.snowflake.com/en/user-guide/warehouses-multicluster
+
+  - id: data-warehouses-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      On **Redshift**, a 2-billion-row `fact_sales` is often joined to the 50M-row `dim_customer`
+      on `customer_id`, and to a 300-row `dim_region`. Which distribution setup?
+    writtenPrompt: How do Redshift distribution styles affect joins? How would you distribute a fact and its dimensions?
+    options:
+      - { text: 'DISTKEY(customer_id) on both big tables; DISTSTYLE ALL for dim_region', correct: true }
+      - { text: 'DISTSTYLE EVEN on every table, so that each node stores the same number of rows' }
+      - { text: 'DISTSTYLE ALL on fact_sales, so that every node has a full copy of the facts' }
+      - { text: 'DISTKEY(region_id) on fact_sales, so the small region table drives the layout' }
+    modelAnswer: |
+      Co-locate the big join: distributing both large tables on `customer_id` puts matching
+      rows on the same node, avoiding redistribution at query time. Small dimensions get
+      DISTSTYLE ALL (a copy on every node). Check the key isn't skewed. `AUTO` distribution
+      often picks similar settings for you.
+    rubric:
+      - point: Same DISTKEY on the join column for large tables
+        keywords: [distkey, co-locate, same node, customer_id]
+      - point: ALL for small dimensions
+        keywords: [all, small, copy]
+      - point: Watch skew / AUTO
+        keywords: [skew, auto]
+    explanation: The same idea as a broadcast join in Spark, made physical.
+    references:
+      - title: Amazon Redshift — Working with data distribution styles
+        url: https://docs.aws.amazon.com/redshift/latest/dg/t_Distributing_data.html
+
+  - id: data-warehouses-008
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      In Snowflake you want a full copy of the 20 TB production database for testing a risky
+      migration, **in seconds and without doubling storage**. What do you use?
+    writtenPrompt: What is a zero-copy clone, and how do teams use it for development and testing?
+    options:
+      - { text: 'CREATE DATABASE test CLONE prod (zero-copy clone)', correct: true }
+      - { text: 'Export every table to Parquet and load it into a new database' }
+      - { text: 'Use time travel on prod and run the migration in place there' }
+      - { text: 'CREATE TABLE … AS SELECT * for each table into a test schema' }
+    modelAnswer: |
+      A zero-copy clone creates new metadata pointing at the same micro-partitions, so it's
+      instant and costs nothing until data diverges (only changed partitions are stored).
+      Teams use clones for dev/CI environments, testing migrations and blue/green deploys.
+      BigQuery table clones and Delta shallow clones are similar.
+    rubric:
+      - point: Clone shares storage via metadata
+        keywords: [metadata, share, pointer, zero-copy]
+      - point: Only changes cost storage
+        keywords: [diverge, changed, only changes]
+      - point: Use cases (dev/test, migrations)
+        keywords: [dev, test, ci, migration]
+    explanation: Time travel then lets you undo mistakes on the clone, or on prod.
+    references:
+      - title: Snowflake — Cloning considerations
+        url: https://docs.snowflake.com/en/user-guide/object-clone
+
+  - id: data-warehouses-009
+    type: multi_choice
+    difficulty: 3
+    prompt: Which of these reduce cloud warehouse **cost** without hurting results? Select all that apply.
+    writtenPrompt: How would you reduce the cost of a cloud data warehouse?
+    options:
+      - { text: 'Short auto-suspend on idle warehouses', correct: true }
+      - { text: 'Selecting only needed columns instead of SELECT *', correct: true }
+      - { text: 'Partition and cluster large tables on common filters', correct: true }
+      - { text: 'Incremental models instead of full rebuilds', correct: true }
+      - { text: 'Disabling auto-suspend so warehouses stay warm' }
+      - { text: 'Running every model hourly just in case' }
+    modelAnswer: |
+      Pay for less compute time (auto-suspend, right-size, fewer unnecessary runs) and scan
+      less data (columns, partition/cluster pruning, incremental processing, materialised
+      aggregates). Use query history to find the top spenders before optimising.
+    rubric:
+      - point: Less idle/oversized compute
+        keywords: [auto-suspend, idle, right-size]
+      - point: Scan less data
+        keywords: [columns, partition, cluster, prun]
+      - point: Incremental processing / schedule only as needed
+        keywords: [incremental, schedule, frequency]
+    explanation: Most bills are dominated by a handful of queries; find them first.
+    references:
+      - title: Snowflake — Optimizing cost
+        url: https://docs.snowflake.com/en/user-guide/cost-optimize
+
+  - id: data-warehouses-010
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Raw API payloads (nested JSON, new fields appear often) land in Snowflake/BigQuery. How
+      should you store and model them?
+    writtenPrompt: How do you handle semi-structured JSON data in a cloud warehouse?
+    options:
+      - { text: 'Land as VARIANT/JSON, then extract frequently used fields into typed columns', correct: true }
+      - { text: 'Flatten every field into its own column at load time and fail on any new ones' }
+      - { text: 'Store the payloads as plain strings and parse them with regular expressions' }
+      - { text: 'Reject any record that has nested fields and ask the producer to flatten it' }
+    modelAnswer: |
+      Load raw payloads into a semi-structured type (Snowflake VARIANT, BigQuery JSON) so new
+      fields never break ingestion. In staging models, extract the fields people use into
+      typed columns (faster, cheaper, prunable) and `FLATTEN`/`UNNEST` arrays into child
+      tables where needed.
+    rubric:
+      - point: Semi-structured type in the raw layer
+        keywords: [variant, json, semi-structured]
+      - point: Extract hot fields to typed columns in staging
+        keywords: [extract, typed, staging, column]
+      - point: Flatten/unnest arrays
+        keywords: [flatten, unnest, array]
+    explanation: Schema-on-read in raw, schema-on-write in curated layers.
+    references:
+      - title: Snowflake — Semi-structured data
+        url: https://docs.snowflake.com/en/user-guide/semistructured-intro
+
+  - id: data-warehouses-011
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A Snowflake query profile shows **"Bytes spilled to remote storage: 300 GB"** on a join.
+      What does that tell you, and what do you try first?
+    writtenPrompt: What does spilling to local or remote storage mean in a warehouse query profile, and how do you fix it?
+    options:
+      - { text: 'It ran out of memory and local disk; shrink the join or size up', correct: true }
+      - { text: 'The result set was too big to cache, so it will be faster when the query reruns' }
+      - { text: 'The query read from cold storage, so the table should be moved to a hot tier' }
+      - { text: 'Remote spilling is normal and harmless; it only affects the cost of storage' }
+    modelAnswer: |
+      Spilling means the operator's working set exceeded memory, then local SSD, so it went
+      to remote storage: very slow. First check for an exploding join (wrong key, fan-out) and
+      filter or aggregate earlier; then process in smaller batches or move to a larger
+      warehouse (more memory per query). Cluster keys can also help joins prune.
+    rubric:
+      - point: Working set exceeded memory and local disk
+        keywords: [memory, local, exceed, working set]
+      - point: Check for exploding join / filter earlier
+        keywords: [join, explod, fan-out, filter early, aggregate]
+      - point: Size up or batch
+        keywords: [size up, larger, bigger, batch]
+    explanation: Read the query profile before resizing; a bad join stays bad on a bigger warehouse.
+    references:
+      - title: Snowflake — Analyzing queries using Query Profile
+        url: https://docs.snowflake.com/en/user-guide/ui-snowsight-activity
+
+  - id: data-warehouses-012
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: a BigQuery materialised view over a large table can be refreshed
+      incrementally and used automatically by queries against the base table.
+    writtenPrompt: When would you use a warehouse materialised view instead of a table built by dbt?
+    answer: true
+    modelAnswer: |
+      True. BigQuery (like Snowflake and others) maintains eligible materialised views
+      incrementally and can rewrite queries on the base table to use them ("smart tuning").
+      They support only a subset of SQL (certain aggregations and joins) and cost refresh
+      compute. dbt tables give full SQL flexibility and explicit control over when they
+      rebuild; MVs suit hot aggregations that must be fresh.
+    rubric:
+      - point: Incremental maintenance and automatic query rewrite
+        keywords: [incremental, automatic, rewrite, refresh]
+      - point: SQL limitations and refresh cost
+        keywords: [limit, subset, cost]
+      - point: Compared with scheduled dbt tables
+        keywords: [dbt, schedule, control, flexib]
+    explanation: Check the engine's restrictions before designing around MVs.
+    references:
+      - title: BigQuery — Introduction to materialized views
+        url: https://cloud.google.com/bigquery/docs/materialized-views-intro
+
+  - id: data-warehouses-013
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A company asks you to choose between **Snowflake, BigQuery, Databricks and Redshift** for
+      its analytics platform. How do you decide?
+    modelAnswer: |
+      Start from context: existing cloud (BigQuery is GCP-native, Redshift AWS-native,
+      Snowflake and Databricks multi-cloud), workloads (SQL BI vs heavy Spark/ML vs
+      streaming), team skills (SQL analysts vs Python engineers), governance and openness
+      (Iceberg/Delta, avoiding lock-in), pricing model fit (bytes scanned vs compute time vs
+      provisioned) and operational effort. Run a proof of concept on real queries with cost
+      measurements. Then recommend: e.g. BigQuery for a GCP shop with SQL users; Databricks
+      when Spark/ML on a lakehouse dominates; Snowflake for a managed multi-cloud SQL
+      warehouse with strong sharing.
+    rubric:
+      - point: Existing cloud and ecosystem fit
+        keywords: [gcp, aws, azure, cloud, ecosystem]
+      - point: Workload mix and team skills
+        keywords: [workload, bi, ml, spark, skill, sql]
+      - point: Pricing model and cost
+        keywords: [pricing, cost, bytes, compute]
+      - point: Openness / lock-in / table formats
+        keywords: [lock-in, open, iceberg, delta]
+      - point: Proof of concept and a recommendation
+        keywords: [poc, proof of concept, benchmark, recommend]
+    explanation: There's no universally best warehouse; a clear decision process is what's assessed.
+    references:
+      - title: Databricks — What is a data lakehouse?
+        url: https://docs.databricks.com/en/lakehouse/index.html
+
+  - id: data-warehouses-014
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      During **month-end close**, finance's BigQuery queries crawl because data-science
+      notebooks and backfills consume all the capacity. How do you fix this for good?
+    modelAnswer: |
+      It's a workload-isolation problem. Move to capacity (editions) pricing with
+      reservations: separate reservations for finance, ELT and data science, assigned by
+      project/folder, with baselines guaranteeing finance's capacity and autoscaling or idle
+      slot sharing for the rest. Schedule heavy backfills outside close, cap ad-hoc costs
+      (custom quotas, maximum bytes billed), and monitor slot usage per workload via
+      INFORMATION_SCHEMA. On Snowflake the analogue is separate warehouses plus resource
+      monitors.
+    rubric:
+      - point: Workload isolation (reservations / separate compute)
+        keywords: [reservation, isolat, separate, workload]
+      - point: Guaranteed baseline for critical workloads
+        keywords: [baseline, guarantee, priority, finance]
+      - point: Scheduling and quotas for heavy/ad-hoc work
+        keywords: [schedule, quota, maximum bytes, cap, backfill]
+      - point: Monitoring per workload
+        keywords: [monitor, information_schema, usage]
+    explanation: Senior answers fix the system (isolation and guarantees), not the symptom.
+    references:
+      - title: BigQuery — Introduction to workload management
+        url: https://cloud.google.com/bigquery/docs/reservations-intro

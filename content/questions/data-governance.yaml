@@ -1,0 +1,383 @@
+topic: data-governance
+questions:
+  - id: data-governance-001
+    type: single_choice
+    difficulty: 1
+    prompt: What problem does a **data catalog** (DataHub, Unity Catalog, Dataplex, Atlan…) solve?
+    writtenPrompt: What is a data catalog for, and what makes one actually useful?
+    options:
+      - { text: 'Finding data and knowing its meaning, owner and trust level', correct: true }
+      - { text: 'Storing a backup copy of every table in case the warehouse loses data' }
+      - { text: 'Speeding up queries by caching popular tables in a faster storage tier' }
+      - { text: 'Replacing the warehouse’s permission system with a simpler spreadsheet' }
+    modelAnswer: |
+      A catalog is the searchable inventory of data assets: descriptions, owners, schemas,
+      lineage, quality status, usage and classifications (PII). It's useful when it's
+      populated automatically (from dbt, the warehouse, orchestrators) and people keep
+      ownership and descriptions current.
+    rubric:
+      - point: Discovery and meaning
+        keywords: [find, discover, search, meaning, description]
+      - point: Ownership, lineage, trust signals
+        keywords: [owner, lineage, quality, trust]
+      - point: Automated metadata ingestion
+        keywords: [automat, ingest, dbt, metadata]
+    explanation: A catalog nobody maintains becomes another stale wiki.
+    references:
+      - title: DataHub — Documentation
+        url: https://docs.datahub.com/docs/introduction
+
+  - id: data-governance-002
+    type: matching
+    difficulty: 2
+    prompt: Match each access-control approach to its description.
+    writtenPrompt: |
+      Explain role-based access, attribute/tag-based access, row-level security and column
+      masking, with an example of each.
+    pairs:
+      - { left: RBAC, right: Permissions granted to roles; users get roles }
+      - { left: ABAC / tag-based, right: Policies follow tags such as pii=true on columns or tables }
+      - { left: Row-level security, right: Users only see rows matching a policy, e.g. their own region }
+      - { left: Column masking, right: Sensitive columns are shown redacted unless you have a privilege }
+    modelAnswer: |
+      RBAC: `analyst_finance` can read the finance schema. ABAC/tag-based: anything tagged
+      PII is masked unless the user has the `pii_reader` attribute, so new tables are covered
+      automatically. Row-level security: sales reps see their region's accounts. Masking:
+      emails show as `***@domain.com`.
+    rubric:
+      - point: RBAC via roles
+        keywords: [role, rbac]
+      - point: Tag/attribute policies scale
+        keywords: [tag, attribute, abac, policy]
+      - point: Row filters and column masks
+        keywords: [row-level, row level, mask, redact]
+    explanation: Tag-based policies scale better than granting tables one by one.
+    references:
+      - title: BigQuery — Introduction to column-level access control
+        url: https://cloud.google.com/bigquery/docs/column-level-security-intro
+      - title: Snowflake — Understanding row access policies
+        url: https://docs.snowflake.com/en/user-guide/security-row-intro
+
+  - id: data-governance-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: replacing email addresses with their unsalted SHA-256 hash makes the
+      dataset **anonymous** under GDPR.
+    writtenPrompt: What is the difference between anonymisation and pseudonymisation, and why is hashing an email not enough?
+    answer: false
+    modelAnswer: |
+      False. That's pseudonymisation at best: anyone with a list of emails can hash them and
+      re-identify people (a dictionary attack), and the hash is still a stable identifier
+      linking records. Pseudonymised data is still personal data under GDPR. Use keyed hashing
+      (HMAC) or tokenisation for joinable pseudonyms, and true anonymisation (aggregation,
+      generalisation) when identity must be unrecoverable.
+    rubric:
+      - point: Hashing is pseudonymisation, still personal data
+        keywords: [pseudonym, personal data, still]
+      - point: Dictionary/re-identification attack
+        keywords: [dictionary, re-identif, reidentif, brute]
+      - point: Keyed hashing/tokenisation or real anonymisation
+        keywords: [hmac, key, token, aggregat, anonymi]
+    explanation: Interviewers in Europe ask this often.
+    references:
+      - title: ICO — Pseudonymisation (UK GDPR guidance)
+        url: https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-sharing/anonymisation/pseudonymisation/
+
+  - id: data-governance-004
+    type: fill_blank
+    difficulty: 1
+    prompt: |
+      Knowing which sources a table was built from and which dashboards depend on it is called
+      data ____.
+    accepted: [lineage, data lineage]
+    modelAnswer: |
+      Lineage. Table-level lineage answers "what feeds this and what breaks if it changes";
+      column-level lineage goes down to individual fields. It powers impact analysis, root
+      cause analysis and compliance (where does PII flow?).
+    rubric:
+      - point: Names lineage
+        keywords: [lineage]
+      - point: Uses (impact, root cause, compliance)
+        keywords: [impact, root cause, compliance, pii]
+    explanation: dbt, OpenLineage and most catalogs produce lineage automatically.
+    references:
+      - title: OpenLineage — About
+        url: https://openlineage.io/docs/
+
+  - id: data-governance-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You want to **rename a column** in `fct_orders`. What does column-level lineage let you
+      do before shipping?
+    writtenPrompt: How would you use lineage to make a breaking change to a widely used table safely?
+    options:
+      - { text: 'List every downstream model, dashboard and owner that uses that column', correct: true }
+      - { text: 'Rename the column automatically in all downstream SQL without telling anyone' }
+      - { text: 'Prove that nobody has queried the table in the last month and skip notice' }
+      - { text: 'Roll back the rename automatically if any dashboard throws an error later' }
+    modelAnswer: |
+      Column-level lineage shows exactly which models, dashboards and exports read the column
+      (and who owns them). You can then fix internal models in the same change, notify
+      external owners, keep the old name as an alias for a deprecation period, and ship.
+    rubric:
+      - point: Impact analysis on downstream assets
+        keywords: [downstream, impact, dashboard, model]
+      - point: Notify owners / deprecation period
+        keywords: [notify, owner, deprecat, alias]
+    explanation: Table-level lineage would flag everything that touches the table, which is far noisier.
+    references:
+      - title: dbt — Column-level lineage
+        url: https://docs.getdbt.com/docs/explore/column-level-lineage
+
+  - id: data-governance-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A user asks you to **delete all their data** (GDPR right to erasure). Your lake stores
+      events in immutable Parquet files with 30 days of time travel. What do you do?
+    writtenPrompt: How do you honour a GDPR deletion request in a data lake with immutable files and time travel?
+    options:
+      - { text: 'Delete their rows (rewriting files) and expire old snapshots so the deleted data is gone', correct: true }
+      - { text: 'Add a deleted flag on their rows and keep everything else as it is in the lake' }
+      - { text: 'Do nothing: Parquet files are immutable, so the law does not apply to them' }
+      - { text: 'Delete them only from the dashboards, since analysts are the only ones who see it' }
+    modelAnswer: |
+      Use the table format's row-level DELETE (rewriting or marking affected files), then
+      expire snapshots / VACUUM past the retention window so old files are physically
+      removed, within the legal deadline. Do the same in derived tables, backups policy and
+      downstream copies (found via lineage). Designs that keep PII in a separate, small table
+      keyed by a user id, or crypto-shredding (delete the user's key), make this far cheaper.
+    rubric:
+      - point: Row-level delete in the table format
+        keywords: [delete, row-level, rewrite]
+      - point: Expire snapshots / vacuum so old files go
+        keywords: [expire, vacuum, snapshot, time travel]
+      - point: Derived tables and copies (via lineage)
+        keywords: [derived, downstream, lineage, backup, copies]
+      - point: Design for deletion (PII separation, crypto-shredding)
+        keywords: [separate, crypto-shred, key, pii table]
+    explanation: Time travel is a feature until a deletion request makes it a liability.
+    references:
+      - title: Delta Lake — Remove files no longer referenced (VACUUM)
+        url: https://docs.delta.io/latest/delta-utility.html#remove-files-no-longer-referenced-by-a-delta-table
+
+  - id: data-governance-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which are good practices for handling **PII** in a data platform? Select all that apply.
+    writtenPrompt: How should a data platform handle personally identifiable information?
+    options:
+      - { text: 'Classify and tag PII columns, ideally automatically at ingestion', correct: true }
+      - { text: 'Mask or tokenise PII in dev and test environments', correct: true }
+      - { text: 'Collect and keep only the PII you actually need (minimisation)', correct: true }
+      - { text: 'Apply retention rules that delete PII when its purpose ends', correct: true }
+      - { text: 'Copy production tables to dev unchanged so tests are realistic' }
+      - { text: 'Send PII extracts to stakeholders as email attachments' }
+    modelAnswer: |
+      Know where PII is (classification, tags, lineage), minimise what you collect, restrict
+      and mask access by default (tag-based policies), keep non-prod free of real PII, encrypt
+      at rest and in transit, apply retention and deletion, and audit access.
+    rubric:
+      - point: Classify and tag
+        keywords: [classif, tag, discover]
+      - point: Minimise and retain only as needed
+        keywords: [minimi, retention, delete]
+      - point: Mask/tokenise, especially outside prod
+        keywords: [mask, tokeni, dev, non-prod]
+      - point: Access control and auditing
+        keywords: [access, audit, encrypt]
+    explanation: 'Most leaks come from copies: exports, dev databases, laptops.'
+    references:
+      - title: European Commission — GDPR principles (data minimisation)
+        url: https://commission.europa.eu/law/law-topic/data-protection/rules-business-and-organisations/principles-gdpr_en
+
+  - id: data-governance-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Analysts must **join** orders and support tickets on customer email but must never see
+      the email itself. Which technique fits?
+    writtenPrompt: How can analysts join datasets on a sensitive identifier without being able to read it?
+    options:
+      - { text: 'Deterministic tokenisation or keyed hashing (HMAC) with a secret held by the platform', correct: true }
+      - { text: 'Random masking that replaces each email with a new random string every time' }
+      - { text: 'Unsalted MD5 hashes of the email address, computed separately in each table' }
+      - { text: 'Dropping the email column entirely and joining on the customer’s full name' }
+    modelAnswer: |
+      Replace the email with a deterministic token (keyed HMAC or a tokenisation service):
+      the same email always yields the same token, so joins work, but without the secret key
+      nobody can reverse or brute-force it. Random masking breaks joins; unsalted hashes are
+      reversible by dictionary attack; names aren't unique.
+    rubric:
+      - point: Deterministic, so joins work
+        keywords: [deterministic, same token, join]
+      - point: Secret key prevents reversal
+        keywords: [key, hmac, secret, token]
+      - point: Why the alternatives fail
+        keywords: [random, unsalted, dictionary, not unique]
+    explanation: Key management (rotation, who holds it) becomes part of the design.
+    references:
+      - title: Google Cloud — Sensitive Data Protection pseudonymization
+        url: https://cloud.google.com/sensitive-data-protection/docs/pseudonymization
+
+  - id: data-governance-009
+    type: matching
+    difficulty: 2
+    prompt: Match each governance tool to its main role.
+    writtenPrompt: |
+      What do Unity Catalog, DataHub, OpenLineage, Google Dataplex and Microsoft Purview do?
+    pairs:
+      - { left: Unity Catalog, right: Databricks' unified catalog with permissions and lineage }
+      - { left: DataHub, right: Open-source metadata platform for search, ownership and lineage }
+      - { left: OpenLineage, right: Open standard for emitting lineage events from jobs }
+      - { left: Google Dataplex, right: GCP's catalog and data governance across lakes and BigQuery }
+      - { left: Microsoft Purview, right: Azure's data map, catalog and compliance suite }
+    modelAnswer: |
+      Platform catalogs (Unity, Dataplex, Purview) combine metadata with access control in
+      their cloud. DataHub (and OpenMetadata, Amundsen) are open-source catalogs. OpenLineage
+      is a spec: Airflow, Spark, dbt and Flink integrations emit run events that catalogs like
+      Marquez or DataHub consume.
+    rubric:
+      - point: Cloud-native catalogs with access control
+        keywords: [unity, dataplex, purview, permission]
+      - point: Open-source catalogs
+        keywords: [datahub, openmetadata, open-source]
+      - point: OpenLineage is a standard, not a catalog
+        keywords: [openlineage, standard, spec, event]
+    explanation: Tools differ; the capabilities (discovery, lineage, policy) are the same.
+    references:
+      - title: Databricks — What is Unity Catalog?
+        url: https://docs.databricks.com/en/data-governance/unity-catalog/index.html
+
+  - id: data-governance-010
+    type: single_choice
+    difficulty: 2
+    prompt: Why should a data platform **delete** old data instead of keeping everything forever?
+    writtenPrompt: Why do retention policies matter for data platforms?
+    options:
+      - { text: 'Laws require purpose-limited retention, and old data adds cost and breach risk', correct: true }
+      - { text: 'Old data makes queries over recent partitions slower, whatever the layout' }
+      - { text: 'Cloud object storage cannot hold files that are more than ten years old' }
+      - { text: 'Old data is always wrong, so it is better to delete it than to keep it' }
+    modelAnswer: |
+      Regulations (GDPR's storage limitation, sector rules) require keeping personal data only
+      as long as needed, while others require keeping some records for years. A written
+      retention policy per dataset, enforced automatically (partition expiry, lifecycle
+      rules), satisfies both and cuts storage cost and the blast radius of a breach.
+    rubric:
+      - point: Legal storage limitation / required retention
+        keywords: [gdpr, legal, regulat, law, storage limitation]
+      - point: Cost and breach risk
+        keywords: [cost, breach, risk]
+      - point: Automated enforcement
+        keywords: [automat, expir, lifecycle, ttl]
+    explanation: Retention cuts both ways; some data must be kept (financial records).
+    references:
+      - title: European Commission — How long can data be kept?
+        url: https://commission.europa.eu/law/law-topic/data-protection/rules-business-and-organisations/principles-gdpr/how-long-can-data-be-kept-and-it-necessary-update-it_en
+
+  - id: data-governance-011
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A 300-person scale-up has no data governance. Leadership asks you to "introduce
+      governance" without slowing teams down. What do you do in the first six months?
+    modelAnswer: |
+      Start from risks and pain: PII exposure, conflicting metrics, nobody knowing owners.
+      Assign owners for the critical datasets, classify and protect PII first (tags, masking,
+      least-privilege roles, no PII in dev). Stand up a catalog fed automatically from dbt and
+      the warehouse, with lineage. Define certified "gold" datasets and core metrics with
+      their owners. Put policies in code (Terraform, tag-based access) rather than tickets,
+      and add contracts for key producer datasets. Measure adoption and keep it light:
+      governance as paved roads, not gates.
+    rubric:
+      - point: Prioritise by risk (PII, critical data)
+        keywords: [risk, pii, priorit, critical]
+      - point: Ownership
+        keywords: [owner, steward, accountab]
+      - point: Catalog and lineage, automated
+        keywords: [catalog, lineage, automat]
+      - point: Policies as code / tag-based access
+        keywords: [as code, terraform, tag, policy]
+      - point: Certified datasets / metrics, low friction
+        keywords: [certified, gold, metric, paved, friction]
+    explanation: Pragmatic, incremental and automated beats a governance committee with no tooling.
+    references:
+      - title: DAMA — Data management body of knowledge
+        url: https://www.dama.org/cpages/body-of-knowledge
+
+  - id: data-governance-012
+    type: scenario
+    difficulty: 5
+    prompt: |
+      A customer invokes their **right to erasure**. Their data lives in the app's Postgres,
+      Kafka topics (7-day retention), the Iceberg lake (raw and curated), the warehouse,
+      ML feature tables, nightly backups, and a CRM synced by reverse ETL.
+    steps:
+      - id: data-governance-012-a
+        type: single_choice
+        difficulty: 4
+        prompt: What do you need before you can delete anything reliably?
+        options:
+          - { text: 'A map of where personal data flows (lineage, catalog tags) keyed by a user id', correct: true }
+          - { text: 'Approval from every analyst who has ever queried the customer tables' }
+          - { text: 'A full export of the customer’s data, kept just in case they come back' }
+          - { text: 'A stop on all pipelines until the deletion has been completed everywhere' }
+        modelAnswer: |
+          You can only delete what you can find: lineage and PII tags show every system and
+          table holding the person's data, and a consistent user identifier lets you find
+          their rows in each.
+        rubric:
+          - point: Inventory of where PII flows
+            keywords: [lineage, catalog, map, inventory, tag]
+          - point: Consistent identifier across systems
+            keywords: [user id, identifier, key]
+        explanation: Erasure is a discovery problem before it's a deletion problem.
+      - id: data-governance-012-b
+        type: multi_choice
+        difficulty: 5
+        prompt: Which steps belong in the erasure process? Select all that apply.
+        writtenPrompt: Describe an end-to-end erasure process across these systems.
+        options:
+          - { text: 'Delete in the source and let CDC propagate a delete event downstream', correct: true }
+          - { text: 'Row-level deletes in lake/warehouse tables, then expire snapshots', correct: true }
+          - { text: 'Rely on Kafka retention to age out the events within 7 days', correct: true }
+          - { text: 'Remove them from the CRM and stop reverse-ETL re-syncing them', correct: true }
+          - { text: 'Restore last night’s backup to check the deletion worked' }
+        modelAnswer: |
+          Propagate the deletion through the same pipelines (CDC deletes, tombstones), run
+          row-level deletes plus snapshot expiry where data is copied, let short-retention
+          systems age out, handle backups by policy (expire within a documented window, or
+          crypto-shred), remove from downstream tools and log what was done for audit.
+        rubric:
+          - point: Propagate deletes through pipelines
+            keywords: [cdc, propagat, delete event, tombstone]
+          - point: Physically remove (snapshot expiry, backups policy)
+            keywords: [expire, vacuum, backup, crypto]
+          - point: Downstream tools and audit log
+            keywords: [crm, reverse etl, audit, log]
+        explanation: Restoring a backup would bring the deleted data back, the opposite of the goal.
+      - id: data-governance-012-c
+        type: open_explain
+        difficulty: 5
+        prompt: How would you design new systems so erasure is cheap next time?
+        modelAnswer: |
+          Keep direct identifiers in one small, mutable PII store and reference people by a
+          pseudonymous id everywhere else; encrypt per-user data with per-user keys so
+          deleting the key "shreds" copies you can't rewrite (backups, logs); tag PII at
+          ingestion; and automate erasure as a workflow with an audit trail and an SLA.
+        rubric:
+          - point: Separate PII vault, pseudonymous ids elsewhere
+            keywords: [separate, vault, pseudonym, reference]
+          - point: Crypto-shredding with per-user keys
+            keywords: [crypto-shred, per-user key, encrypt]
+          - point: Automated, audited workflow
+            keywords: [automat, workflow, audit, sla]
+        explanation: Privacy by design means planning for deletion on day one.
+    explanation: |
+      Erasure questions combine lineage, table-format mechanics and system design.
+    references:
+      - title: ICO — Right to erasure
+        url: https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/right-to-erasure/

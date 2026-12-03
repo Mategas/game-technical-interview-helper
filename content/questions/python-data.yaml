@@ -36,3 +36,331 @@ questions:
     references:
       - title: Python tutorial — Default argument values
         url: https://docs.python.org/3/tutorial/controlflow.html#default-argument-values
+
+  - id: python-data-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      You must process a 40 GB newline-delimited JSON file on a laptop with 16 GB of RAM.
+      Which approach works?
+    writtenPrompt: How do you process a file bigger than memory in plain Python?
+    options:
+      - { text: 'Iterate line by line (a generator) and handle records in batches', correct: true }
+      - { text: 'json.load() the whole file into a list first, then loop over the list' }
+      - { text: 'Read the whole file with f.read() and split it on newline characters' }
+      - { text: 'Load it with pandas.read_json() in a single call, without any options' }
+    modelAnswer: |
+      Stream it: iterating over a file object yields one line at a time, so memory stays flat.
+      Wrap parsing and batching in generators, write out each batch (e.g. to Parquet). Or use
+      a tool that streams/chunks for you: `pd.read_json(..., lines=True, chunksize=...)`,
+      Polars' lazy/streaming engine, or DuckDB.
+    rubric:
+      - point: Stream line by line / generators
+        keywords: [generator, line by line, stream, iterat, yield]
+      - point: Process in batches
+        keywords: [batch, chunk]
+      - point: Tools that stream (chunksize, Polars, DuckDB)
+        keywords: [chunksize, polars, duckdb, lazy]
+    explanation: Memory use should depend on batch size, not file size.
+    references:
+      - title: Python — Generators (functional programming HOWTO)
+        url: https://docs.python.org/3/howto/functional.html#generators
+
+  - id: python-data-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      What does this print?
+
+      ```python
+      def numbers():
+          for i in range(3):
+              yield i
+
+      gen = numbers()
+      print(sum(gen), sum(gen))
+      ```
+    writtenPrompt: What happens when you iterate over the same generator twice? Why?
+    options:
+      - { text: '3 0', correct: true }
+      - { text: '3 3' }
+      - { text: '0 3' }
+      - { text: 'A TypeError on the second sum' }
+    modelAnswer: |
+      `3 0`. A generator is a one-shot iterator: the first `sum` consumes it, the second sees
+      nothing and returns 0. Re-create the generator, or materialise it (`list(...)`) if you
+      need several passes and it fits in memory.
+    rubric:
+      - point: Generators are exhausted after one pass
+        keywords: [exhaust, one-shot, consumed, once]
+      - point: Second pass sees nothing
+        keywords: [empty, nothing, '0']
+      - point: Re-create or materialise
+        keywords: [re-create, recreate, list]
+    explanation: A silent empty second pass is a common bug in pipelines that "lose" all rows.
+    references:
+      - title: Python — Iterator types
+        url: https://docs.python.org/3/library/stdtypes.html#iterator-types
+
+  - id: python-data-004
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This pandas code raises a `SettingWithCopyWarning` and sometimes doesn't change the data. Which line?
+    writtenPrompt: What is chained assignment in pandas and why can it silently fail?
+    code:
+      language: python
+      source: |
+        import pandas as pd
+
+        df = pd.read_parquet("orders.parquet")
+        df[df["country"] == "PT"]["vat_rate"] = 0.23
+        df.to_parquet("orders_vat.parquet")
+    bugLines: [4]
+    fix:
+      options:
+        - { text: 'df.loc[df["country"] == "PT", "vat_rate"] = 0.23', correct: true }
+        - { text: 'df[df["country"] == "PT"].vat_rate = 0.23' }
+        - { text: 'df.copy()[df["country"] == "PT"]["vat_rate"] = 0.23' }
+        - { text: 'Wrap the line in a try/except' }
+    modelAnswer: |
+      Chained indexing (`df[mask][col] = ...`) may assign into a temporary copy, so `df` is
+      unchanged. Use a single `.loc[row_mask, col] = value`. With Copy-on-Write (default in
+      pandas 3.0) chained assignment never updates the original, so it fails consistently.
+    rubric:
+      - point: Chained indexing may write to a copy
+        keywords: [chained, copy, temporary]
+      - point: Use .loc with mask and column
+        keywords: [.loc, loc]
+      - point: Copy-on-Write behaviour
+        keywords: [copy-on-write, cow]
+    explanation: Warnings in pandas are often bugs; don't silence them.
+    references:
+      - title: pandas — Copy-on-Write
+        url: https://pandas.pydata.org/docs/user_guide/copy_on_write.html
+
+  - id: python-data-005
+    type: matching
+    difficulty: 2
+    prompt: Match each Python data library to what it's best at.
+    writtenPrompt: |
+      Compare pandas, Polars, PyArrow and DuckDB (from Python). When would you reach for
+      each?
+    pairs:
+      - { left: pandas, right: Ubiquitous in-memory DataFrames with the largest ecosystem }
+      - { left: Polars, right: Multi-threaded DataFrames with a lazy query optimiser, written in Rust }
+      - { left: PyArrow, right: Columnar in-memory format and fast Parquet I/O that other tools share }
+      - { left: DuckDB, right: In-process SQL engine that queries Parquet, CSV and DataFrames directly }
+    modelAnswer: |
+      pandas for familiarity and ecosystem (plotting, ML libraries). Polars when performance
+      and larger-than-memory (streaming/lazy) matter. PyArrow as the interchange layer and for
+      reading/writing Parquet and datasets. DuckDB for SQL over local or S3 files without a
+      server. They interoperate through Arrow with little or no copying.
+    rubric:
+      - point: pandas = ecosystem
+        keywords: [pandas, ecosystem]
+      - point: Polars = fast, lazy, multi-threaded
+        keywords: [polars, lazy, multi-thread, rust]
+      - point: Arrow = shared columnar memory format
+        keywords: [arrow, columnar, interchange, zero-copy]
+      - point: DuckDB = in-process SQL on files
+        keywords: [duckdb, sql, in-process]
+    explanation: Many take-homes are faster and simpler with DuckDB or Polars than with Spark.
+    references:
+      - title: Polars — User guide
+        url: https://docs.pola.rs/
+      - title: DuckDB — Python API
+        url: https://duckdb.org/docs/stable/clients/python/overview
+
+  - id: python-data-006
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: using a `ThreadPoolExecutor` to call a slow REST API for 1,000 ids
+      speeds things up, even with Python's GIL.
+    writtenPrompt: When do threads help in Python despite the GIL, and when do you need processes?
+    answer: true
+    modelAnswer: |
+      True. The GIL is released while waiting on network or disk I/O, so threads (or asyncio)
+      overlap the waits. For CPU-bound work in pure Python, threads don't help; use processes
+      (`ProcessPoolExecutor`, multiprocessing) or libraries that release the GIL (NumPy,
+      Polars, PyArrow). Free-threaded Python builds are changing this, but aren't the norm yet.
+    rubric:
+      - point: I/O-bound work releases the GIL
+        keywords: [i/o, io-bound, network, release, wait]
+      - point: CPU-bound needs processes or native libraries
+        keywords: [cpu, process, multiprocessing, numpy]
+      - point: asyncio as an alternative
+        keywords: [async, asyncio]
+    explanation: 'Mind rate limits: concurrency against an API should be bounded.'
+    references:
+      - title: Python — concurrent.futures
+        url: https://docs.python.org/3/library/concurrent.futures.html
+
+  - id: python-data-007
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      A pandas DataFrame of 50M rows uses 20 GB. Which changes reduce its memory? Select all
+      that apply.
+    writtenPrompt: How do you reduce the memory footprint of a large pandas DataFrame?
+    options:
+      - { text: 'Convert low-cardinality string columns to category', correct: true }
+      - { text: 'Downcast int64/float64 columns to smaller types where values fit', correct: true }
+      - { text: 'Read only the needed columns (columns= in read_parquet)', correct: true }
+      - { text: 'Use Arrow-backed dtypes (e.g. string[pyarrow])', correct: true }
+      - { text: 'Call df.copy() before every operation' }
+      - { text: 'Convert numeric columns to Python objects (dtype=object)' }
+    modelAnswer: |
+      Object string columns are the usual culprit: categories or Arrow-backed strings shrink
+      them a lot. Downcast numerics, load only needed columns and rows (filters/predicate
+      pushdown), and check with `df.memory_usage(deep=True)`. If it still doesn't fit, use
+      chunks, Polars or DuckDB.
+    rubric:
+      - point: Categorical / Arrow strings
+        keywords: [category, categorical, pyarrow, arrow]
+      - point: Downcast numeric types
+        keywords: [downcast, int32, float32, smaller type]
+      - point: Read fewer columns/rows
+        keywords: [columns, filter, only needed]
+      - point: Measure with memory_usage(deep=True)
+        keywords: [memory_usage, deep]
+    explanation: Measure first; the biggest win is usually one or two string columns.
+    references:
+      - title: pandas — Scaling to large datasets
+        url: https://pandas.pydata.org/docs/user_guide/scale.html
+
+  - id: python-data-008
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      In pytest, a reusable function that sets up test data (for example a small DataFrame or
+      a temporary DuckDB database) and is injected by parameter name is called a ____.
+    accepted: [fixture, fixtures, a fixture]
+    modelAnswer: |
+      A fixture (`@pytest.fixture`). Fixtures build small, explicit inputs for pipeline
+      functions, can be scoped (function, module, session) and cleaned up with `yield`.
+      Built-ins like `tmp_path` give each test its own directory.
+    rubric:
+      - point: Names fixtures
+        keywords: [fixture]
+      - point: Scope / teardown with yield / tmp_path
+        keywords: [scope, yield, tmp_path, teardown]
+    explanation: Pipelines are much easier to test when transforms are pure functions of DataFrames.
+    references:
+      - title: pytest — Fixtures
+        url: https://docs.pytest.org/en/stable/how-to/fixtures.html
+
+  - id: python-data-009
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      How would you structure and test the Python code of a data pipeline (say an extractor
+      plus transformations) so it's maintainable?
+    modelAnswer: |
+      Separate I/O from logic: extract/load functions talk to systems, transforms are pure
+      functions (DataFrame in, DataFrame out) that are easy to unit test with small fixtures.
+      Use a package layout with `pyproject.toml`, pinned dependencies (lockfile, uv/poetry),
+      config via environment variables, typed code and logging instead of print. Tests:
+      unit tests for transforms, integration tests against local containers or DuckDB, and
+      a contract/schema check on outputs. Run linting (ruff), type checks and tests in CI.
+    rubric:
+      - point: Separate I/O from pure transform logic
+        keywords: [separate, pure, i/o, side effect]
+      - point: Unit tests with small fixtures; integration tests
+        keywords: [unit test, fixture, integration]
+      - point: Packaging and pinned dependencies
+        keywords: [pyproject, lock, pin, uv, poetry]
+      - point: Config, logging, typing, CI
+        keywords: [config, environment variable, logging, type, ci, ruff]
+    explanation: This question is about engineering discipline more than Python syntax.
+    references:
+      - title: Python Packaging User Guide — pyproject.toml
+        url: https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
+
+  - id: python-data-010
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A Polars pipeline is written with `pl.scan_parquet(...)`, filters, a join and a group-by,
+      then `.collect()`. Why is it much faster than the same steps with `read_parquet` (eager)?
+    writtenPrompt: What does lazy evaluation in Polars (or Spark, or DuckDB) let the engine do that eager code can't?
+    options:
+      - { text: 'The optimiser pushes filters and column selection into the scan', correct: true }
+      - { text: 'Lazy mode compiles the Python code to C before running it on the data' }
+      - { text: 'Lazy mode caches every result on disk so later steps never recompute anything' }
+      - { text: 'Lazy mode skips the join because Polars assumes the keys are always unique' }
+    modelAnswer: |
+      With a lazy query, nothing runs until `collect()`, so the optimiser can push predicates
+      and projections into the Parquet scan (reading fewer row groups and columns), reorder
+      operations, and run everything in parallel, optionally streaming in batches. Eager code
+      must materialise every intermediate DataFrame.
+    rubric:
+      - point: Whole-plan optimisation before execution
+        keywords: [plan, optimi, lazy, collect]
+      - point: Predicate and projection pushdown
+        keywords: [pushdown, push down, predicate, projection]
+      - point: No intermediate materialisation / streaming
+        keywords: [intermediate, materiali, streaming]
+    explanation: Same idea as Spark's Catalyst optimiser and SQL query planners.
+    references:
+      - title: Polars — Lazy API
+        url: https://docs.pola.rs/user-guide/lazy/
+
+  - id: python-data-011
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Timestamps from an API look like `2024-03-31T01:30:00` with no offset, and the business
+      runs in Europe/Lisbon. How should the pipeline store them?
+    writtenPrompt: How should a pipeline handle time zones and naive timestamps?
+    options:
+      - { text: 'Localise to the source’s zone, convert to UTC, keep it tz-aware', correct: true }
+      - { text: 'Store them as strings so nothing is lost when they are converted later' }
+      - { text: 'Assume they are already UTC, because most APIs send UTC by default' }
+      - { text: 'Convert them to the laptop’s local zone at the moment of extraction' }
+    modelAnswer: |
+      Naive timestamps are ambiguous. Confirm which zone the source uses, localise to it
+      (`zoneinfo.ZoneInfo("Europe/Lisbon")`), convert to UTC and store timezone-aware values.
+      Convert to local time only at presentation or for "business day" logic. Watch DST:
+      some local times don't exist or happen twice.
+    rubric:
+      - point: Naive timestamps are ambiguous; confirm source zone
+        keywords: [naive, ambiguous, source zone, confirm]
+      - point: Store in UTC, timezone-aware
+        keywords: [utc, aware]
+      - point: DST gaps/overlaps
+        keywords: [dst, daylight, twice, ambiguous]
+    explanation: Time zone bugs surface twice a year and in every cross-region report.
+    references:
+      - title: Python — zoneinfo
+        url: https://docs.python.org/3/library/zoneinfo.html
+
+  - id: python-data-012
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your Python extractor runs as a container job and must pull 500 tables from a database
+      in under an hour. A single-threaded loop takes 6 hours. How do you redesign it?
+    modelAnswer: |
+      Profile first: is time spent in the DB query, the network, serialisation or writing?
+      Then parallelise at the right level: tables (and large tables by key ranges or
+      partitions) across a bounded pool of workers or separate job instances, respecting the
+      source's connection and load limits. Stream results in Arrow batches (e.g. ADBC,
+      ConnectorX, server-side cursors) straight to Parquet instead of building Python row
+      objects. Make each table's extract idempotent and checkpointed so failures retry one
+      unit. Consider incremental extraction or CDC so most tables don't need a full pull.
+    rubric:
+      - point: Profile to find the bottleneck
+        keywords: [profile, bottleneck, measure]
+      - point: Bounded parallelism by table / key range
+        keywords: [parallel, pool, key range, partition, bounded]
+      - point: Columnar streaming instead of Python objects
+        keywords: [arrow, batch, connectorx, adbc, cursor, parquet]
+      - point: Protect the source (limits, replicas)
+        keywords: [source, connection, limit, replica, load]
+      - point: Incremental/CDC to shrink the problem
+        keywords: [incremental, cdc]
+    explanation: The best speed-up is often not moving the data you already have.
+    references:
+      - title: ConnectorX — Documentation
+        url: https://sfu-db.github.io/connector-x/intro.html

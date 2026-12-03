@@ -1,0 +1,340 @@
+topic: cloud-data
+questions:
+  - id: cloud-data-001
+    type: matching
+    difficulty: 1
+    prompt: Match each capability to its AWS · GCP · Azure services.
+    writtenPrompt: |
+      Name the main AWS, GCP and Azure services for object storage, warehousing, managed
+      Spark, streaming ingestion and managed Airflow.
+    pairs:
+      - { left: Object storage, right: 'S3 · Cloud Storage · ADLS Gen2' }
+      - { left: Cloud data warehouse, right: 'Redshift · BigQuery · Synapse / Fabric Warehouse' }
+      - { left: Managed Spark / Hadoop clusters, right: 'EMR · Dataproc · HDInsight (or Databricks on all three)' }
+      - { left: Event streaming ingestion, right: 'Kinesis · Pub/Sub · Event Hubs' }
+      - { left: Managed Airflow, right: 'MWAA · Cloud Composer · Data Factory Airflow' }
+    modelAnswer: |
+      Storage: S3 / GCS / ADLS Gen2. Warehouse: Redshift / BigQuery / Synapse or Fabric.
+      Spark: EMR / Dataproc / HDInsight, with Databricks available everywhere. Streaming:
+      Kinesis / Pub/Sub / Event Hubs (with managed Kafka options on each). Airflow: MWAA /
+      Composer / Azure Data Factory's managed Airflow.
+    rubric:
+      - point: Storage equivalents
+        keywords: [s3, gcs, cloud storage, adls]
+      - point: Warehouse equivalents
+        keywords: [redshift, bigquery, synapse, fabric]
+      - point: Spark and streaming equivalents
+        keywords: [emr, dataproc, kinesis, pub/sub, event hubs]
+    explanation: Being able to translate your experience to the interviewer's cloud is a practical skill.
+    references:
+      - title: Google Cloud — Compare AWS and Azure services to Google Cloud
+        url: https://cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison
+
+  - id: cloud-data-002
+    type: true_false
+    difficulty: 1
+    prompt: 'True or false: renaming a "folder" with 10,000 objects in S3 is a single atomic operation.'
+    writtenPrompt: Why is object storage not a file system, and what does that mean for data pipelines?
+    answer: false
+    modelAnswer: |
+      False. S3 and GCS have a flat namespace: "folders" are key prefixes, and a rename is a
+      copy plus delete per object, neither atomic nor cheap. Readers can see a half-moved
+      folder. That's why table formats (Iceberg/Delta) commit by swapping metadata instead of
+      renaming directories, and why "write to temp then rename" patterns from HDFS are slow
+      or unsafe on object stores.
+    rubric:
+      - point: Folders are prefixes; rename = copy + delete
+        keywords: [prefix, copy, delete, flat]
+      - point: Not atomic; readers can see partial state
+        keywords: [atomic, partial, half]
+      - point: Table formats commit via metadata instead
+        keywords: [metadata, iceberg, delta, commit]
+    explanation: Some newer buckets (GCS hierarchical namespace, ADLS Gen2) support atomic directory renames.
+    references:
+      - title: Amazon S3 — Organizing objects using prefixes
+        url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-prefixes.html
+
+  - id: cloud-data-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A pipeline's service account reads from bucket `raw-orders` and writes to one BigQuery
+      dataset. Which permission setup follows **least privilege**?
+    writtenPrompt: How would you grant a pipeline's service account access following least privilege?
+    options:
+      - { text: 'Object Viewer on raw-orders and Data Editor on that one dataset only', correct: true }
+      - { text: 'Project Editor, so the pipeline never fails on a missing permission again' }
+      - { text: 'Storage Admin on every bucket in the project, plus BigQuery Admin on top' }
+      - { text: 'Reuse one engineer’s personal credentials, since they already have access' }
+    modelAnswer: |
+      Give each workload its own identity with only the roles it needs, on the narrowest
+      resource: read on one bucket, write on one dataset. Broad roles turn a leaked credential
+      or a bug into a project-wide incident, and personal credentials break when people leave
+      and hide who did what.
+    rubric:
+      - point: Narrow roles on specific resources
+        keywords: [narrow, specific, only, least privilege, resource]
+      - point: Dedicated identity per workload
+        keywords: [service account, dedicated, per workload, identity]
+      - point: Why broad roles are dangerous
+        keywords: [blast radius, leak, broad, audit]
+    explanation: Least privilege is checked in almost every cloud data interview.
+    references:
+      - title: Google Cloud — IAM best practices for service accounts
+        url: https://cloud.google.com/iam/docs/best-practices-service-accounts
+
+  - id: cloud-data-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Raw landing files are read often for 30 days, rarely after 90, but must be kept 7 years.
+      What keeps storage costs down with no manual work?
+    writtenPrompt: How do you manage storage costs for raw data that must be kept for years but is rarely read?
+    options:
+      - { text: 'A lifecycle rule moving objects to colder storage classes by age', correct: true }
+      - { text: 'Delete files after 90 days and rebuild them from the source if needed' }
+      - { text: 'Compress every file with gzip once a month using a scheduled script' }
+      - { text: 'Copy older files into the warehouse, where storage is billed less' }
+    modelAnswer: |
+      Lifecycle policies transition objects automatically (e.g. S3 Standard → Standard-IA at
+      30 days → Glacier at 90; GCS Standard → Nearline → Coldline/Archive) and can expire them
+      after 7 years. Mind minimum storage durations and retrieval fees for cold classes, and
+      keep anything you query regularly in a hot tier.
+    rubric:
+      - point: Lifecycle rules transition by age
+        keywords: [lifecycle, transition, age]
+      - point: Colder storage classes
+        keywords: [glacier, archive, coldline, nearline, infrequent]
+      - point: Retrieval fees / minimum durations
+        keywords: [retrieval, minimum, fee]
+    explanation: S3 Intelligent-Tiering and GCS Autoclass automate this when access patterns are unknown.
+    references:
+      - title: Amazon S3 — Managing the lifecycle of objects
+        url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html
+
+  - id: cloud-data-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      The monthly bill shows a large **data transfer** line. A Spark cluster in `us-east-1`
+      reads 200 TB a month from a bucket in `eu-west-1`. What is the fix?
+    writtenPrompt: What drives cloud data transfer (egress) costs, and how do you design to avoid them?
+    options:
+      - { text: 'Run compute in the same region as the data', correct: true }
+      - { text: 'Compress the Spark job’s logs so the bucket transfers fewer bytes' }
+      - { text: 'Increase the cluster size so the transfer finishes in less time' }
+      - { text: 'Switch the bucket to a cold storage class to reduce transfer fees' }
+    modelAnswer: |
+      Cross-region (and internet) transfer is billed per GB, so co-locate compute with data.
+      If several regions need it, replicate once rather than reading remotely every time. Also
+      watch NAT gateway charges for traffic to storage (use VPC/private endpoints) and
+      cross-cloud egress.
+    rubric:
+      - point: Cross-region transfer is billed per GB
+        keywords: [cross-region, egress, transfer, per gb]
+      - point: Co-locate compute and data / replicate once
+        keywords: [same region, co-locate, colocate, replicate]
+      - point: NAT/private endpoint costs
+        keywords: [nat, endpoint, private]
+    explanation: Region placement is a design decision, not an afterthought.
+    references:
+      - title: AWS — Overview of data transfer costs
+        url: https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/
+
+  - id: cloud-data-006
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      How should a pipeline running in GitHub Actions or Kubernetes authenticate to the cloud?
+      Select all that apply.
+    writtenPrompt: How should pipelines authenticate to cloud services without long-lived keys?
+    options:
+      - { text: 'Workload identity federation / OIDC from the CI provider', correct: true }
+      - { text: 'Kubernetes workload identity (e.g. IRSA on EKS, Workload Identity on GKE)', correct: true }
+      - { text: 'Short-lived credentials from an assumed role', correct: true }
+      - { text: 'A service-account JSON key committed to the repository' }
+      - { text: 'One shared admin access key stored in every job’s environment' }
+    modelAnswer: |
+      Prefer identity federation: the workload proves who it is (an OIDC token from GitHub,
+      a Kubernetes service account) and receives short-lived credentials for a narrowly
+      scoped role. No long-lived keys to leak or rotate. Where keys are unavoidable, keep them
+      in a secrets manager and rotate them.
+    rubric:
+      - point: Federation / OIDC instead of keys
+        keywords: [federation, oidc, workload identity, irsa]
+      - point: Short-lived credentials, scoped roles
+        keywords: [short-lived, assume role, temporary, scoped]
+      - point: Secrets manager and rotation if keys are needed
+        keywords: [secrets manager, secret manager, rotat, vault]
+    explanation: Leaked static keys in repos remain one of the most common cloud breaches.
+    references:
+      - title: GitHub — Security hardening with OpenID Connect
+        url: https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect
+
+  - id: cloud-data-007
+    type: fill_blank
+    difficulty: 2
+    prompt: Amazon ____ runs serverless SQL (Trino-based) directly over files in S3, billed per data scanned.
+    accepted: [Athena, athena]
+    modelAnswer: |
+      Athena. You pay per TB scanned, so partitioning, columnar formats and compression
+      directly cut cost. GCP's equivalent is BigQuery external/BigLake tables; Azure has
+      Synapse serverless SQL.
+    rubric:
+      - point: Names Athena
+        keywords: [athena]
+      - point: Cost depends on data scanned
+        keywords: [scanned, partition, parquet, cost]
+    explanation: Converting CSV to partitioned Parquet can cut Athena costs by 90% or more.
+    references:
+      - title: Amazon Athena — What is Athena?
+        url: https://docs.aws.amazon.com/athena/latest/ug/what-is.html
+
+  - id: cloud-data-008
+    type: matching
+    difficulty: 3
+    prompt: Match each AWS data service to its purpose.
+    writtenPrompt: |
+      What are AWS Glue, EMR, Data Firehose, Lake Formation and Redshift used for in a data
+      platform?
+    pairs:
+      - { left: AWS Glue, right: Serverless Spark ETL jobs plus the Data Catalog }
+      - { left: Amazon EMR, right: Managed clusters for Spark, Hive, Trino and friends }
+      - { left: Amazon Data Firehose, right: Delivers streaming data to S3, Redshift or other sinks with buffering }
+      - { left: AWS Lake Formation, right: Fine-grained permissions on data lake tables }
+      - { left: Amazon Redshift, right: MPP data warehouse (provisioned or serverless) }
+    modelAnswer: |
+      Glue: serverless Spark jobs and the Hive-compatible catalog Athena/EMR use. EMR: managed
+      big-data clusters when you need control. Firehose: zero-code delivery of streams to
+      storage. Lake Formation: table/column/row permissions on the lake. Redshift: the
+      warehouse.
+    rubric:
+      - point: Glue = serverless ETL + catalog
+        keywords: [glue, catalog, serverless]
+      - point: EMR = managed clusters
+        keywords: [emr, cluster]
+      - point: Firehose = stream delivery; Lake Formation = permissions
+        keywords: [firehose, delivery, lake formation, permission]
+    explanation: GCP equivalents roughly are Dataflow/Dataproc, Dataproc, Pub/Sub subscriptions to BigQuery, Dataplex/BigLake, BigQuery.
+    references:
+      - title: AWS Glue — What is AWS Glue?
+        url: https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html
+      - title: AWS Lake Formation — What is Lake Formation?
+        url: https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html
+
+  - id: cloud-data-009
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      To cut the cost of nightly Spark batch jobs, you consider **spot / preemptible**
+      instances. Where are they a good fit?
+    writtenPrompt: How would you use spot or preemptible instances for Spark jobs safely?
+    options:
+      - { text: 'For executors of retryable batch jobs, with the driver on on-demand nodes', correct: true }
+      - { text: 'For the driver only, since it does the least work of all the nodes' }
+      - { text: 'For latency-critical streaming jobs that must never be interrupted' }
+      - { text: 'Nowhere, because Spark cannot recover from losing any executor' }
+    modelAnswer: |
+      Spot capacity is much cheaper but can be reclaimed. Spark tolerates losing executors
+      (tasks are recomputed from lineage), so batch executors are a great fit. Keep the driver
+      (and the master/core nodes holding shuffle data or HDFS) on on-demand capacity, use
+      several instance types, and avoid spot for jobs with strict deadlines.
+    rubric:
+      - point: Spot is cheap but can be reclaimed
+        keywords: [cheap, reclaim, interrupt, preempt]
+      - point: Executors are recomputable; driver is not
+        keywords: [executor, driver, recompute, lineage]
+      - point: Diversify instance types / avoid for strict SLAs
+        keywords: [instance types, divers, deadline, sla]
+    explanation: Decommissioning and shuffle-tracking features make spot use smoother in newer Spark versions.
+    references:
+      - title: Amazon EMR — Instance purchasing options (Spot)
+        url: https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-instance-purchasing-options.html
+
+  - id: cloud-data-010
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      On Databricks, scheduled production jobs run on a shared **all-purpose** cluster that
+      analysts also use. What is the better setup?
+    writtenPrompt: Why should scheduled Databricks jobs run on job clusters (or serverless jobs) rather than all-purpose clusters?
+    options:
+      - { text: 'Job clusters or serverless jobs, created per run', correct: true }
+      - { text: 'One bigger all-purpose cluster that stays on around the clock for everyone' }
+      - { text: 'Run the jobs from a notebook on an analyst’s own personal cluster each day' }
+      - { text: 'A single-node cluster for every job, so no two jobs ever share resources' }
+    modelAnswer: |
+      Job compute is billed at a lower rate, starts for the run and terminates after,
+      isolates jobs from interactive users (no noisy neighbours or library conflicts), and
+      can be sized per job. All-purpose clusters are for interactive work.
+    rubric:
+      - point: Job compute is cheaper
+        keywords: [cheaper, lower rate, cost]
+      - point: Isolation from interactive users
+        keywords: [isolat, noisy, conflict]
+      - point: Ephemeral and sized per job
+        keywords: [ephemeral, per run, terminat, sized]
+    explanation: 'The same principle applies elsewhere: ephemeral EMR/Dataproc clusters per job.'
+    references:
+      - title: Databricks — Compute configuration best practices
+        url: https://docs.databricks.com/en/compute/cluster-config-best-practices.html
+
+  - id: cloud-data-011
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Your company's cloud data platform bill doubled in six months. As the data engineer,
+      how do you get **costs** under control?
+    modelAnswer: |
+      Make cost visible: tag/label resources by team and pipeline, use billing exports and
+      warehouse query history to find top spenders. Then the usual wins: auto-suspend and
+      right-size warehouses/clusters, kill idle resources, partition and cluster big tables
+      so queries scan less, replace full rebuilds with incremental models, lifecycle cold
+      data, use spot/committed-use discounts where they fit, and stop unused pipelines and
+      dashboards. Add budgets and anomaly alerts, and make cost a per-team metric (FinOps)
+      so it stays down.
+    rubric:
+      - point: Visibility first (tags, billing export, query history)
+        keywords: [tag, label, billing, visib, attribut, query history]
+      - point: Compute right-sizing and auto-suspend
+        keywords: [auto-suspend, autosuspend, right-size, idle]
+      - point: Scan less (partition, cluster, incremental)
+        keywords: [partition, cluster, incremental, scan]
+      - point: Storage lifecycle and discounts
+        keywords: [lifecycle, spot, committed, reserved, discount]
+      - point: Budgets, alerts, ownership (FinOps)
+        keywords: [budget, alert, finops, owner]
+    explanation: Measure, attribute, then optimise the biggest items, not everything at once.
+    references:
+      - title: FinOps Foundation — FinOps framework
+        url: https://www.finops.org/framework/
+
+  - id: cloud-data-012
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design **disaster recovery** for a cloud data platform (lake, warehouse, orchestrator,
+      catalog). The business asks for an RPO of 1 hour and an RTO of 4 hours for core reports.
+    modelAnswer: |
+      Clarify scope: which datasets are "core"? RPO 1h means data written in the last hour
+      may be lost at most: replicate buckets cross-region (S3 CRR / GCS dual-region), use the
+      warehouse's replication or cross-region snapshots/backups, and replicate the catalog and
+      orchestrator metadata DB. RTO 4h means you must rebuild compute quickly: everything in
+      IaC (Terraform), pipelines in Git, secrets replicated, a documented runbook. Raw data
+      plus code lets you recompute derived tables; prioritise core reports. Test it with
+      regular game days, because untested DR doesn't exist.
+    rubric:
+      - point: Defines scope and RPO/RTO meaning
+        keywords: [rpo, rto, scope, core]
+      - point: Cross-region replication of data and metadata
+        keywords: [replicat, cross-region, dual-region, backup, snapshot]
+      - point: Infrastructure as code to rebuild
+        keywords: [terraform, iac, infrastructure as code, rebuild]
+      - point: Recompute derived data from raw + code
+        keywords: [recompute, raw, re-run, rebuild tables]
+      - point: Test with drills / runbooks
+        keywords: [test, drill, game day, runbook]
+    explanation: Untested backups are a hope, not a plan.
+    references:
+      - title: AWS — Disaster recovery options in the cloud
+        url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html

@@ -38,3 +38,334 @@ questions:
         url: https://iceberg.apache.org/docs/latest/maintenance/
       - title: Delta Lake — Optimizations
         url: https://docs.delta.io/latest/optimizations-oss.html
+
+  - id: lakehouse-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Why does `SELECT SUM(amount) FROM sales` scan far less data on a Parquet table than on
+      the same data stored as CSV?
+    writtenPrompt: Why are columnar formats like Parquet faster than CSV for analytical queries?
+    options:
+      - { text: 'Parquet is columnar: it reads only the amount column, compressed', correct: true }
+      - { text: 'Parquet files are sorted by every column at write time, so sums are cheap' }
+      - { text: 'Parquet keeps a precomputed SUM of every numeric column in the footer' }
+      - { text: 'CSV must always be decompressed twice before an engine can read it' }
+    modelAnswer: |
+      Columnar storage keeps each column's values together, so a query reads only the columns
+      it needs. Similar values compress well (dictionary, run-length encoding), and per-row-group
+      min/max statistics let engines skip blocks. CSV forces reading and parsing every byte of
+      every row.
+    rubric:
+      - point: Reads only needed columns
+        keywords: [columnar, only the column, column pruning, projection]
+      - point: Better compression / encoding
+        keywords: [compress, encoding, dictionary]
+      - point: Statistics for skipping
+        keywords: [statistic, min/max, skip, row group]
+    explanation: Columnar is great for scans and aggregates, worse for writing or reading whole single rows.
+    references:
+      - title: Apache Parquet — Documentation
+        url: https://parquet.apache.org/docs/
+
+  - id: lakehouse-003
+    type: matching
+    difficulty: 2
+    prompt: Match each file format to what it is best known for.
+    writtenPrompt: Compare Parquet, ORC, Avro, JSON lines and CSV. When would you choose each?
+    pairs:
+      - { left: Parquet, right: Columnar analytics format, the lakehouse default }
+      - { left: ORC, right: Columnar format from the Hive ecosystem with built-in indexes }
+      - { left: Avro, right: Row-based binary format with an embedded schema; common for Kafka and CDC }
+      - { left: JSON lines, right: Human-readable, flexible nested records; slow and large to scan }
+      - { left: CSV, right: Universal interchange; no types, quoting and encoding pitfalls }
+    modelAnswer: |
+      Parquet (or ORC) for analytical storage; Avro for row-at-a-time writes and streaming,
+      where schema evolution with a registry matters; JSON/CSV at the edges (APIs, partner
+      exports), converted to a columnar format as soon as possible.
+    rubric:
+      - point: Parquet/ORC columnar for analytics
+        keywords: [parquet, orc, columnar, analytic]
+      - point: Avro row-based with schema, streaming
+        keywords: [avro, row, schema, kafka, stream]
+      - point: CSV/JSON at the edges only
+        keywords: [csv, json, edge, interchange, convert]
+    explanation: A common landing pattern is "raw as received, then Parquet in the next layer".
+    references:
+      - title: Apache Avro — Specification
+        url: https://avro.apache.org/docs/current/specification/
+
+  - id: lakehouse-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: Parquet stores min/max statistics per row group, so a query filtering on
+      a column can skip row groups whose range doesn't match.
+    writtenPrompt: How does predicate pushdown work with Parquet files, and how can you make it more effective?
+    answer: true
+    modelAnswer: |
+      True. Footers hold per-column statistics per row group (and optional page indexes and
+      bloom filters). Engines push filters down and skip non-matching row groups. It works
+      best when data is sorted or clustered on the filter column; on randomly ordered data,
+      every row group's range covers everything and nothing is skipped.
+    rubric:
+      - point: Min/max per row group enables skipping
+        keywords: [min, max, row group, skip]
+      - point: Predicate pushdown
+        keywords: [pushdown, push down, filter]
+      - point: Sorting/clustering makes it effective
+        keywords: [sort, cluster, z-order, order]
+    explanation: Sorting by a frequently filtered column at write time is one of the cheapest optimisations.
+    references:
+      - title: Apache Parquet — Metadata
+        url: https://parquet.apache.org/docs/file-format/metadata/
+
+  - id: lakehouse-005
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      What does an open **table format** (Iceberg, Delta Lake, Hudi) add on top of plain
+      Parquet files in folders? Select all that apply.
+    writtenPrompt: What problems do table formats like Iceberg and Delta solve compared with a folder of Parquet files?
+    options:
+      - { text: 'Atomic commits, so readers never see half-written data', correct: true }
+      - { text: 'Schema evolution tracked in metadata', correct: true }
+      - { text: 'Time travel to earlier snapshots', correct: true }
+      - { text: 'Row-level updates and deletes (MERGE, DELETE)', correct: true }
+      - { text: 'Storing the data in a row-oriented layout instead of Parquet' }
+      - { text: 'Running queries without any compute engine' }
+    modelAnswer: |
+      A table format keeps a metadata layer (snapshots, manifests or a transaction log) that
+      lists exactly which files make up each version of the table. That gives atomic commits
+      and isolation, schema and partition evolution, time travel, row-level operations, and
+      faster planning than listing directories. The data files are still Parquet.
+    rubric:
+      - point: Metadata layer listing files per snapshot
+        keywords: [metadata, snapshot, manifest, transaction log]
+      - point: ACID / atomic commits
+        keywords: [acid, atomic, transaction, isolation]
+      - point: Schema evolution, time travel, row-level ops
+        keywords: [schema evolution, time travel, merge, update, delete]
+    explanation: This is what turns a data lake into a "lakehouse".
+    references:
+      - title: Apache Iceberg — Table spec
+        url: https://iceberg.apache.org/spec/
+      - title: Delta Lake — Documentation
+        url: https://docs.delta.io/latest/index.html
+
+  - id: lakehouse-006
+    type: matching
+    difficulty: 3
+    prompt: Match each table format to a feature it is known for.
+    writtenPrompt: Compare Apache Iceberg, Delta Lake and Apache Hudi.
+    pairs:
+      - { left: Apache Iceberg, right: Hidden partitioning and partition evolution, with a REST catalog spec many engines share }
+      - { left: Delta Lake, right: A _delta_log transaction log, closely tied to Spark and Databricks }
+      - { left: Apache Hudi, right: Built for record-level upserts and incremental pulls, with copy-on-write and merge-on-read tables }
+    modelAnswer: |
+      All three give ACID tables on object storage. Iceberg is engine-neutral, with hidden
+      partitioning and a catalog standard (REST), and is widely supported (Snowflake,
+      BigQuery, Trino, Athena). Delta is native to Databricks with a JSON/Parquet log; UniForm
+      can expose Delta tables as Iceberg. Hudi focuses on fast upserts and CDC-style
+      incremental consumption.
+    rubric:
+      - point: Iceberg hidden partitioning, engine-neutral
+        keywords: [iceberg, hidden partition, engine, rest catalog]
+      - point: Delta log, Databricks/Spark
+        keywords: [delta, transaction log, databricks, spark]
+      - point: Hudi upserts and incremental pulls
+        keywords: [hudi, upsert, incremental]
+    explanation: Format choice is often driven by which engines need to read and write the tables.
+    references:
+      - title: Apache Hudi — Overview
+        url: https://hudi.apache.org/docs/overview
+
+  - id: lakehouse-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An events table (5 TB/day) is partitioned by `user_id` (40 million users). Queries are
+      slow and the write job takes hours. What is the better partitioning?
+    writtenPrompt: How do you choose a partition column for a large lake table? What goes wrong with a high-cardinality one?
+    options:
+      - { text: 'Partition by event date; cluster or sort by user_id within partitions', correct: true }
+      - { text: 'Partition by user_id and event timestamp together for even finer pruning' }
+      - { text: 'Partition by a random bucket number so that every partition is equal' }
+      - { text: 'Do not partition at all, and rely on caching in the query engine instead' }
+    modelAnswer: |
+      Partition on a low-to-medium cardinality column that most queries filter on, usually a
+      date. A high-cardinality column creates millions of tiny partitions and files, killing
+      both write and planning time. Use clustering/sorting (Z-order, liquid clustering,
+      Iceberg sort order) for secondary filter columns like `user_id`.
+    rubric:
+      - point: High cardinality → too many tiny partitions/files
+        keywords: [cardinality, tiny, small files, too many]
+      - point: Partition by a commonly filtered, coarse column (date)
+        keywords: [date, coarse, filter]
+      - point: Cluster/sort for secondary columns
+        keywords: [cluster, sort, z-order, zorder]
+    explanation: A rough target is partitions of at least ~1 GB with files of 128 MB–1 GB.
+    references:
+      - title: Databricks — When to partition tables
+        url: https://docs.databricks.com/en/tables/partitions.html
+
+  - id: lakehouse-008
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A table receives frequent small upserts from CDC every minute, and readers only query it
+      a few times a day. Which write mode fits best?
+    writtenPrompt: Explain copy-on-write versus merge-on-read for table formats and when to choose each.
+    options:
+      - { text: 'Merge-on-read: write deltas or delete files now, merge them when reading', correct: true }
+      - { text: 'Copy-on-write: rewrite every affected data file at the moment of each upsert' }
+      - { text: 'Append-only: write every change as a new row and leave readers to sort it out' }
+      - { text: 'Full overwrite of the whole table every minute, so it is always consistent' }
+    modelAnswer: |
+      Copy-on-write rewrites affected files on each write: fast reads, expensive writes.
+      Merge-on-read writes small delta/delete files and reconciles them at read time: cheap
+      frequent writes, slower reads until compaction merges them. Frequent small writes with
+      rare reads favour merge-on-read, plus regular compaction.
+    rubric:
+      - point: CoW = expensive writes, fast reads
+        keywords: [copy-on-write, rewrite, fast read]
+      - point: MoR = cheap writes, merge at read time
+        keywords: [merge-on-read, delta, delete file, read time]
+      - point: Compaction to keep reads fast
+        keywords: [compact]
+    explanation: Iceberg (v2 delete files), Hudi and Delta (deletion vectors) all offer a merge-on-read style.
+    references:
+      - title: Apache Hudi — Table types
+        url: https://hudi.apache.org/docs/table_types
+
+  - id: lakehouse-009
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Querying an Iceberg or Delta table **as it was** at an earlier snapshot or timestamp,
+      e.g. `SELECT … FOR TIMESTAMP AS OF '2024-06-01'`, is called time ____.
+    accepted: [travel, time travel]
+    modelAnswer: |
+      Time travel. Each commit creates a snapshot, and old snapshots stay readable until
+      they're expired/vacuumed. Use it to debug, reproduce a report, or roll back a bad write.
+    rubric:
+      - point: Names time travel
+        keywords: [travel]
+      - point: Bounded by snapshot retention / vacuum
+        keywords: [expire, vacuum, retention]
+    explanation: Retention is a trade-off between storage cost and how far back you can go.
+    references:
+      - title: Delta Lake — Table history and time travel
+        url: https://docs.delta.io/latest/delta-batch.html#query-an-older-snapshot-of-a-table-time-travel
+
+  - id: lakehouse-010
+    type: true_false
+    difficulty: 4
+    prompt: |
+      An Iceberg table is partitioned by `days(event_ts)`. True or false: a query with
+      `WHERE event_ts >= '2024-06-01 10:00'` still prunes partitions, even though it never
+      mentions a date column.
+    writtenPrompt: What is Iceberg's hidden partitioning, and why is it safer than Hive-style partition columns?
+    answer: true
+    modelAnswer: |
+      True. With hidden partitioning, the table stores the transform (`days(event_ts)`) in its
+      metadata, so the engine derives partition filters from predicates on `event_ts` itself.
+      With Hive-style partitioning, users must remember to filter on a separate `event_date`
+      column or the query scans everything; and Iceberg can change the partition spec later
+      without rewriting old data.
+    rubric:
+      - point: Partition transform stored in metadata
+        keywords: [transform, metadata, hidden]
+      - point: Pruning from predicates on the source column
+        keywords: [prun, predicate, event_ts, derive]
+      - point: Partition evolution without rewrite
+        keywords: [evolution, without rewrit, change spec]
+    explanation: Fewer foot-guns for analysts, who no longer need to know the physical layout.
+    references:
+      - title: Apache Iceberg — Partitioning
+        url: https://iceberg.apache.org/docs/latest/partitioning/
+
+  - id: lakehouse-011
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Two jobs commit to the same Iceberg table at the same moment: one appends new files, the
+      other runs a compaction that rewrites old files. What happens?
+    writtenPrompt: How do table formats handle concurrent writers? What is optimistic concurrency?
+    options:
+      - { text: 'One commit wins; the other re-checks and retries', correct: true }
+      - { text: 'Both commits succeed and the table may end up with duplicated or lost files' }
+      - { text: 'The table is locked for the whole duration of the first job by the catalog' }
+      - { text: 'The second job always fails and has to be restarted by hand from scratch' }
+    modelAnswer: |
+      Writers prepare files independently and then try to swap the table's metadata pointer
+      atomically in the catalog. If someone committed first, the loser re-validates against
+      the new snapshot: an append and a compaction of other files don't conflict, so it
+      retries and succeeds; truly conflicting changes (both rewriting the same files) fail.
+    rubric:
+      - point: Optimistic concurrency with an atomic metadata swap
+        keywords: [optimistic, atomic, swap, pointer, commit]
+      - point: Loser re-validates and retries
+        keywords: [retry, re-validat, revalidat, conflict check]
+      - point: Only real conflicts fail
+        keywords: [conflict, same files, fail]
+    explanation: Knowing this matters when you schedule compaction next to streaming writes.
+    references:
+      - title: Apache Iceberg — Reliability (concurrent write operations)
+        url: https://iceberg.apache.org/docs/latest/reliability/
+
+  - id: lakehouse-012
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Which **maintenance jobs** does a busy Iceberg or Delta table need, and what goes wrong
+      if you skip them?
+    modelAnswer: |
+      Compaction (rewrite small files into large ones; also merges delete files) to keep reads
+      fast. Snapshot expiry / `VACUUM` to delete files no longer referenced by retained
+      snapshots, otherwise storage grows forever (and deleted personal data lingers). Orphan
+      file removal for files left by failed writes. Manifest/metadata rewrites (Iceberg) and
+      checkpoints (Delta) to keep planning fast. Retention must cover your time-travel and
+      streaming-reader needs; vacuuming too aggressively breaks them.
+    rubric:
+      - point: Compaction of small files
+        keywords: [compact, small files, optimize, rewrite data files]
+      - point: Snapshot expiry / vacuum
+        keywords: [expire, vacuum, snapshot]
+      - point: Orphan files
+        keywords: [orphan]
+      - point: Metadata/manifest maintenance
+        keywords: [manifest, metadata, checkpoint]
+      - point: Retention vs time travel / GDPR
+        keywords: [retention, time travel, gdpr, delete]
+    explanation: Managed services (Databricks predictive optimisation, S3 Tables) can automate parts of this.
+    references:
+      - title: Apache Iceberg — Maintenance
+        url: https://iceberg.apache.org/docs/latest/maintenance/
+
+  - id: lakehouse-013
+    type: single_choice
+    difficulty: 2
+    prompt: In a lakehouse, what does the **catalog** (Hive Metastore, AWS Glue, Unity Catalog, an Iceberg REST catalog) do?
+    writtenPrompt: What is the role of a catalog in a lakehouse, and why does catalog choice matter?
+    options:
+      - { text: 'Maps table names to their current metadata and manages permissions', correct: true }
+      - { text: 'Stores the data files themselves in a faster, more compact layout' }
+      - { text: 'Runs the SQL queries that analysts send against the lake tables' }
+      - { text: 'Converts CSV files to Parquet as soon as they land in the bucket' }
+    modelAnswer: |
+      The catalog is the source of truth for "which tables exist and where is their current
+      metadata" (for Iceberg, the pointer to the current metadata file that commits swap
+      atomically). Many also handle permissions, lineage and discovery. Catalog choice
+      decides which engines can read and write your tables.
+    rubric:
+      - point: Maps names to current table metadata
+        keywords: [name, metadata, pointer, location]
+      - point: Enables atomic commits
+        keywords: [atomic, commit]
+      - point: Governance and engine interoperability
+        keywords: [permission, governance, engine, interoperab]
+    explanation: Storage and compute are separate in a lakehouse; the catalog ties them together.
+    references:
+      - title: Apache Iceberg — REST catalog spec
+        url: https://iceberg.apache.org/rest-catalog-spec/

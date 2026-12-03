@@ -73,6 +73,37 @@ Everything you answer, in Study mode or in a run, is remembered in the browser. 
 - **Achievements, run history and a daily streak.**
 - **Your data**: export your progress to a file, import it in another browser, or reset it.
 
+## The question bank
+
+The built-in questions live in `content/questions/<topic>.yaml`, one file per topic, and every
+question can be answered by picking, writing or speaking. The **Data Engineer** class is the first
+to be fully stocked: 249 questions over 18 topics, from difficulty 1 to 5, covering tools and the
+ideas behind them, so you can map what you know onto whatever stack the interviewer uses.
+
+| Topic                         | What it covers                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| SQL                           | Joins, NULLs, window functions, gaps and islands, MERGE, query plans            |
+| Data Modeling                 | Grain, SCDs, fact types, Kimball, Inmon, Data Vault, One Big Table, bridges     |
+| ETL/ELT & Pipelines           | Load patterns, idempotency, watermarks, late data, backfills, schema changes    |
+| Orchestration                 | Airflow, Dagster, Prefect, Composer, Cloud Scheduler, Workflows, Step Functions |
+| Spark                         | Execution model, joins, AQE, skew, small files, memory, Structured Streaming    |
+| Kafka & Streaming             | Kafka, Kinesis, Pub/Sub, Pulsar, Flink, delivery semantics, windows, state      |
+| dbt & SQL Transformation      | Materialisations, incremental models, tests, contracts, slim CI, SQLMesh        |
+| Lakehouse & Table Formats     | Parquet, Avro, Iceberg, Delta, Hudi, partitioning, compaction, catalogs         |
+| Cloud Warehouses              | Snowflake, BigQuery, Redshift, ClickHouse: pruning, concurrency, cost           |
+| Ingestion & CDC               | Debezium, Fivetran, Airbyte, APIs, webhooks, files, reverse ETL                 |
+| Query & Processing Engines    | Trino, Beam/Dataflow, DuckDB, Polars, Dask, Ray, MapReduce                      |
+| Data Quality & Observability  | Tests, contracts, anomaly detection, SLAs, circuit breakers, reconciliation     |
+| Data Governance & Privacy     | Catalogs, lineage, access control, PII, GDPR erasure, retention                 |
+| Data Architecture & Paradigms | OLTP/OLAP, lake vs lakehouse, medallion, Lambda/Kappa, data mesh, outbox        |
+| DataOps & Platform            | Environments, write-audit-publish, CI/CD, IaC, secrets, on-call, data branching |
+| Python for Data               | Generators, pandas, Polars, PyArrow, testing, concurrency, time zones           |
+| Cloud Data Platforms          | AWS/GCP/Azure services, IAM, storage tiers, egress, spot, disaster recovery     |
+| Data System Design            | End-to-end designs, estimation, CDC replication, telemetry, tenant analytics    |
+
+For a specific job, a **custom pack** built from the job description or your take-home narrows
+the run to what that role actually uses.
+
 ## Connecting an AI (optional)
 
 Open **AI Link** (◎ in the side bar) and pick a provider. You use your own account; the game has
@@ -133,5 +164,5 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M4 Battle
 - [x] M5 Roguelite run
 - [x] M6 Progression
-- [ ] M7 Data Engineer content wave
+- [x] M7 Data Engineer content wave
 - [ ] M8 Polish (music, SFX, accessibility, Mock Interview)

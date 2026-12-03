@@ -68,3 +68,365 @@ questions:
     references:
       - title: Kimball Group — Dimensional modeling techniques
         url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/
+
+  - id: data-modeling-003
+    type: single_choice
+    difficulty: 1
+    prompt: In dimensional modeling, what does the **grain** of a fact table describe?
+    writtenPrompt: What is the grain of a fact table, and why do you declare it first?
+    options:
+      - { text: 'What a single row represents, e.g. one line item on one order', correct: true }
+      - { text: 'How many columns the fact table has compared with its dimensions' }
+      - { text: 'The level of compression used when the table is written to disk' }
+      - { text: 'How often the pipeline that loads the fact table is scheduled to run' }
+    modelAnswer: |
+      The grain is the exact meaning of one row ("one row per order line", "one row per
+      account per day"). Declare it before choosing dimensions and measures: it decides which
+      dimensions apply, which measures are additive, and prevents mixing levels in one table.
+    rubric:
+      - point: What one row represents
+        keywords: [one row, each row, represents, per]
+      - point: Declared first; drives dimensions and measures
+        keywords: [first, dimension, measure, mix]
+    explanation: Most modeling bugs (double counting, odd totals) come from an unclear grain.
+    references:
+      - title: Kimball Group — Grain
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/
+
+  - id: data-modeling-004
+    type: matching
+    difficulty: 2
+    prompt: Match each Slowly Changing Dimension type to what it does when an attribute changes.
+    writtenPrompt: Explain SCD types 0, 1, 2 and 3 with an example of when you'd use each.
+    pairs:
+      - { left: Type 0, right: Keep the original value forever }
+      - { left: Type 1, right: Overwrite the old value; no history }
+      - { left: Type 2, right: Add a new row with valid_from / valid_to and a current flag }
+      - { left: Type 3, right: Keep the previous value in an extra column }
+    modelAnswer: |
+      Type 0 for attributes that must never change (original signup channel). Type 1 for
+      corrections (a typo in a name). Type 2 when analysis needs history as it was (customer
+      city at order time). Type 3 when you only need "current and previous" (a sales region
+      reorganisation).
+    rubric:
+      - point: Type 1 overwrites
+        keywords: [type 1, overwrite]
+      - point: Type 2 adds rows with validity ranges
+        keywords: [type 2, new row, valid_from, history]
+      - point: Type 3 keeps a previous-value column
+        keywords: [type 3, previous, column]
+    explanation: A single dimension can mix types per column.
+    references:
+      - title: Kimball Group — Slowly changing dimension techniques
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/
+
+  - id: data-modeling-005
+    type: matching
+    difficulty: 3
+    prompt: Match each modeling methodology to its core idea.
+    writtenPrompt: |
+      Compare Kimball, Inmon, Data Vault 2.0 and One Big Table (wide denormalised tables).
+      When would you choose each?
+    pairs:
+      - { left: Kimball, right: Bottom-up star schemas per business process, joined by conformed dimensions }
+      - { left: Inmon, right: Top-down normalised enterprise warehouse feeding departmental marts }
+      - { left: Data Vault 2.0, right: Hubs, links and satellites for auditable, insert-only history }
+      - { left: One Big Table, right: Pre-joined wide tables that trade storage for simple, fast queries }
+    modelAnswer: |
+      Kimball optimises for analysts and delivers process by process. Inmon builds an
+      integrated 3NF core first, then marts. Data Vault is built for many changing sources and
+      auditability; you still build marts on top. One Big Table suits columnar engines and BI
+      tools that dislike joins, at the cost of duplication and harder changes. Many modern
+      stacks mix them: a vault or staging layer, stars for marts, OBTs for dashboards.
+    rubric:
+      - point: Kimball = star schemas, conformed dimensions
+        keywords: [kimball, star, conformed]
+      - point: Inmon = normalised enterprise warehouse first
+        keywords: [inmon, normali, 3nf, enterprise]
+      - point: Data Vault = hubs/links/satellites, auditable
+        keywords: [vault, hub, link, satellite, audit]
+      - point: OBT = wide, denormalised, columnar-friendly
+        keywords: [one big table, wide, denormali, columnar]
+    explanation: Interviewers like hearing that these are tools for different constraints, often combined.
+    references:
+      - title: Data Vault Alliance — Data Vault 2.0 basics
+        url: https://datavaultalliance.com/architecture-data/understanding-data-vault-2-0/
+
+  - id: data-modeling-006
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a dimension table should use the source system's natural key (e.g. the
+      CRM's `customer_id`) as its primary key.
+    writtenPrompt: Why do dimensional models use surrogate keys instead of source natural keys?
+    answer: false
+    modelAnswer: |
+      False. Use a surrogate key generated in the warehouse (an integer or a hash of natural
+      key plus version). Natural keys can be reused, change format, collide between sources,
+      and can't distinguish SCD2 versions of the same customer. Keep the natural key as an
+      attribute for lookups.
+    rubric:
+      - point: Surrogate keys
+        keywords: [surrogate]
+      - point: Natural keys collide/change/are reused across sources
+        keywords: [collide, change, reuse, multiple sources]
+      - point: Needed for SCD2 versions
+        keywords: [scd, version, history]
+    explanation: Hash-based surrogate keys (e.g. `dbt_utils.generate_surrogate_key`) are common in ELT.
+    references:
+      - title: Kimball Group — Dimension surrogate keys
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/dimension-surrogate-key/
+
+  - id: data-modeling-007
+    type: matching
+    difficulty: 3
+    prompt: Match each type of fact table to an example.
+    writtenPrompt: |
+      Explain transaction, periodic snapshot, accumulating snapshot and factless fact tables,
+      with an example of each.
+    pairs:
+      - { left: Transaction fact, right: One row per payment as it happens }
+      - { left: Periodic snapshot, right: One row per account per day with its end-of-day balance }
+      - { left: Accumulating snapshot, right: One row per order updated as it moves from placed to shipped to delivered }
+      - { left: Factless fact, right: One row per student attending a class, with no numeric measure }
+    modelAnswer: |
+      Transaction facts record events. Periodic snapshots record state at regular intervals.
+      Accumulating snapshots track a process with milestones and get updated as it progresses
+      (great for lead times). Factless facts record that something happened (or coverage)
+      and are counted.
+    rubric:
+      - point: Transaction = events
+        keywords: [transaction, event]
+      - point: Periodic snapshot = state at intervals
+        keywords: [periodic, snapshot, balance, daily]
+      - point: Accumulating snapshot = process milestones, updated
+        keywords: [accumulating, milestone, lead time, updated]
+      - point: Factless = occurrence without measures
+        keywords: [factless, no measure, count]
+    explanation: Picking the fact type follows from the question the business asks.
+    references:
+      - title: Kimball Group — Fact table types
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/
+
+  - id: data-modeling-008
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      `fct_account_balance_daily` has one row per account per day. An analyst sums
+      `balance` over January and reports a number 31× too big. What property of `balance`
+      did they miss?
+    writtenPrompt: What are additive, semi-additive and non-additive measures? Give an example of each.
+    options:
+      - { text: "It's semi-additive: it sums across accounts but not across time", correct: true }
+      - { text: "It's fully additive, so the problem must be duplicated rows in the table" }
+      - { text: "It's a degenerate dimension, which can never be aggregated in any way" }
+      - { text: "It's non-additive, so it can't be aggregated by account or by date either" }
+    modelAnswer: |
+      Balances are semi-additive: summing across accounts on one day is fine, but across days
+      you want the last value (or an average). Fully additive: revenue, quantity. Non-additive:
+      ratios and percentages, which must be recomputed from their numerator and denominator.
+    rubric:
+      - point: Balance is semi-additive
+        keywords: [semi-additive, semi additive]
+      - point: Use last value or average over time
+        keywords: [last, end of period, average, closing]
+      - point: Examples of additive and non-additive
+        keywords: [ratio, percentage, revenue, non-additive]
+    explanation: Snapshot facts nearly always contain semi-additive measures.
+    references:
+      - title: Kimball Group — Additive, semi-additive, non-additive facts
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/
+
+  - id: data-modeling-009
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      What distinguishes a **snowflake schema** from a **star schema**?
+    writtenPrompt: Compare star and snowflake schemas. Which is usually preferred in a cloud warehouse, and why?
+    options:
+      - { text: 'Dimensions are normalised into sub-tables, e.g. product → category', correct: true }
+      - { text: 'It has several fact tables that share no dimensions with each other at all' }
+      - { text: 'It can only be built and queried on the Snowflake warehouse product' }
+      - { text: 'Facts are stored in the dimensions to remove every join from queries' }
+    modelAnswer: |
+      In a snowflake schema, dimensions are normalised (product → subcategory → category).
+      It saves a little storage but adds joins and complexity. In columnar cloud warehouses
+      storage is cheap, so flat star-schema dimensions are usually preferred for simpler,
+      faster queries.
+    rubric:
+      - point: Normalised dimensions
+        keywords: [normali, sub-table, hierarchy]
+      - point: More joins, less redundancy
+        keywords: [join, redundan, storage]
+      - point: Star usually preferred in columnar warehouses
+        keywords: [star, columnar, prefer, simpler]
+    explanation: The name has nothing to do with the Snowflake product.
+    references:
+      - title: Kimball Group — Star schemas and OLAP cubes
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/star-schema-olap-cube/
+
+  - id: data-modeling-010
+    type: multi_choice
+    difficulty: 3
+    prompt: Which statements about **Data Vault** are true? Select all that apply.
+    writtenPrompt: Explain the building blocks of a Data Vault and why teams choose it.
+    options:
+      - { text: 'Hubs hold unique business keys', correct: true }
+      - { text: 'Links record relationships between hubs', correct: true }
+      - { text: 'Satellites hold descriptive attributes and their history', correct: true }
+      - { text: 'Analysts usually query hubs, links and satellites directly' }
+      - { text: 'Rows are updated in place when the source changes' }
+    modelAnswer: |
+      Hubs = business keys, links = relationships, satellites = attributes over time, all
+      insert-only with load timestamps and record sources, so it's auditable and easy to
+      extend with new sources. It's verbose to query, so you build information marts (star
+      schemas) on top for analysts.
+    rubric:
+      - point: Hubs, links, satellites roles
+        keywords: [hub, link, satellite]
+      - point: Insert-only and auditable
+        keywords: [insert-only, insert only, audit, history]
+      - point: Marts on top for consumption
+        keywords: [mart, star, on top]
+    explanation: Data Vault is a raw/integration layer pattern, not a presentation layer.
+    references:
+      - title: Data Vault Alliance — Data Vault 2.0 basics
+        url: https://datavaultalliance.com/architecture-data/understanding-data-vault-2-0/
+
+  - id: data-modeling-011
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      OLTP schemas are usually normalised to at least ____ normal form, removing transitive
+      dependencies so each fact is stored once.
+    accepted: [third, 3rd, '3', 3nf, third normal form]
+    modelAnswer: |
+      Third normal form (3NF): every non-key column depends on the key, the whole key and
+      nothing but the key. It avoids update anomalies in transactional systems; analytics
+      models deliberately denormalise for read speed.
+    rubric:
+      - point: Names 3NF
+        keywords: [third, 3nf, '3']
+      - point: Why OLTP normalises and OLAP denormalises
+        keywords: [anomal, update, denormali, read]
+    explanation: Knowing why you'd normalise is as important as knowing when to break the rule.
+    references:
+      - title: Wikipedia — Third normal form
+        url: https://en.wikipedia.org/wiki/Third_normal_form
+
+  - id: data-modeling-012
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Revenue must be reported by **the customer's segment at the time of the order**, and
+      `dim_customer` is SCD Type 2. Which join is right?
+    writtenPrompt: How do you join a fact table to an SCD Type 2 dimension to get the attributes as of the event time?
+    options:
+      - { text: 'Join on customer key with order_date ≥ valid_from and < valid_to', correct: true }
+      - { text: 'Join on customer key alone and keep the row where is_current is true' }
+      - { text: 'Join on customer key alone and take MAX(segment) for each order row' }
+      - { text: 'Join on customer key and order_date = valid_from of the dimension row' }
+    modelAnswer: |
+      Point-in-time join: match the natural key and the row whose validity range contains the
+      event time (`valid_from <= order_date < valid_to`). Even better, resolve the surrogate
+      key at load time and store it on the fact, so queries join on one key.
+      `is_current = true` gives today's segment, a different question.
+    rubric:
+      - point: Validity range contains the event time
+        keywords: [valid_from, valid_to, between, range, as of]
+      - point: Or store the version's surrogate key on the fact
+        keywords: [surrogate, load time, on the fact]
+      - point: is_current answers a different question
+        keywords: [is_current, current, today]
+    explanation: Use half-open ranges so a change on the same day doesn't match twice.
+    references:
+      - title: dbt — Snapshots
+        url: https://docs.getdbt.com/docs/build/snapshots
+
+  - id: data-modeling-013
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A bank account can have **several holders** and a customer can hold several accounts.
+      How do you model "balance by customer" in a star schema without double counting?
+    writtenPrompt: How do you model a many-to-many relationship between a fact and a dimension, such as joint accounts?
+    options:
+      - { text: 'A bridge table account → customer with an allocation weight', correct: true }
+      - { text: 'Repeat the full balance on every holder’s row of the fact and sum it' }
+      - { text: 'Keep only the first holder of each account and ignore the others' }
+      - { text: 'Store a comma-separated list of customer ids in the account dimension' }
+    modelAnswer: |
+      Use a bridge table (account_key, customer_key, weight). Joining through it lets you
+      report by customer; weights that sum to 1 per account allocate the balance so totals
+      still add up. Without weights, by-customer totals double-count joint accounts, which may
+      be fine if clearly labelled ("balance where customer is a holder").
+    rubric:
+      - point: Bridge table between fact and dimension
+        keywords: [bridge]
+      - point: Weighting factor to avoid double counting
+        keywords: [weight, allocat, double count]
+      - point: Be explicit about which semantics you report
+        keywords: [label, semantics, explicit, impact]
+    explanation: Many-to-many is where naive star schemas start double counting.
+    references:
+      - title: Kimball Group — Multivalued dimensions and bridge tables
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/multivalued-dimension-bridge-table/
+
+  - id: data-modeling-014
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Model a **subscription business** (plans, upgrades, downgrades, cancellations) so finance
+      can report monthly recurring revenue (MRR), churn and expansion. What tables do you build?
+    modelAnswer: |
+      Dimensions: customer (SCD2 for segment/country), plan (price, interval), date. Facts: a
+      transaction-grain `fct_subscription_events` (started, upgraded, downgraded, cancelled,
+      with before/after MRR) and a periodic snapshot `fct_mrr_monthly` (one row per
+      subscription per month with MRR and a movement type: new, expansion, contraction,
+      churn, reactivation). The snapshot makes MRR bridges easy; the events table explains
+      them. Normalise annual plans to monthly, and agree definitions (when does churn count?)
+      with finance.
+    rubric:
+      - point: Declares grains of each table
+        keywords: [grain, one row per]
+      - point: Event (transaction) fact for changes
+        keywords: [event, transaction, upgrade, cancel]
+      - point: Monthly snapshot for MRR
+        keywords: [snapshot, monthly, mrr]
+      - point: Movement classification (new/expansion/contraction/churn)
+        keywords: [expansion, contraction, churn, movement, new]
+      - point: Agrees definitions with the business
+        keywords: [definition, finance, agree, annual]
+    explanation: Combining an event fact with a periodic snapshot is a pattern worth knowing by heart.
+    references:
+      - title: Kimball Group — Periodic snapshot fact tables
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/
+
+  - id: data-modeling-015
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Marketing, product and finance each report a different number of **active customers**.
+      As the data engineer, how do you fix this in the model and in the organisation?
+    modelAnswer: |
+      Find out why: different definitions (logged in vs paid vs transacted), time windows,
+      time zones or source tables. Agree one canonical definition (with named variants if
+      teams truly need them) with an owner. Implement it once: conformed `dim_customer` and
+      `dim_date`, one fact/metric model, and a semantic layer or metrics layer so BI tools
+      don't re-implement it. Document it in the catalog, deprecate the old versions, and add
+      tests and reconciliation between variants.
+    rubric:
+      - point: Diagnose why the numbers differ
+        keywords: [definition, why, differ, window, time zone]
+      - point: Agree a canonical definition with an owner
+        keywords: [agree, canonical, owner, single definition]
+      - point: Conformed dimensions / one implementation
+        keywords: [conformed, single source, once, reuse]
+      - point: Semantic/metrics layer
+        keywords: [semantic layer, metrics layer, metric]
+      - point: Document, deprecate, test
+        keywords: [document, catalog, deprecat, test]
+    explanation: 'This is half modeling and half stakeholder management: say both.'
+    references:
+      - title: dbt — Semantic Layer
+        url: https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl
