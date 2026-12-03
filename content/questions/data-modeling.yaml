@@ -1,0 +1,70 @@
+topic: data-modeling
+questions:
+  - id: data-modeling-001
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A customer moves from Lisbon to Porto. Analysts need revenue **by the city the customer
+      lived in at the time of each order**. How should the customer dimension handle the move?
+    writtenPrompt: |
+      A customer moves city. Analysts need revenue by the city the customer lived in at the
+      time of each order. How do you model the customer dimension?
+    options:
+      - { text: 'Overwrite the city (SCD Type 1)' }
+      - { text: 'Insert a new row with valid_from / valid_to / is_current (SCD Type 2)', correct: true }
+      - { text: 'Add a previous_city column (SCD Type 3)' }
+      - { text: 'Store the city only in the fact table' }
+    modelAnswer: |
+      Use a Type 2 slowly changing dimension: close the old row (`valid_to`, `is_current =
+      false`), insert a new row with a new surrogate key, and have facts reference the
+      surrogate key that was current when the order happened.
+    rubric:
+      - point: SCD Type 2 keeps full history with new rows
+        keywords: [type 2, scd2, new row, history]
+      - point: Validity dates or a current flag
+        keywords: [valid_from, valid_to, effective, is_current, current flag]
+      - point: Facts join on the surrogate key current at event time
+        keywords: [surrogate, point in time, at the time]
+    explanation: |
+      Type 1 loses history, Type 3 keeps only one previous value. Type 2 preserves every
+      version, which is what point-in-time reporting needs.
+    references:
+      - title: Kimball Group — Dimensional modeling techniques
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/
+
+  - id: data-modeling-002
+    type: matching
+    difficulty: 2
+    prompt: Match each dimensional-modeling term to its meaning.
+    writtenPrompt: |
+      Explain these dimensional-modeling terms: fact table, dimension table, grain,
+      surrogate key, degenerate dimension.
+    pairs:
+      - left: Fact table
+        right: Measurable events at a declared grain, e.g. one row per order line
+      - left: Dimension table
+        right: Descriptive context used to filter and group, like customer or product
+      - left: Grain
+        right: Exactly what one row represents
+      - left: Surrogate key
+        right: A warehouse-generated key independent of source-system IDs
+      - left: Degenerate dimension
+        right: A dimension value stored directly in the fact table, like an order number
+    modelAnswer: |
+      Facts hold measurable events at a declared grain; dimensions hold the descriptive context;
+      the grain says what one row means; surrogate keys decouple the warehouse from source IDs
+      (and make SCD Type 2 possible); a degenerate dimension is an identifier kept on the fact
+      with no dimension table of its own.
+    rubric:
+      - point: Facts are measurable events at a grain
+        keywords: [event, measure, metric, grain]
+      - point: Dimensions give descriptive context
+        keywords: [context, descriptive, attributes, filter, group]
+      - point: Surrogate keys are warehouse-generated
+        keywords: [surrogate, generated, independent]
+    explanation: |
+      Declaring the grain first is the most important modeling decision: every fact column must
+      be true at that grain, and every dimension must make sense at it.
+    references:
+      - title: Kimball Group — Dimensional modeling techniques
+        url: https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/

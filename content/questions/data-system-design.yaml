@@ -1,0 +1,113 @@
+topic: data-system-design
+questions:
+  - id: data-system-design-001
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design a pipeline that ingests **50,000 clickstream events per second** from web and
+      mobile apps and gives analysts **hourly aggregates** with at most 30 minutes' delay.
+      Walk me through your design.
+    clarification: |
+      Events can arrive up to 2 hours late from mobile devices that were offline. Analysts
+      query with SQL in the warehouse. Raw events must be kept for 1 year.
+    modelAnswer: |
+      Apps send events to a collector that writes to Kafka (or Kinesis), partitioned by a
+      well-distributed key. A stream job or a frequent micro-batch lands raw events in object
+      storage as Parquet in a table format (Iceberg/Delta), partitioned by event date and hour:
+      the immutable bronze layer, kept a year. Aggregation runs on event time with a watermark;
+      because mobile events can be 2 hours late, hourly aggregates are published early and
+      re-computed (or merged) as late data arrives. Events are de-duplicated on `event_id`.
+      Aggregates land in the warehouse for analysts. Add schema validation at ingestion with a
+      dead-letter path, freshness and volume monitoring, and the ability to backfill by
+      replaying from the raw layer.
+    rubric:
+      - point: Durable buffer such as Kafka or Kinesis
+        keywords: [kafka, kinesis, pub/sub, queue, buffer]
+      - point: Raw immutable layer in object storage with a columnar format
+        keywords: [raw, bronze, s3, object storage, parquet, iceberg, delta]
+      - point: Event-time processing with late data handling
+        keywords: [event time, late, watermark, recompute, lateness]
+      - point: De-duplication / idempotency
+        keywords: [dedup, event_id, idempotent, exactly-once]
+      - point: Serving layer for analysts
+        keywords: [warehouse, serving, aggregate table, sql]
+      - point: Monitoring and backfill
+        keywords: [monitor, freshness, alert, backfill, replay]
+      - point: Asks clarifying questions (late data, retention, consumers)
+        keywords: [clarify, assumption, ask, requirement]
+    explanation: |
+      There is no single right design. Interviewers score structure: requirements first, a clear
+      data flow, explicit handling of late data and duplicates, and how you'd operate it.
+    references:
+      - title: Apache Flink — Timely stream processing
+        url: https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/
+
+  - id: data-system-design-002
+    type: scenario
+    difficulty: 4
+    prompt: |
+      **Incident:** it's 9am and the CFO says yesterday's revenue on the dashboard is exactly
+      **double** what finance expects. The pipeline is a nightly Airflow DAG that loads orders
+      into `analytics.orders`, and a dbt model aggregates revenue.
+    steps:
+      - id: data-system-design-002-a
+        type: single_choice
+        topics: [data-system-design, data-quality]
+        difficulty: 3
+        prompt: What do you check first?
+        options:
+          - { text: 'Whether the load ran twice: duplicate rows for yesterday, e.g. two load batches', correct: true }
+          - { text: 'Whether the dashboard tool has a caching bug' }
+          - { text: 'Whether the Spark cluster needs more memory' }
+          - { text: 'Whether finance is using the right exchange rate' }
+        modelAnswer: |
+          Exactly double smells like duplication. Count rows for yesterday by load batch or
+          `_loaded_at`, and check the Airflow run history for a retry or a manual re-run.
+        rubric:
+          - point: Suspect duplicate loading
+            keywords: [duplicate, twice, double, re-run, retry]
+          - point: Verify with counts by load batch or run history
+            keywords: [count, batch, loaded_at, run history]
+        explanation: |
+          Start from the strongest signal. "Exactly 2×" points to a repeated load far more than
+          a calculation error.
+      - id: data-system-design-002-b
+        type: true_false
+        topics: [data-system-design]
+        difficulty: 2
+        prompt: 'True or false: adding `DISTINCT` to the dashboard query is the right long-term fix.'
+        answer: false
+        modelAnswer: |
+          False. It hides the symptom in one place while every other consumer still reads
+          duplicates. Fix the load so it's idempotent, then clean up the duplicated partition.
+        rubric:
+          - point: DISTINCT only hides the symptom
+            keywords: [symptom, hide, mask]
+          - point: Fix the source of duplicates
+            keywords: [idempotent, fix the load, root cause]
+        explanation: Fix data where it is produced, not where it is displayed.
+      - id: data-system-design-002-c
+        type: open_explain
+        topics: [data-system-design, etl-pipelines, data-quality]
+        difficulty: 3
+        prompt: How do you make sure this never happens again?
+        modelAnswer: |
+          Make the load idempotent (overwrite the date partition or MERGE on `order_id`), add a
+          uniqueness test on `order_id` and a row-count anomaly check that block publishing,
+          alert on failures, and write a short blameless postmortem.
+        rubric:
+          - point: Idempotent load
+            keywords: [idempotent, overwrite, merge, upsert]
+          - point: Uniqueness test
+            keywords: [unique, uniqueness, primary key]
+          - point: Volume / anomaly check that blocks publishing
+            keywords: [row count, anomaly, volume, block]
+          - point: Postmortem / communication
+            keywords: [postmortem, post-mortem, communicat, stakeholder]
+        explanation: Prevention means both fixing the cause and adding a check that would have caught it.
+    explanation: |
+      Incident questions test your order of operations: confirm the symptom, find the cause,
+      mitigate for stakeholders, then prevent recurrence.
+    references:
+      - title: Google SRE book — Postmortem culture
+        url: https://sre.google/sre-book/postmortem-culture/

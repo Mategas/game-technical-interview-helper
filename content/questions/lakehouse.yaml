@@ -1,0 +1,40 @@
+topic: lakehouse
+questions:
+  - id: lakehouse-001
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      A lake table has **2 million Parquet files of ~50 KB each** and queries are slow.
+      Which actions help? Select all that apply.
+    writtenPrompt: |
+      A lake table has millions of tiny Parquet files and queries are slow. Why is that a
+      problem, and what would you do?
+    options:
+      - { text: 'Compact the small files into larger ones', correct: true }
+      - { text: 'Partition the table by user_id' }
+      - { text: "Run the table format's maintenance, e.g. Delta OPTIMIZE or Iceberg rewrite_data_files", correct: true }
+      - { text: 'Target file sizes of roughly 128 MB–1 GB when writing', correct: true }
+      - { text: 'Convert the files to CSV' }
+    modelAnswer: |
+      It's the small-files problem: every file costs a metadata lookup, an open and a footer
+      read, so planning and I/O overhead dominates. Compact into files of a few hundred MB
+      (OPTIMIZE / rewrite_data_files), fix the writer so it stops producing tiny files (fewer
+      output partitions, coalesce, batching), and avoid over-partitioning on high-cardinality
+      columns.
+    rubric:
+      - point: Explains per-file overhead (metadata, opens)
+        keywords: [overhead, metadata, open, listing]
+      - point: Compaction to larger files
+        keywords: [compact, optimize, rewrite, merge files]
+      - point: Fix the writer upstream
+        keywords: [writer, coalesce, batch, fewer files]
+      - point: Avoid high-cardinality partitioning
+        keywords: [cardinality, over-partition, too many partitions]
+    explanation: |
+      Partitioning by `user_id` would make it far worse (millions of directories). CSV loses
+      column pruning, compression and statistics.
+    references:
+      - title: Apache Iceberg — Maintenance
+        url: https://iceberg.apache.org/docs/latest/maintenance/
+      - title: Delta Lake — Optimizations
+        url: https://docs.delta.io/latest/optimizations-oss.html

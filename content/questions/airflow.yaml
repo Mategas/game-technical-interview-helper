@@ -1,0 +1,73 @@
+topic: airflow
+questions:
+  - id: airflow-001
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      This DAG is deployed and unpaused for the first time on **2024-01-10**. What does the
+      scheduler do?
+
+      ```python
+      with DAG(
+          dag_id="daily_sales",
+          start_date=datetime(2024, 1, 1),
+          schedule="@daily",
+          catchup=True,
+      ):
+          ...
+      ```
+    writtenPrompt: |
+      A daily DAG with start_date 2024-01-01 and catchup=True is unpaused on 2024-01-10.
+      What happens, and why might that surprise people?
+    options:
+      - { text: 'It creates a single run for today only' }
+      - { text: 'It creates one run for every missed daily interval, from 2024-01-01 to 2024-01-09', correct: true }
+      - { text: 'It waits until midnight and starts from 2024-01-10' }
+      - { text: 'It fails because the start date is in the past' }
+    modelAnswer: |
+      With `catchup=True`, the scheduler creates a DAG run for every data interval between
+      `start_date` and now that hasn't run yet: nine runs covering 2024-01-01 to 2024-01-09.
+      That's useful for backfills but can flood the workers, so many teams set
+      `catchup=False` and backfill explicitly.
+    rubric:
+      - point: One run per missed interval since start_date
+        keywords: [every, each, missed, interval, backfill]
+      - point: Nine runs, 01-01 to 01-09
+        keywords: ['9', nine]
+      - point: catchup=False / explicit backfills as the alternative
+        keywords: [catchup=false, catchup false, explicit backfill, max_active_runs]
+    explanation: |
+      Airflow runs a DAG at the *end* of its data interval, so the 2024-01-09 interval is the
+      latest one that has closed on 2024-01-10.
+    references:
+      - title: Airflow — DAG runs, catchup
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dag-run.html
+
+  - id: airflow-002
+    type: multi_choice
+    difficulty: 3
+    prompt: Which of these make an Airflow task **safe to retry**? Select all that apply.
+    writtenPrompt: What makes an Airflow task safe to retry? Give concrete techniques.
+    options:
+      - { text: 'It overwrites the partition for its data interval instead of appending', correct: true }
+      - { text: 'It uses datetime.now() to decide which data to process' }
+      - { text: 'It writes with MERGE / upsert on a business key', correct: true }
+      - { text: 'It reads a fixed time range derived from the data interval', correct: true }
+      - { text: 'It appends to the target table without de-duplication' }
+    modelAnswer: |
+      A retry must produce the same result as the first attempt. Derive the time range from
+      the run's data interval (not the wall clock), and write idempotently: overwrite the
+      partition or MERGE on a key, never blind appends.
+    rubric:
+      - point: Use the data interval / logical date, not now()
+        keywords: [data interval, logical date, ds, execution date, not now]
+      - point: Idempotent writes (overwrite partition or merge)
+        keywords: [overwrite, merge, upsert, idempotent]
+      - point: Avoid blind appends
+        keywords: [append, duplicate]
+    explanation: |
+      `datetime.now()` makes a retry tomorrow process tomorrow's data. Appends duplicate rows on
+      every retry. Both break the "same input, same output" contract that retries rely on.
+    references:
+      - title: Airflow — Best practices
+        url: https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html

@@ -1,0 +1,38 @@
+topic: python-data
+questions:
+  - id: python-data-001
+    type: spot_the_bug
+    difficulty: 2
+    prompt: Records processed by this function start sharing each other's tags. Which line causes it?
+    writtenPrompt: Records processed by this function start sharing each other's tags. Why?
+    code:
+      language: python
+      source: |
+        def add_tag(record: dict, tags: list = []) -> dict:
+            tags.append(record["source"])
+            record["tags"] = tags
+            return record
+    bugLines: [1]
+    fix:
+      options:
+        - { text: 'Default to None and create a new list inside: tags = [] if tags is None else tags', correct: true }
+        - { text: 'Use tags.extend(...) instead of append' }
+        - { text: 'Return a copy of record' }
+        - { text: 'Annotate tags as tuple' }
+    modelAnswer: |
+      Default arguments are evaluated once, when the function is defined, so every call that
+      doesn't pass `tags` shares the same list. Use `tags: list | None = None` and create a new
+      list inside the function.
+    rubric:
+      - point: Defaults are evaluated once at definition time
+        keywords: [once, definition, defined]
+      - point: The list is shared between calls
+        keywords: [shared, same list, mutable]
+      - point: Use None as the default and create the list inside
+        keywords: [none]
+    explanation: |
+      This is one of the most common Python gotchas, and it shows up in data code as values
+      leaking between records or between task runs in a long-lived worker.
+    references:
+      - title: Python tutorial — Default argument values
+        url: https://docs.python.org/3/tutorial/controlflow.html#default-argument-values

@@ -1,0 +1,171 @@
+# Classes are weighted topic lists: 3 = core of the role, 2 = expected, 1 = nice to know.
+# Core topics (see topics.yaml → coreTopics) are added to every class with a light weight.
+
+classes:
+  # ---------------- Builders ----------------
+  - id: backend
+    name: Backend Engineer
+    guild: builders
+    blurb: Designs APIs and services, owns data storage and keeps things fast under load.
+    topics:
+      { api-design: 3, databases: 3, sql: 2, caching: 2, concurrency: 2, distributed-systems: 2,
+        software-design: 2, auth: 2, messaging: 2, containers: 1, observability: 1, web-security: 1 }
+    starterSpells: [api-design, databases, caching, concurrency]
+
+  - id: frontend
+    name: Frontend Engineer
+    guild: builders
+    blurb: Builds the interface people use, fast, accessible and on every screen size.
+    topics:
+      { javascript: 3, typescript: 2, react: 3, css-layout: 2, web-performance: 2, accessibility: 2,
+        browser: 2, web-security: 1, api-design: 1 }
+    starterSpells: [javascript, react, css-layout, accessibility]
+
+  - id: fullstack
+    name: Full-Stack Engineer
+    guild: builders
+    blurb: Ships features end to end, from the database to the button.
+    topics:
+      { javascript: 2, typescript: 2, react: 2, css-layout: 1, api-design: 2, databases: 2, sql: 1,
+        caching: 1, auth: 1, web-security: 1, web-performance: 1 }
+    starterSpells: [react, api-design, databases, javascript]
+    multiclassOf: [backend, frontend]
+
+  - id: mobile
+    name: Mobile Engineer
+    guild: builders
+    blurb: Builds native apps for iOS and Android that work offline and feel instant.
+    topics: { ios: 3, android: 3, mobile-architecture: 3, api-design: 1, concurrency: 1, accessibility: 1 }
+    starterSpells: [ios, android, mobile-architecture]
+
+  - id: game-dev
+    name: Game Developer
+    guild: builders
+    blurb: Makes games run at 60 frames per second and feel good to play.
+    topics: { game-engines: 3, game-math: 3, graphics: 2, c-cpp: 2, concurrency: 1, software-design: 1 }
+    starterSpells: [game-engines, game-math, graphics]
+
+  - id: embedded
+    name: Embedded / Systems Engineer
+    guild: builders
+    blurb: Writes software close to the metal, where every byte and microsecond counts.
+    topics: { c-cpp: 3, embedded: 3, operating-systems: 3, concurrency: 2, linux: 1, networking: 1 }
+    starterSpells: [c-cpp, embedded, operating-systems]
+
+  # ---------------- Data & AI ----------------
+  - id: data-engineer
+    name: Data Engineer
+    guild: data-ai
+    blurb: Builds reliable pipelines and data platforms that everyone else depends on.
+    topics:
+      { sql: 3, data-modeling: 2, etl-pipelines: 3, airflow: 2, spark: 2, streaming: 2, dbt: 2,
+        lakehouse: 2, data-quality: 2, python-data: 2, cloud-data: 1, data-system-design: 2 }
+    starterSpells: [sql, etl-pipelines, airflow, spark]
+
+  - id: analytics-engineer
+    name: Analytics Engineer
+    guild: data-ai
+    blurb: Turns raw data into trusted, well-modelled tables and metrics.
+    topics: { sql: 3, dbt: 3, data-modeling: 3, data-quality: 2, analytics: 2, lakehouse: 1, git: 1 }
+    starterSpells: [sql, dbt, data-modeling, data-quality]
+
+  - id: data-analyst
+    name: Data Analyst
+    guild: data-ai
+    blurb: Answers business questions with data and tells the story behind the numbers.
+    topics: { sql: 3, analytics: 3, statistics: 2, experimentation: 2, python-data: 1, data-modeling: 1 }
+    starterSpells: [sql, analytics, statistics]
+
+  - id: data-scientist
+    name: Data Scientist
+    guild: data-ai
+    blurb: Uses statistics and machine learning to find signal and support decisions.
+    topics:
+      { statistics: 3, experimentation: 3, machine-learning: 3, python-data: 2, sql: 2, analytics: 1,
+        deep-learning: 1 }
+    starterSpells: [statistics, machine-learning, experimentation, python-data]
+
+  - id: ml-engineer
+    name: ML Engineer
+    guild: data-ai
+    blurb: Takes models from notebook to production and keeps them healthy.
+    topics:
+      { machine-learning: 3, mlops: 3, deep-learning: 2, python-data: 2, spark: 1, containers: 1,
+        kubernetes: 1, data-system-design: 1 }
+    starterSpells: [machine-learning, mlops, deep-learning, python-data]
+
+  - id: ai-engineer
+    name: AI / LLM Engineer
+    guild: data-ai
+    blurb: Builds products on top of large language models, with retrieval, evals and guardrails.
+    topics:
+      { llm-engineering: 3, machine-learning: 1, python-data: 2, api-design: 2, mlops: 1,
+        web-security: 1, data-system-design: 1 }
+    starterSpells: [llm-engineering, python-data, api-design]
+
+  # ---------------- Infrastructure ----------------
+  - id: devops
+    name: DevOps Engineer
+    guild: infrastructure
+    blurb: Automates the path from commit to production.
+    topics:
+      { ci-cd: 3, containers: 3, kubernetes: 2, iac: 3, linux: 2, cloud-architecture: 2, observability: 1,
+        git: 1 }
+    starterSpells: [ci-cd, containers, iac, linux]
+
+  - id: sre
+    name: Site Reliability Engineer
+    guild: infrastructure
+    blurb: Keeps systems up, measures reliability and makes on-call boring.
+    topics:
+      { sre: 3, observability: 3, incident-response: 3, kubernetes: 2, linux: 2, distributed-systems: 2,
+        cloud-architecture: 1 }
+    starterSpells: [sre, observability, incident-response, linux]
+
+  - id: platform-cloud
+    name: Platform / Cloud Engineer
+    guild: infrastructure
+    blurb: Builds the internal platform and cloud foundations other teams build on.
+    topics:
+      { cloud-architecture: 3, kubernetes: 3, iac: 3, containers: 2, networking: 2, security-engineering: 1,
+        observability: 1 }
+    starterSpells: [cloud-architecture, kubernetes, iac]
+
+  - id: security
+    name: Security Engineer
+    guild: infrastructure
+    blurb: Finds weaknesses before attackers do and makes the secure path the easy one.
+    topics:
+      { security-engineering: 3, web-security: 3, auth: 2, networking: 2, cloud-architecture: 1, linux: 1 }
+    starterSpells: [security-engineering, web-security, auth]
+
+  - id: dba
+    name: Database Engineer / DBA
+    guild: infrastructure
+    blurb: Keeps databases fast, safe and recoverable.
+    topics: { database-administration: 3, databases: 3, sql: 3, linux: 1, cloud-architecture: 1 }
+    starterSpells: [database-administration, databases, sql]
+
+  # ---------------- Quality & Leadership ----------------
+  - id: qa-sdet
+    name: QA / SDET
+    guild: quality-leadership
+    blurb: Builds the safety net, from test strategy to automation.
+    topics: { test-automation: 3, qa-strategy: 3, testing: 2, ci-cd: 1, api-design: 1, javascript: 1 }
+    starterSpells: [test-automation, qa-strategy, testing]
+
+  - id: solutions-architect
+    name: Solutions Architect
+    guild: quality-leadership
+    blurb: Shapes systems with customers and teams, balancing requirements, cost and risk.
+    topics:
+      { solutions-architecture: 3, cloud-architecture: 3, distributed-systems: 2, api-design: 2,
+        security-engineering: 1, databases: 1 }
+    starterSpells: [solutions-architecture, cloud-architecture, api-design]
+
+  - id: engineering-manager
+    name: Engineering Manager
+    guild: quality-leadership
+    blurb: Grows people and teams that deliver.
+    topics: { people-management: 3, delivery: 3, tech-leadership: 2, behavioral: 2 }
+    starterSpells: [people-management, delivery, tech-leadership]

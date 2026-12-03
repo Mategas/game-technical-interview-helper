@@ -1,0 +1,44 @@
+topic: dbt
+questions:
+  - id: dbt-001
+    type: single_choice
+    difficulty: 2
+    prompt: In this incremental model, what does `{{ this }}` refer to?
+    writtenPrompt: |
+      Explain how this dbt incremental model works on the first run versus later runs,
+      including what `{{ this }}` refers to.
+    code:
+      language: sql
+      source: |
+        {{ config(materialized='incremental', unique_key='event_id') }}
+
+        select * from {{ source('app', 'events') }}
+
+        {% if is_incremental() %}
+        where event_ts > (select max(event_ts) from {{ this }})
+        {% endif %}
+    options:
+      - { text: 'The source table app.events' }
+      - { text: "The model's own existing table in the warehouse", correct: true }
+      - { text: 'A temporary table holding only new rows' }
+      - { text: 'The compiled SQL of the previous run' }
+    modelAnswer: |
+      `{{ this }}` is the model's own target table as it already exists in the warehouse. On
+      the first run (or with `--full-refresh`) `is_incremental()` is false and the whole source
+      is built; later runs only select events newer than the latest one already loaded, and
+      `unique_key` makes dbt merge instead of append.
+    rubric:
+      - point: this = the model's existing target table
+        keywords: [target, existing, itself, own table]
+      - point: First run / full refresh builds everything
+        keywords: [first run, full refresh, full-refresh]
+      - point: unique_key turns appends into merges
+        keywords: [unique_key, merge, upsert]
+    explanation: |
+      A strict `>` on the max timestamp drops late-arriving events that share or precede that
+      timestamp. Many teams subtract a look-back window and rely on `unique_key` to dedupe.
+    references:
+      - title: dbt — Incremental models
+        url: https://docs.getdbt.com/docs/build/incremental-models
+      - title: dbt — this
+        url: https://docs.getdbt.com/reference/dbt-jinja-functions/this

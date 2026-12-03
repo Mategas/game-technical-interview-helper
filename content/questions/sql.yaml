@@ -1,0 +1,112 @@
+topic: sql
+questions:
+  - id: sql-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      The `orders` table below has 5 rows. What does this query return?
+
+      ```sql
+      SELECT COUNT(*), COUNT(customer_id) FROM orders;
+      ```
+    writtenPrompt: |
+      What is the difference between `COUNT(*)` and `COUNT(customer_id)` when some
+      `customer_id` values are `NULL`? What would they return for the table below?
+    table:
+      caption: orders
+      columns: [order_id, customer_id, amount]
+      rows:
+        - [1, 10, 25.0]
+        - [2, null, 40.0]
+        - [3, 11, 12.5]
+        - [4, null, 8.0]
+        - [5, 10, 99.0]
+    options:
+      - { text: '5, 5' }
+      - { text: '5, 3', correct: true }
+      - { text: '3, 3' }
+      - { text: '3, 5' }
+    modelAnswer: |
+      `COUNT(*)` counts rows, so it returns 5. `COUNT(customer_id)` only counts non-NULL values,
+      so it returns 3.
+    rubric:
+      - point: COUNT(*) counts every row, NULLs included
+        keywords: [all rows, every row, counts rows, '5']
+      - point: COUNT(column) ignores NULL values in that column
+        keywords: ['null', non-null, ignore, skip, '3']
+    explanation: |
+      Aggregate functions other than `COUNT(*)` ignore NULL inputs. A common bug is using
+      `COUNT(column)` to count rows and silently under-counting.
+    references:
+      - title: PostgreSQL — Aggregate functions
+        url: https://www.postgresql.org/docs/current/functions-aggregate.html
+
+  - id: sql-002
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This query should return each customer's **most recent** order. Which line is wrong?
+    writtenPrompt: |
+      This query should return each customer's most recent order. What is wrong with it,
+      and how would you fix it?
+    code:
+      language: sql
+      source: |
+        WITH ranked AS (
+          SELECT
+            customer_id,
+            order_id,
+            ordered_at,
+            ROW_NUMBER() OVER (
+              PARTITION BY customer_id
+              ORDER BY ordered_at
+            ) AS rn
+          FROM orders
+        )
+        SELECT customer_id, order_id, ordered_at
+        FROM ranked
+        WHERE rn = 1;
+    bugLines: [8]
+    fix:
+      options:
+        - { text: 'ORDER BY ordered_at DESC', correct: true }
+        - { text: 'PARTITION BY order_id' }
+        - { text: 'Use RANK() instead of ROW_NUMBER()' }
+        - { text: 'Filter on WHERE rn = MAX(rn)' }
+    modelAnswer: |
+      The window orders by `ordered_at` ascending, so `rn = 1` is the *oldest* order. Order by
+      `ordered_at DESC` (and add a tie-breaker such as `order_id DESC` so the result is
+      deterministic when two orders share a timestamp).
+    rubric:
+      - point: Ascending order makes rn = 1 the earliest order
+        keywords: [ascending, earliest, oldest, first order]
+      - point: Fix by ordering DESC
+        keywords: [desc, descending]
+      - point: Add a deterministic tie-breaker
+        keywords: [tie, deterministic, order_id]
+    explanation: |
+      `ROW_NUMBER()` numbers rows in the window's `ORDER BY`. "Latest per group" needs a
+      descending order. Without a tie-breaker, rows with equal timestamps can come back in any
+      order, so results can change between runs.
+    references:
+      - title: PostgreSQL — Window functions tutorial
+        url: https://www.postgresql.org/docs/current/tutorial-window.html
+
+  - id: sql-003
+    type: fill_blank
+    difficulty: 1
+    prompt: 'Which SQL clause filters **groups** after aggregation, e.g. `... GROUP BY customer_id ____ SUM(amount) > 100`?'
+    accepted: [HAVING]
+    modelAnswer: |
+      `HAVING`. `WHERE` filters rows before grouping; `HAVING` filters groups after the
+      aggregates are computed.
+    rubric:
+      - point: Names HAVING
+        keywords: [having]
+      - point: WHERE runs before aggregation, HAVING after
+        keywords: [before, after, where]
+    explanation: |
+      The logical order is FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY. Aggregates
+      don't exist yet when `WHERE` runs, so conditions on them belong in `HAVING`.
+    references:
+      - title: PostgreSQL — SELECT (HAVING clause)
+        url: https://www.postgresql.org/docs/current/sql-select.html

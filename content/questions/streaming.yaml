@@ -1,0 +1,96 @@
+topic: streaming
+questions:
+  - id: streaming-001
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A Kafka topic has **6 partitions**. You start **8 consumers** in the same consumer group.
+      What happens?
+    writtenPrompt: |
+      A Kafka topic has 6 partitions and you run 8 consumers in one consumer group. What
+      happens, and what does that tell you about scaling consumers?
+    options:
+      - { text: 'Each consumer reads 6/8 of every partition' }
+      - { text: '6 consumers get one partition each; 2 sit idle', correct: true }
+      - { text: 'Kafka creates 2 extra partitions automatically' }
+      - { text: 'All 8 consumers receive every message' }
+    modelAnswer: |
+      Within a consumer group each partition is assigned to exactly one consumer, so 6
+      consumers get a partition each and 2 stay idle (useful only as hot standbys). The
+      partition count is the upper bound on consumer parallelism, so plan it up front.
+    rubric:
+      - point: One consumer per partition within a group
+        keywords: [one consumer, exactly one, assigned]
+      - point: Extra consumers are idle
+        keywords: [idle, 2, two, standby]
+      - point: Partitions cap parallelism
+        keywords: [parallelism, upper bound, limit, scale]
+    explanation: |
+      Different consumer *groups* each get every message; consumers *within* a group split the
+      partitions between them.
+    references:
+      - title: Apache Kafka — Introduction (consumers)
+        url: https://kafka.apache.org/documentation/#intro_consumers
+
+  - id: streaming-002
+    type: diagram_review
+    difficulty: 3
+    prompt: |
+      The team wants **at-least-once** delivery into the warehouse. Click the step in this
+      consumer flow that breaks that guarantee.
+    writtenPrompt: |
+      The team wants at-least-once delivery into the warehouse. What is wrong with this
+      consumer flow, and what guarantee does it actually give?
+    diagram:
+      mermaid: |
+        flowchart LR
+          A[Orders service] -->|events| B[(Kafka topic: orders)]
+          B --> C[Stream job reads batch]
+          C --> D[Commit consumer offsets]
+          D --> E[Write batch to warehouse]
+    faultyNodes: [D]
+    modelAnswer: |
+      Offsets are committed before the batch is written. If the job crashes between the
+      commit and the write, the batch is skipped on restart, which is at-most-once. Write
+      first, then commit, for at-least-once; then make the write idempotent (dedupe on event
+      id) to get effectively-once results.
+    rubric:
+      - point: Committing before writing can lose data
+        keywords: [before, lost, lose, skip]
+      - point: That is at-most-once
+        keywords: [at-most-once, at most once]
+      - point: Write first, then commit
+        keywords: [after, write first, then commit]
+      - point: Idempotent writes or dedupe for duplicates
+        keywords: [idempotent, dedup, event id, upsert]
+    explanation: |
+      The order of "process" and "commit" decides the delivery guarantee. Commit-then-process
+      is at-most-once; process-then-commit is at-least-once, which is why consumers must handle
+      duplicates.
+    references:
+      - title: Apache Kafka — Message delivery semantics
+        url: https://kafka.apache.org/documentation/#semantics
+
+  - id: streaming-003
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      In event-time stream processing, the mechanism that tells the engine how long to wait
+      for late events before it finalises a window is called a ____.
+    accepted: [watermark, watermarks, a watermark]
+    modelAnswer: |
+      A watermark: a moving assertion that "no events older than time T are expected". When
+      the watermark passes the end of a window, the window can be emitted. Events that
+      arrive later are late data and are dropped, sent to a side output, or used to update
+      results, depending on allowed lateness.
+    rubric:
+      - point: Names the watermark
+        keywords: [watermark]
+      - point: Trade-off between latency and completeness
+        keywords: [latency, complete, late, wait]
+    explanation: |
+      A conservative watermark gives complete results but slow output; an aggressive one gives
+      fast results that miss late events.
+    references:
+      - title: Apache Flink — Timely stream processing (event time and watermarks)
+        url: https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/

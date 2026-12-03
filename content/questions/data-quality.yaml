@@ -1,0 +1,31 @@
+topic: data-quality
+questions:
+  - id: data-quality-001
+    type: open_explain
+    difficulty: 2
+    prompt: What data-quality checks would you put on a **daily orders pipeline**, and what happens when one fails?
+    modelAnswer: |
+      Freshness (did today's data arrive on time?), volume (row count within the expected
+      range), uniqueness of `order_id`, not-null on required columns, accepted values and
+      referential integrity (every order's customer exists), and a reconciliation of totals
+      against the source. Critical failures block the publish step; softer ones alert the
+      owning team with context.
+    rubric:
+      - point: Freshness / timeliness
+        keywords: [fresh, on time, timeliness, late, sla]
+      - point: Volume / row-count anomalies
+        keywords: [volume, row count, count, anomaly]
+      - point: Uniqueness and not-null on keys
+        keywords: [unique, duplicate, not null, not-null, primary key]
+      - point: Referential integrity or accepted values
+        keywords: [referential, foreign key, accepted values, relationship]
+      - point: Reconciliation against the source
+        keywords: [reconcil, source totals, compare to source]
+      - point: Block vs alert policy
+        keywords: [block, alert, fail, severity, quarantine]
+    explanation: |
+      Interviewers listen for both the *what* (types of checks) and the *so what* (who is told,
+      and whether bad data is stopped before consumers see it).
+    references:
+      - title: dbt — Data tests
+        url: https://docs.getdbt.com/docs/build/data-tests
