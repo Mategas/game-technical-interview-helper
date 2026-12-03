@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LeafQuestion } from '@/core/schema/question';
 import type { AnswerMode, PlayerResponse } from '@/core/grading/grade';
 import { RUBRIC_PASS, keywordCoverage, rubricScore } from '@/core/grading/keywordRubric';
-import { gradeWithAi, type AiGrade } from '@/core/grading/aiGrader';
+import {
+  gradeWithAi,
+  type AiGrade,
+  type Exchange,
+  type InterviewerPersona,
+} from '@/core/grading/aiGrader';
 import { AI_ERROR_HINTS, toAiError } from '@/core/ai/types';
 import { isSpeechSupported, startDictation, type Dictation } from '@/core/speech/webSpeech';
 import { getAiProvider, useAiLink } from '@/store/aiLink';
@@ -31,6 +36,19 @@ interface Props {
   /** Let the AI interviewer ask a follow-up (not for follow-ups themselves). */
   allowFollowUp?: boolean;
   onSubmit: (r: PlayerResponse, extra?: AnswerExtra) => void;
+  /** Fires when the player commits to an answer (Check, or "I don't know"): stops the clock. */
+  onCommit?: () => void;
+  /** Grade with the connected AI (default). False: always self-grade. */
+  useAi?: boolean;
+  /** The final panel: who is asking, and what was said before. */
+  interviewer?: Interviewer;
+  /** Called when AI grading fails (the answer then falls back to self-grading). */
+  onAiError?: (message: string) => void;
+}
+
+export interface Interviewer {
+  persona: InterviewerPersona;
+  history: readonly Exchange[];
 }
 
 type Phase =
@@ -53,6 +71,10 @@ export function WrittenAnswer({
   ai,
   allowFollowUp = true,
   onSubmit,
+  onCommit,
+  useAi = true,
+  interviewer,
+  onAiError,
 }: Props) {
   const g = graded?.kind === 'rubric' ? graded : null;
   const [text, setText] = useState(g?.text ?? '');
@@ -73,7 +95,8 @@ export function WrittenAnswer({
   };
 
   const check = async () => {
-    const providerPromise = aiConfig ? getAiProvider() : null;
+    onCommit?.();
+    const providerPromise = aiConfig && useAi ? getAiProvider() : null;
     if (!providerPromise || !text.trim()) {
       selfReview();
       return;
@@ -85,15 +108,19 @@ export function WrittenAnswer({
       const grade = await gradeWithAi(provider, aiConfig!.models.grading, question, prompt, text, {
         allowFollowUp,
         signal: controller.signal,
+        persona: interviewer?.persona,
+        history: interviewer?.history,
       });
       if (!controller.signal.aborted) setPhase({ name: 'ai-review', grade });
     } catch (e) {
       const err = toAiError(e);
       if (err.code === 'aborted') setPhase({ name: 'answer' });
-      else
+      else {
+        onAiError?.(err.message);
         selfReview(
           `AI grading failed: ${err.message} ${AI_ERROR_HINTS[err.code]} Grade yourself this time.`,
         );
+      }
     }
   };
 
@@ -107,7 +134,9 @@ export function WrittenAnswer({
         <AnswerQuote text={text} />
         <div className="row">
           <span className="spinner" aria-hidden="true" />
-          <span className="muted">The interviewer is reading your answer…</span>
+          <span className="muted">
+            {interviewer?.persona.name ?? 'The interviewer'} is reading your answer…
+          </span>
           <button className="btn btn--ghost btn--small" onClick={() => phase.controller.abort()}>
             Cancel
           </button>
@@ -133,11 +162,13 @@ export function WrittenAnswer({
           ))}
         </ul>
         <p className="small dim">
-          Graded by your AI. If a point was unfairly marked, you can grade it yourself instead.
+          Graded by your AI{interviewer ? `, as ${interviewer.persona.name}` : ''}. If a point was
+          unfairly marked, you can grade it yourself instead.
         </p>
         {grade.followUp && (
           <p className="small muted">
-            The interviewer has a follow-up question for you after this.
+            {interviewer?.persona.name ?? 'The interviewer'} has a follow-up question for you after
+            this.
           </p>
         )}
         <div className="row q-submit">
@@ -237,9 +268,15 @@ export function WrittenAnswer({
       />
       <div className="row q-submit">
         <span className="dim small">
-          {wordCount(text)} words{aiConfig ? ' · graded by your AI' : ''}
+          {wordCount(text)} words{aiConfig && useAi ? ' · graded by your AI' : ''}
         </span>
-        <button className="btn btn--ghost" onClick={() => selfReview()}>
+        <button
+          className="btn btn--ghost"
+          onClick={() => {
+            onCommit?.();
+            selfReview();
+          }}
+        >
           I don&apos;t know, show me
         </button>
         <button className="btn btn--primary" disabled={!text.trim()} onClick={() => void check()}>

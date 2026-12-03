@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
+import { BattleScene } from './scenes/BattleScene';
+import { MapScene } from './scenes/MapScene';
 
 /** Logical resolution of the viewport banner; scaled to fit its container. */
 export const VIEW_WIDTH = 480;
@@ -20,6 +22,6 @@ export function startGame(parent: HTMLElement): Phaser.Game {
     },
     audio: { noAudio: true },
     banner: false,
-    scene: [Boot, Title],
+    scene: [Boot, Title, BattleScene, MapScene],
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { LeafQuestion, Question } from '@/core/schema/question';
 import { QUESTION_TYPE_LABELS } from '@/core/schema/question';
 import {
@@ -29,7 +29,8 @@ import {
   SpotTheBugInput,
   TrueFalseInput,
 } from './inputs';
-import { WrittenAnswer, type AiDetails, type AnswerExtra } from './WrittenAnswer';
+import { WrittenAnswer, type AiDetails, type AnswerExtra, type Interviewer } from './WrittenAnswer';
+import type { Aids } from '@/core/run/types';
 import { Feedback } from './Feedback';
 
 export interface Answered {
@@ -122,7 +123,48 @@ function Assists({ q }: { q: LeafQuestion }) {
   );
 }
 
-interface LeafProps {
+/** What battle spells revealed for this question (controlled by the run, not by buttons here). */
+function AidsView({ q, aids }: { q: LeafQuestion; aids: Aids }) {
+  const hints = q.hints?.slice(0, aids.hints) ?? [];
+  if (!aids.clarified && !hints.length && !aids.rubricRevealed.length) return null;
+  return (
+    <div className="assists stack" aria-label="Revealed by spells">
+      {aids.clarified && q.clarification && (
+        <div className="callout small">
+          <div className="callout__title">Interviewer</div>
+          <Markdown>{q.clarification}</Markdown>
+        </div>
+      )}
+      {hints.map((h, i) => (
+        <div key={i} className="callout callout--warn small">
+          <Markdown>{h}</Markdown>
+        </div>
+      ))}
+      {aids.rubricRevealed.map((i) => (
+        <div key={`r${i}`} className="callout callout--warn small">
+          <span className="dim">Key point:</span> {q.rubric[i]?.point}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Hooks a battle uses to drive a question; Study mode uses none of them. */
+export interface BattleHooks {
+  /** Spell effects for this question; replaces the study hint buttons. */
+  aids?: Aids;
+  /** The player committed to an answer (stop the clock). */
+  onCommit?: () => void;
+  /** Return true to swallow an answer before feedback (the "retry" spell). */
+  intercept?: (a: Answered) => boolean;
+  /** The final panel's interviewer, for AI grading in their voice. */
+  interviewer?: Interviewer;
+  /** Grade written answers with the connected AI (default true). */
+  useAi?: boolean;
+  onAiError?: (message: string) => void;
+}
+
+interface LeafProps extends BattleHooks {
   question: LeafQuestion;
   mode: AnswerMode;
   seed: number;
@@ -147,13 +189,28 @@ export function LeafView({
   eliminated,
   label,
   allowFollowUp = false,
+  aids,
+  onCommit,
+  intercept,
+  interviewer,
+  useAi,
+  onAiError,
 }: LeafProps) {
   const kind = inputKindFor(q, mode);
   const prompt = promptFor(q, kind);
   const order = useMemo(() => displayOrder(q, seed), [q, seed]);
   const graded = answered?.response ?? null;
-  const submit = (response: PlayerResponse, extra?: AnswerExtra) =>
-    onAnswer({ response, result: gradeResponse(q, response), ...extra });
+  // Bumped when an answer is swallowed (retry), so the input starts fresh.
+  const [attempt, setAttempt] = useState(0);
+  const submit = (response: PlayerResponse, extra?: AnswerExtra) => {
+    onCommit?.();
+    const a: Answered = { response, result: gradeResponse(q, response), ...extra };
+    if (intercept?.(a)) {
+      setAttempt((n) => n + 1);
+      return;
+    }
+    onAnswer(a);
+  };
 
   const written = (
     <WrittenAnswer
@@ -164,6 +221,10 @@ export function LeafView({
       ai={answered?.ai}
       allowFollowUp={allowFollowUp}
       onSubmit={submit}
+      onCommit={onCommit}
+      useAi={useAi}
+      interviewer={interviewer}
+      onAiError={onAiError}
     />
   );
 
@@ -171,7 +232,7 @@ export function LeafView({
   if (kind === 'rubric') {
     input = written;
   } else {
-    const common = { order, eliminated, graded, onSubmit: submit };
+    const common = { order, eliminated: aids?.eliminated ?? eliminated, graded, onSubmit: submit };
     switch (q.type) {
       case 'single_choice':
       case 'multi_choice':
@@ -205,14 +266,19 @@ export function LeafView({
       {label && <div className="question__label">{label}</div>}
       <Markdown className="question__prompt">{prompt}</Markdown>
       <Context q={q} kind={kind} />
-      {assists && !answered && <Assists q={q} />}
-      {/* key: reset input state when the question changes */}
-      <div key={q.id}>{input}</div>
+      {aids && !answered ? (
+        <AidsView q={q} aids={aids} />
+      ) : (
+        assists && !answered && <Assists q={q} />
+      )}
+      {/* key: reset input state when the question changes (or a retry starts over) */}
+      <div key={`${q.id}:${attempt}`}>{input}</div>
       {answered && (
         <Feedback
           question={q}
           result={answered.result}
           ai={answered.ai}
+          interviewerName={interviewer?.persona.name}
           showModelAnswer={
             answered.response.kind !== 'rubric' || answered.response.gradedBy === 'ai'
           }
@@ -222,7 +288,7 @@ export function LeafView({
   );
 }
 
-interface RunnerProps {
+interface RunnerProps extends Omit<BattleHooks, 'aids' | 'onCommit' | 'intercept'> {
   question: Question;
   mode: AnswerMode;
   seed: number;
@@ -232,6 +298,16 @@ interface RunnerProps {
   aiFollowUps?: boolean;
   /** Called once, when the last step has been answered. */
   onComplete: (result: GradeResult, steps: Answered[]) => void;
+  /** Called for every answered step (battles resolve each answer as it comes). */
+  onStep?: (index: number, step: Step, answered: Answered) => void;
+  /** The step now on screen (battles start the clock and aim spells at it). */
+  onActive?: (leaf: LeafQuestion, index: number) => void;
+  /** Spell effects for a step. */
+  aidsFor?: (leaf: LeafQuestion) => Aids | undefined;
+  onCommit?: (leaf: LeafQuestion) => void;
+  intercept?: (leaf: LeafQuestion, a: Answered) => boolean;
+  /** False hides "Next step" (the fight ended mid-scenario). */
+  canAdvance?: boolean;
 }
 
 /** Runs a whole question: a single leaf, a leaf plus its follow-up, or a multi-step scenario. */
@@ -243,6 +319,15 @@ export function QuestionRunner({
   assists,
   aiFollowUps = true,
   onComplete,
+  onStep,
+  onActive,
+  aidsFor,
+  onCommit,
+  intercept,
+  canAdvance = true,
+  interviewer,
+  useAi,
+  onAiError,
 }: RunnerProps) {
   // Steps can grow: an AI interviewer may add one follow-up after a written answer.
   const [steps, setSteps] = useState<Step[]>(() => stepsOf(question));
@@ -254,6 +339,12 @@ export function QuestionRunner({
   useEffect(() => {
     if (current > 0) lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [current]);
+
+  const activeLeaf = steps[current]!.question;
+  const fireActive = useEffectEvent((leaf: LeafQuestion, i: number) => onActive?.(leaf, i));
+  useEffect(() => {
+    fireActive(activeLeaf, current);
+  }, [activeLeaf, current]);
 
   const canFollowUp = (i: number) =>
     aiFollowUps &&
@@ -275,6 +366,7 @@ export function QuestionRunner({
       setSteps(nextSteps);
       setAskedFollowUp(true);
     }
+    onStep?.(i, nextSteps[i]!, a);
     if (i === nextSteps.length - 1)
       onComplete(
         aggregate(
@@ -328,8 +420,14 @@ export function QuestionRunner({
               assists={assists}
               label={label}
               allowFollowUp={canFollowUp(i)}
+              aids={aidsFor?.(step.question)}
+              onCommit={onCommit && (() => onCommit(step.question))}
+              intercept={intercept && ((a) => intercept(step.question, a))}
+              interviewer={interviewer}
+              useAi={useAi}
+              onAiError={onAiError}
             />
-            {done && i === current && i < steps.length - 1 && (
+            {done && canAdvance && i === current && i < steps.length - 1 && (
               <div className="row q-next">
                 <button className="btn btn--primary" autoFocus onClick={() => setCurrent(i + 1)}>
                   {steps[i + 1]!.role === 'followUp' ? 'Follow-up question →' : 'Next step →'}

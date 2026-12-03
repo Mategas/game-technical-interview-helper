@@ -9,6 +9,12 @@ import { StudyMode } from '@/ui/screens/StudyMode';
 import { AiLink, useOpenRouterCallback } from '@/ui/screens/AiLink';
 import { CustomRun } from '@/ui/screens/CustomRun';
 import { Library } from '@/ui/screens/Library';
+import { CharacterCreate } from '@/ui/screens/CharacterCreate';
+import { MapScreen } from '@/ui/screens/MapScreen';
+import { Battle } from '@/ui/screens/Battle';
+import { RunResults } from '@/ui/screens/RunResults';
+import { useRun } from '@/store/run';
+import { bridge } from '@/game/bridge';
 
 const NAV: { screen: Screen; icon: string; label: string }[] = [
   { screen: 'menu', icon: '⌂', label: 'Main menu' },
@@ -47,6 +53,14 @@ function ScreenView({ screen }: { screen: Screen }) {
       return <CustomRun />;
     case 'library':
       return <Library />;
+    case 'create':
+      return <CharacterCreate />;
+    case 'map':
+      return <MapScreen />;
+    case 'battle':
+      return <Battle />;
+    case 'results':
+      return <RunResults />;
     default:
       return <ComingSoon title={TAB_NAMES[screen]} />;
   }
@@ -58,7 +72,12 @@ export function App() {
   useOpenRouterCallback();
   useEffect(() => {
     void useAiLink.getState().hydrate();
+    void useRun.getState().hydrate();
   }, []);
+  // The map and battle screens pick their own scene; everything else shows the title.
+  useEffect(() => {
+    if (screen !== 'map' && screen !== 'battle') bridge.showScene('Title');
+  }, [screen]);
 
   return (
     <div className="app">

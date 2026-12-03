@@ -6,6 +6,8 @@ export interface Rng {
   shuffle<T>(items: readonly T[]): T[];
   weighted<T>(items: readonly T[], weight: (item: T) => number): T;
   seed: number;
+  /** The internal state: `createRng(rng.state())` continues the exact same sequence. */
+  state(): number;
 }
 
 export function createRng(seed: number = Date.now() >>> 0): Rng {
@@ -20,6 +22,7 @@ export function createRng(seed: number = Date.now() >>> 0): Rng {
   const rng: Rng = {
     seed,
     next,
+    state: () => a,
     int: (min, max) => min + Math.floor(next() * (max - min + 1)),
     pick: (items) => {
       if (items.length === 0) throw new Error('pick() from empty list');

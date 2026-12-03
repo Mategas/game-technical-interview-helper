@@ -72,6 +72,7 @@ export function Library() {
 function LibraryItem({ entry, highlight }: { entry: LibraryEntry; highlight: boolean }) {
   const remove = useLibrary((s) => s.remove);
   const studyPack = useUi((s) => s.studyPack);
+  const playPack = useUi((s) => s.playPack);
   const [confirming, setConfirming] = useState(false);
   const { pack, savedAt } = entry;
   const date = savedAt ? new Date(savedAt).toLocaleDateString() : '';
@@ -84,7 +85,10 @@ function LibraryItem({ entry, highlight }: { entry: LibraryEntry; highlight: boo
           {date && ` · saved ${date}`}
         </span>
         <span className="library__spacer" />
-        <button className="btn btn--primary btn--small" onClick={() => studyPack(pack.meta.id)}>
+        <button className="btn btn--primary btn--small" onClick={() => playPack(pack.meta.id)}>
+          ▶ Play as a run
+        </button>
+        <button className="btn btn--small" onClick={() => studyPack(pack.meta.id)}>
           ✎ Study
         </button>
         <button className="btn btn--small" onClick={() => downloadPack(pack)}>

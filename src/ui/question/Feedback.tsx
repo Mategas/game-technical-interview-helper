@@ -3,7 +3,10 @@ import type { GradeResult } from '@/core/grading/grade';
 import { Markdown } from '../common/Markdown';
 import type { AiDetails } from './WrittenAnswer';
 
-export function verdictOf(result: GradeResult): { label: string; tone: 'good' | 'warn' | 'bad' } {
+export function verdictOf(result: Pick<GradeResult, 'score' | 'correct'>): {
+  label: string;
+  tone: 'good' | 'warn' | 'bad';
+} {
   if (result.correct) return { label: result.score >= 0.999 ? 'Correct' : 'Pass', tone: 'good' };
   if (result.score > 0) return { label: 'Partly right', tone: 'warn' };
   return { label: 'Not quite', tone: 'bad' };
@@ -15,6 +18,7 @@ export function Feedback({
   result,
   showModelAnswer = true,
   ai,
+  interviewerName,
 }: {
   question: LeafQuestion;
   result: GradeResult;
@@ -22,6 +26,8 @@ export function Feedback({
   ai?: AiDetails;
   /** Written answers already showed the model answer during self-grading. */
   showModelAnswer?: boolean;
+  /** Who gave the AI feedback (a panel persona). */
+  interviewerName?: string;
 }) {
   const v = verdictOf(result);
   return (
@@ -39,7 +45,7 @@ export function Feedback({
       </header>
       {ai && (
         <div className="feedback__section">
-          <div className="feedback__label">Interviewer</div>
+          <div className="feedback__label">{interviewerName ?? 'Interviewer'}</div>
           <Markdown>{ai.feedback}</Markdown>
         </div>
       )}
