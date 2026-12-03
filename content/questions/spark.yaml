@@ -86,3 +86,372 @@ questions:
     references:
       - title: Spark — RDD programming guide (shuffle operations)
         url: https://spark.apache.org/docs/latest/rdd-programming-guide.html
+
+  - id: spark-004
+    type: single_choice
+    difficulty: 1
+    prompt: Which of these calls on a DataFrame actually **triggers a Spark job**?
+    writtenPrompt: In Spark, what is the difference between a transformation and an action? Give examples.
+    options:
+      - { text: 'df.count()', correct: true }
+      - { text: 'df.withColumn("x", F.lit(1))' }
+      - { text: 'df.filter(df.amount > 0)' }
+      - { text: 'df.join(other, "id")' }
+    modelAnswer: |
+      `count()` is an action: it needs a result, so Spark plans and runs a job.
+      `withColumn`, `filter` and `join` are transformations: they only add steps to the
+      logical plan. Other actions: `collect`, `show`, `write`, `take`.
+    rubric:
+      - point: Actions trigger jobs, transformations are lazy
+        keywords: [action, lazy, transformation]
+      - point: Examples of actions
+        keywords: [count, collect, show, write, take]
+    explanation: |
+      Laziness lets the optimiser see the whole plan (and push filters down) before any work
+      starts.
+    references:
+      - title: Spark — RDD programming guide (transformations and actions)
+        url: https://spark.apache.org/docs/latest/rdd-programming-guide.html
+
+  - id: spark-005
+    type: true_false
+    difficulty: 1
+    prompt: "True or false: `df.withColumn(...)` changes `df` in place."
+    writtenPrompt: Are Spark DataFrames mutable? What does withColumn return?
+    answer: false
+    modelAnswer: |
+      False. DataFrames are immutable: `withColumn` returns a **new** DataFrame with the extra
+      step in its plan. Forgetting to assign the result (`df = df.withColumn(...)`) is a common
+      bug.
+    rubric:
+      - point: DataFrames are immutable
+        keywords: [immutable, new dataframe, returns]
+      - point: Must assign the result
+        keywords: [assign, df =, reassign]
+    explanation: Immutability is what makes lineage-based recomputation of lost partitions possible.
+    references:
+      - title: PySpark — DataFrame.withColumn
+        url: https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.withColumn.html
+
+  - id: spark-006
+    type: matching
+    difficulty: 2
+    prompt: Match each Spark join strategy to when the optimiser picks it.
+    writtenPrompt: |
+      Describe Spark's main join strategies (broadcast hash, sort-merge, shuffle hash,
+      broadcast nested loop) and when each is used.
+    pairs:
+      - { left: Broadcast hash join, right: One side is small enough to copy to every executor }
+      - { left: Sort-merge join, right: Two large tables joined on equality keys (the default) }
+      - { left: Shuffle hash join, right: Large tables where one side's partitions fit in memory as a hash map }
+      - { left: Broadcast nested loop join, right: Non-equality conditions such as a range or no key }
+    modelAnswer: |
+      Broadcast hash join ships the small table to every executor and avoids shuffling the big
+      one. Sort-merge shuffles both sides by key and merges sorted partitions; it's the default
+      for big equi-joins. Shuffle hash builds a hash table per partition. Non-equi joins fall
+      back to (broadcast) nested loops, which can be very slow.
+    rubric:
+      - point: Broadcast avoids shuffling the large side
+        keywords: [broadcast, small, no shuffle]
+      - point: Sort-merge is the default for large equi-joins
+        keywords: [sort-merge, sort merge, default, large]
+      - point: Non-equi joins use nested loops
+        keywords: [nested loop, non-equi, range]
+    explanation: |
+      `spark.sql.autoBroadcastJoinThreshold` (10 MB by default) decides automatic broadcasts;
+      a `broadcast()` hint forces one.
+    references:
+      - title: Spark SQL — Join strategy hints
+        url: https://spark.apache.org/docs/latest/sql-ref-syntax-qry-select-hints.html
+
+  - id: spark-007
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      You must reduce a DataFrame from 2,000 partitions to 50 before writing. Which is
+      cheaper, and why?
+    writtenPrompt: What is the difference between repartition and coalesce in Spark, and when do you use each?
+    options:
+      - { text: 'coalesce(50), because it merges partitions without a full shuffle', correct: true }
+      - { text: 'repartition(50), because it never moves data between executors' }
+      - { text: 'Both cost the same; coalesce is just an alias' }
+      - { text: 'Neither works; the partition count is fixed at read time' }
+    modelAnswer: |
+      `coalesce(n)` merges existing partitions on the same executors, avoiding a full shuffle,
+      so it's cheap for reducing partitions (though it can leave them uneven and reduce
+      upstream parallelism). `repartition(n)` does a full shuffle: costlier, but balanced, and
+      it can also increase partitions or partition by a column.
+    rubric:
+      - point: coalesce avoids a full shuffle
+        keywords: [coalesce, no shuffle, without shuffle, merge]
+      - point: repartition shuffles but balances / can increase or partition by column
+        keywords: [repartition, shuffle, balanced, increase, by column]
+    explanation: |
+      `coalesce(1)` on a huge DataFrame can make the *whole* last stage run on one core: a
+      classic slow write.
+    references:
+      - title: PySpark — DataFrame.coalesce
+        url: https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.coalesce.html
+
+  - id: spark-008
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This PySpark job is 20× slower than the same logic in SQL. Which line is the main cause?
+    writtenPrompt: Why is a Python UDF that lowercases and trims a column slow, and what would you use instead?
+    code:
+      language: python
+      source: |
+        from pyspark.sql import functions as F
+        from pyspark.sql.types import StringType
+
+        @F.udf(returnType=StringType())
+        def clean(s):
+            return s.strip().lower() if s else None
+
+        users = spark.read.parquet("s3://lake/users")
+        users = users.withColumn("email", clean("email"))
+        users.write.mode("overwrite").parquet("s3://lake/users_clean")
+    bugLines: [4]
+    fix:
+      options:
+        - { text: 'Use built-ins: F.lower(F.trim("email"))', correct: true }
+        - { text: 'Add users.cache() before withColumn' }
+        - { text: 'Increase spark.sql.shuffle.partitions' }
+        - { text: 'Declare returnType as BinaryType' }
+    modelAnswer: |
+      A plain Python UDF sends every row from the JVM to a Python worker and back, and it's a
+      black box to the Catalyst optimiser. Built-in functions (`F.lower(F.trim(...))`) run in
+      the JVM with code generation. If Python is unavoidable, use a vectorised pandas UDF
+      (Arrow batches).
+    rubric:
+      - point: Python UDF serialises rows between JVM and Python
+        keywords: [serializ, serialis, jvm, python worker, row by row]
+      - point: UDFs are opaque to the optimiser
+        keywords: [catalyst, optimi, black box, opaque]
+      - point: Use built-ins or pandas (Arrow) UDFs
+        keywords: [built-in, builtin, f.lower, pandas udf, arrow, vectori]
+    explanation: Prefer built-ins → SQL expressions → pandas UDFs → plain Python UDFs, in that order.
+    references:
+      - title: PySpark — Pandas API on Spark / Arrow and pandas UDFs
+        url: https://spark.apache.org/docs/latest/api/python/tutorial/sql/arrow_pandas.html
+
+  - id: spark-009
+    type: multi_choice
+    difficulty: 3
+    prompt: Which of these does **Adaptive Query Execution (AQE)** do at runtime? Select all that apply.
+    writtenPrompt: What is Adaptive Query Execution in Spark, and what can it change while a query runs?
+    options:
+      - { text: 'Coalesce many small shuffle partitions into fewer', correct: true }
+      - { text: 'Switch a sort-merge join to a broadcast join when one side turns out small', correct: true }
+      - { text: 'Split skewed partitions in a join into smaller tasks', correct: true }
+      - { text: 'Rewrite Python UDFs into JVM code' }
+      - { text: 'Cache any DataFrame that is used twice' }
+    modelAnswer: |
+      AQE re-optimises the plan between stages using real shuffle statistics: it coalesces
+      small shuffle partitions, converts joins to broadcast when a side is smaller than
+      estimated, and splits skewed join partitions. It's on by default since Spark 3.2. It
+      won't touch UDFs or decide caching for you.
+    rubric:
+      - point: Uses runtime statistics between stages
+        keywords: [runtime, statistics, between stages, re-optimi]
+      - point: Coalesces partitions / converts to broadcast / handles skew
+        keywords: [coalesce, broadcast, skew]
+    explanation: |
+      AQE helps with skew, but extreme skew (one key with 40% of rows) still often needs
+      salting or splitting that key out.
+    references:
+      - title: Spark SQL — Adaptive query execution
+        url: https://spark.apache.org/docs/latest/sql-performance-tuning.html#adaptive-query-execution
+
+  - id: spark-010
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A job fails with `java.lang.OutOfMemoryError` on the **driver**, never on executors. The
+      last line is `rows = big_df.collect()`. What is going on?
+    writtenPrompt: Why does collect() on a large DataFrame crash the driver, and what should you do instead?
+    options:
+      - { text: 'collect() brings every row back to the single driver process', correct: true }
+      - { text: 'collect() caches the DataFrame on every executor' }
+      - { text: 'The executors need more cores to finish faster' }
+      - { text: 'Parquet files cannot be collected without a schema' }
+    modelAnswer: |
+      `collect()` pulls the whole dataset into the driver's memory. Keep the work distributed:
+      write the result to storage, aggregate first, or use `take(n)`/`limit` for samples and
+      `toLocalIterator()` if you really must stream rows to the driver.
+    rubric:
+      - point: collect pulls everything to the driver
+        keywords: [driver, all rows, collect]
+      - point: Write out / aggregate / take a sample instead
+        keywords: [write, aggregate, take, limit, sample]
+    explanation: Same family of bugs as `toPandas()` on a billion rows.
+    references:
+      - title: PySpark — DataFrame.collect
+        url: https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.collect.html
+
+  - id: spark-011
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Unless AQE changes it, the number of partitions Spark SQL creates after a shuffle is set
+      by `spark.sql.shuffle.partitions`, whose default value is ____.
+    accepted: ['200']
+    modelAnswer: |
+      200. That's too many for small data (lots of tiny tasks and files) and too few for
+      terabytes (huge, spilling tasks). AQE's partition coalescing softens the first problem.
+    rubric:
+      - point: Default is 200
+        keywords: ['200']
+      - point: Tune it to data size
+        keywords: [tune, too many, too few, data size, aqe]
+    explanation: A common rule of thumb is to aim for shuffle partitions of roughly 100–200 MB.
+    references:
+      - title: Spark SQL — Performance tuning
+        url: https://spark.apache.org/docs/latest/sql-performance-tuning.html
+
+  - id: spark-012
+    type: ordering
+    difficulty: 2
+    prompt: Order Spark's units of work from the largest to the smallest.
+    writtenPrompt: Explain how a Spark application breaks down into jobs, stages and tasks.
+    items:
+      - Application (one SparkSession)
+      - Job (one per action)
+      - Stage (split at shuffle boundaries)
+      - Task (one per partition in a stage)
+    modelAnswer: |
+      An application runs jobs; each action triggers a job; a job is cut into stages at
+      shuffle boundaries (wide transformations); each stage runs one task per partition on
+      the executors.
+    rubric:
+      - point: Actions create jobs
+        keywords: [action, job]
+      - point: Shuffles split stages
+        keywords: [shuffle, stage, wide]
+      - point: One task per partition
+        keywords: [task, partition]
+    explanation: This is the vocabulary you need to read the Spark UI.
+    references:
+      - title: Spark — Cluster mode overview
+        url: https://spark.apache.org/docs/latest/cluster-overview.html
+
+  - id: spark-013
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      `df.write.partitionBy("event_date").parquet(path)` runs right after a 200-partition
+      shuffle and covers 30 dates. Each date folder ends up with ~200 small files. Best fix?
+    writtenPrompt: |
+      Writing a Spark DataFrame with partitionBy(event_date) produces hundreds of tiny files
+      per date. Why, and how do you fix it?
+    options:
+      - { text: 'Call df.repartition("event_date") before the write', correct: true }
+      - { text: 'Set spark.sql.shuffle.partitions to 2000' }
+      - { text: 'Write as CSV, which merges small files automatically' }
+      - { text: 'Remove partitionBy and filter dates when reading' }
+    modelAnswer: |
+      Each of the 200 tasks writes one file for every date it holds, so you get up to 200 ×
+      30 files. Repartitioning by `event_date` first puts each date's rows in one task (or a
+      few, with a salt or `maxRecordsPerFile` for big dates), giving a handful of well-sized
+      files per folder.
+    rubric:
+      - point: Each task writes a file per partition value it holds
+        keywords: [each task, per task, file per]
+      - point: Repartition by the partition column before writing
+        keywords: [repartition, event_date, partition column]
+      - point: Control file size for large partitions
+        keywords: [maxrecordsperfile, salt, file size]
+    explanation: Small files hurt every reader afterwards, so fixing them at write time pays off.
+    references:
+      - title: Spark SQL — Parquet files (partition discovery)
+        url: https://spark.apache.org/docs/latest/sql-data-sources-parquet.html
+
+  - id: spark-014
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: in Structured Streaming you can safely reuse the same checkpoint
+      directory after changing the query's aggregation keys.
+    writtenPrompt: What does a Structured Streaming checkpoint store, and when can't you reuse it?
+    answer: false
+    modelAnswer: |
+      False. The checkpoint holds source offsets, the commit log and the aggregation **state**,
+      whose layout depends on the query. Changing keys, adding stateful operators or changing
+      the state schema makes the old state incompatible: start a new checkpoint and backfill,
+      or plan the migration.
+    rubric:
+      - point: Checkpoint stores offsets and state
+        keywords: [offset, state, commit]
+      - point: Changing stateful logic breaks compatibility
+        keywords: [incompatib, schema, change, aggregation]
+      - point: New checkpoint plus backfill / migration
+        keywords: [new checkpoint, backfill, migrat]
+    explanation: |
+      Stateless changes (e.g. a filter) are usually fine; anything touching state is not.
+    references:
+      - title: Spark — Structured Streaming programming guide (recovery semantics after changes)
+        url: https://spark.apache.org/docs/latest/structured-streaming-programming-guide.html
+
+  - id: spark-015
+    type: single_choice
+    difficulty: 5
+    prompt: |
+      A PySpark job using **pandas UDFs** on Kubernetes keeps losing executors with "container
+      killed: exceeded memory limit". The JVM heap graphs look healthy. What do you change first?
+    writtenPrompt: |
+      PySpark executors running pandas UDFs are killed for exceeding container memory while
+      the JVM heap looks fine. Explain why and what you would tune.
+    options:
+      - { text: 'Raise spark.executor.memoryOverhead', correct: true }
+      - { text: 'Raise spark.executor.memory so the JVM heap gets bigger' }
+      - { text: 'Lower spark.sql.shuffle.partitions so there are fewer tasks' }
+      - { text: 'Enable dynamic allocation so more executors start' }
+    modelAnswer: |
+      The container limit is heap plus overhead. Python worker processes (and Arrow buffers
+      for pandas UDFs) use off-heap memory counted in the overhead, not the heap. Raise
+      `spark.executor.memoryOverhead` (or `spark.executor.pyspark.memory`), and reduce the
+      Arrow batch size (`spark.sql.execution.arrow.maxRecordsPerBatch`) if batches are large.
+      Raising heap alone can make it worse by leaving less room in the container.
+    rubric:
+      - point: Container limit = heap + overhead
+        keywords: [overhead, container, heap]
+      - point: Python/Arrow memory is off-heap
+        keywords: [python worker, off-heap, arrow, outside the jvm]
+      - point: Tune overhead / pyspark memory / batch size
+        keywords: [memoryoverhead, pyspark.memory, maxrecordsperbatch, batch size]
+    explanation: Senior candidates know where memory lives, not just "add more memory".
+    references:
+      - title: Spark — Configuration (memory properties)
+        url: https://spark.apache.org/docs/latest/configuration.html
+
+  - id: spark-016
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A nightly Spark job went from 40 minutes to 3 hours. Walk me through how you'd use the
+      **Spark UI** to find out why.
+    modelAnswer: |
+      Find the slow job and stage first (Jobs/Stages tabs). In that stage look at task
+      duration distribution: a long tail or one huge max means skew; check input size and
+      shuffle read per task. Look for spill (memory and disk) and long GC time, which mean
+      too-large partitions or too little memory. Check the SQL tab's plan: did a broadcast
+      join turn into a sort-merge join, did a filter stop being pushed down, did input
+      volume grow? Then compare with a good run to see what changed: data volume, code, or
+      configuration.
+    rubric:
+      - point: Narrow down to the slow stage
+        keywords: [stage, slowest, jobs tab]
+      - point: Task-time distribution reveals skew
+        keywords: [skew, max, median, long tail, distribution]
+      - point: Spill and GC indicate memory pressure
+        keywords: [spill, gc, garbage, memory]
+      - point: SQL plan changes (join strategy, pushdown)
+        keywords: [plan, broadcast, sort-merge, pushdown, sql tab]
+      - point: Compare with a good run / what changed
+        keywords: [compare, changed, volume, baseline]
+    explanation: |
+      Interviewers want a method: from the job to the stage to the task, with a hypothesis
+      at each step, not a list of configs to try.
+    references:
+      - title: Spark — Web UI
+        url: https://spark.apache.org/docs/latest/web-ui.html

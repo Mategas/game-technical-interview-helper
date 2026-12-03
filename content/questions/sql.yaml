@@ -110,3 +110,465 @@ questions:
     references:
       - title: PostgreSQL — SELECT (HAVING clause)
         url: https://www.postgresql.org/docs/current/sql-select.html
+
+  - id: sql-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      You want **every customer**, with their 2024 orders if they have any. Why does this
+      query drop customers with no 2024 orders?
+
+      ```sql
+      SELECT c.customer_id, o.order_id
+      FROM customers c
+      LEFT JOIN orders o ON o.customer_id = c.customer_id
+      WHERE o.ordered_at >= '2024-01-01';
+      ```
+    writtenPrompt: |
+      A LEFT JOIN from customers to orders has `WHERE o.ordered_at >= '2024-01-01'`. Why do
+      customers without 2024 orders disappear, and how do you fix it?
+    options:
+      - { text: 'WHERE on o.* discards the NULL-extended rows', correct: true }
+      - { text: 'LEFT JOIN only keeps rows that have a match on both sides of the join' }
+      - { text: 'Dates must be compared with BETWEEN, otherwise the join silently fails' }
+      - { text: 'customers must be written on the right-hand side of a LEFT JOIN' }
+    modelAnswer: |
+      For customers without matching orders, the LEFT JOIN fills `o.*` with NULL; then
+      `WHERE o.ordered_at >= ...` is NULL (not true), so those rows are removed and the join
+      behaves like an INNER JOIN. Put the condition in the `ON` clause to filter orders
+      *before* the outer join keeps every customer.
+    rubric:
+      - point: Unmatched rows have NULLs that fail the WHERE
+        keywords: ['null', fails, removed]
+      - point: It turns into an inner join
+        keywords: [inner join, inner]
+      - point: Move the filter into ON
+        keywords: [on clause, into on, join condition]
+    explanation: One of the most common SQL interview traps.
+    references:
+      - title: PostgreSQL — Joined tables
+        url: https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-JOIN
+
+  - id: sql-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      `blocked_users.user_id` contains one `NULL`. True or false: this query returns all users
+      who are not blocked.
+
+      ```sql
+      SELECT * FROM users
+      WHERE user_id NOT IN (SELECT user_id FROM blocked_users);
+      ```
+    writtenPrompt: What happens with `NOT IN (subquery)` when the subquery returns a NULL? What should you use instead?
+    answer: false
+    modelAnswer: |
+      False: it returns **no rows**. `x NOT IN (1, 2, NULL)` means `x <> 1 AND x <> 2 AND
+      x <> NULL`, and `x <> NULL` is unknown, so the whole condition is never true. Use
+      `NOT EXISTS` (or a LEFT JOIN … WHERE b.user_id IS NULL), which handles NULLs as you'd
+      expect.
+    rubric:
+      - point: Returns nothing because of three-valued logic
+        keywords: [no rows, nothing, unknown, empty]
+      - point: Comparison with NULL is unknown
+        keywords: ['null', unknown, three-valued]
+      - point: Use NOT EXISTS or an anti-join
+        keywords: [not exists, anti-join, anti join, left join]
+    explanation: Prefer NOT EXISTS for anti-joins; it's also often planned better.
+    references:
+      - title: PostgreSQL — Subquery expressions (NOT IN)
+        url: https://www.postgresql.org/docs/current/functions-subquery.html
+
+  - id: sql-006
+    type: matching
+    difficulty: 2
+    prompt: |
+      Scores are 100, 90, 90, 80. Match each window function to the values it assigns, in
+      that order.
+    writtenPrompt: |
+      Explain the difference between ROW_NUMBER, RANK, DENSE_RANK and NTILE, using the scores
+      100, 90, 90, 80 as an example.
+    pairs:
+      - { left: ROW_NUMBER(), right: '1, 2, 3, 4' }
+      - { left: RANK(), right: '1, 2, 2, 4' }
+      - { left: DENSE_RANK(), right: '1, 2, 2, 3' }
+      - { left: NTILE(2), right: '1, 1, 2, 2' }
+    modelAnswer: |
+      ROW_NUMBER gives unique numbers (ties broken arbitrarily). RANK gives ties the same rank
+      and leaves a gap. DENSE_RANK gives ties the same rank with no gap. NTILE(n) splits rows
+      into n roughly equal buckets.
+    rubric:
+      - point: ROW_NUMBER is unique, ties arbitrary
+        keywords: [row_number, unique, arbitrary]
+      - point: RANK leaves gaps after ties
+        keywords: [rank, gap]
+      - point: DENSE_RANK has no gaps
+        keywords: [dense_rank, no gap]
+    explanation: '"Top 3 per group including ties" needs RANK or DENSE_RANK, not ROW_NUMBER.'
+    references:
+      - title: PostgreSQL — Window functions
+        url: https://www.postgresql.org/docs/current/functions-window.html
+
+  - id: sql-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Revenue by customer looks **too high** after joining `orders` to `order_items` and then
+      to `payments` (each order can have several items and several payments). Why?
+
+      ```sql
+      SELECT o.customer_id, SUM(p.amount) AS paid
+      FROM orders o
+      JOIN order_items i ON i.order_id = o.order_id
+      JOIN payments p    ON p.order_id = o.order_id
+      GROUP BY o.customer_id;
+      ```
+    writtenPrompt: |
+      Joining orders to both order_items and payments, then summing payment amounts, gives
+      inflated totals. Explain why and how to fix it.
+    options:
+      - { text: 'Join fan-out: payments repeat once per item', correct: true }
+      - { text: 'SUM ignores NULL amounts, which pushes the average upwards' }
+      - { text: 'GROUP BY customer_id should be GROUP BY order_id to be valid SQL' }
+      - { text: 'INNER JOIN double-counts by design; switching to LEFT JOIN fixes it' }
+    modelAnswer: |
+      Joining two one-to-many tables on the same key multiplies rows: an order with 3 items
+      and 2 payments yields 6 rows, so each payment is summed 3 times. Aggregate payments
+      (and items) to the order grain in separate CTEs first, then join the results.
+    rubric:
+      - point: Fan-out from joining two one-to-many relations
+        keywords: [fan-out, fan out, multipl, duplicat, many]
+      - point: Pre-aggregate to a common grain before joining
+        keywords: [aggregate first, pre-aggregate, cte, grain]
+    explanation: Always know the grain of each side before a join.
+    references:
+      - title: dbt — Grain
+        url: https://docs.getdbt.com/terms/grain
+
+  - id: sql-008
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      To get each day's revenue alongside the **previous day's** revenue in the same row,
+      you'd use the window function ____ ( revenue ) OVER (ORDER BY day).
+    accepted: [LAG, lag]
+    modelAnswer: |
+      `LAG(revenue) OVER (ORDER BY day)` returns the previous row's value; `LEAD` returns the
+      next. Use them for day-over-day changes, session gaps and "previous status".
+    rubric:
+      - point: Names LAG
+        keywords: [lag]
+      - point: LEAD for the next row / use cases
+        keywords: [lead, previous, day-over-day]
+    explanation: |
+      If some days are missing, LAG gives the previous *row*, not the previous *date*: join to a
+      date spine first.
+    references:
+      - title: PostgreSQL — Window functions
+        url: https://www.postgresql.org/docs/current/functions-window.html
+
+  - id: sql-009
+    type: ordering
+    difficulty: 2
+    prompt: Put the clauses of a SELECT in the **logical** order the database evaluates them.
+    writtenPrompt: In what logical order is a SQL SELECT evaluated, and why can't WHERE use a column alias?
+    items:
+      - FROM / JOIN
+      - WHERE
+      - GROUP BY
+      - HAVING
+      - SELECT (window functions)
+      - ORDER BY
+      - LIMIT
+    modelAnswer: |
+      FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT. That's why WHERE can't
+      use a SELECT alias or a window function (they don't exist yet), while ORDER BY can.
+      Engines that support `QUALIFY` evaluate it after window functions.
+    rubric:
+      - point: WHERE before GROUP BY, HAVING after
+        keywords: [where, group by, having]
+      - point: SELECT aliases/windows exist only after
+        keywords: [alias, window, select]
+      - point: QUALIFY filters window results
+        keywords: [qualify]
+    explanation: The written order (SELECT first) is not the evaluation order.
+    references:
+      - title: PostgreSQL — SELECT
+        url: https://www.postgresql.org/docs/current/sql-select.html
+
+  - id: sql-010
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Two monthly extracts must be combined, and genuinely repeated rows must be kept. Which
+      operator, and why?
+    writtenPrompt: What is the difference between UNION and UNION ALL, and which is usually right in pipelines?
+    options:
+      - { text: 'UNION ALL: it keeps every row and skips the costly de-duplication', correct: true }
+      - { text: 'UNION: it keeps every row and is the faster of the two operators' }
+      - { text: 'JOIN on every column of both extracts, so matching rows are kept once' }
+      - { text: 'INTERSECT: it returns the rows of both inputs with nothing removed' }
+    modelAnswer: |
+      `UNION ALL` concatenates. `UNION` also removes duplicates, which needs a sort or hash of
+      everything and can silently drop legitimate repeated rows. Default to UNION ALL and
+      dedupe explicitly on a key when you mean to.
+    rubric:
+      - point: UNION removes duplicates, UNION ALL doesn't
+        keywords: [duplicate, distinct, dedup]
+      - point: UNION ALL is cheaper
+        keywords: [cheaper, faster, sort, hash]
+    explanation: Unintended UNION de-duplication is a subtle data-loss bug.
+    references:
+      - title: PostgreSQL — Combining queries
+        url: https://www.postgresql.org/docs/current/queries-union.html
+
+  - id: sql-011
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This query is slow on a 2-billion-row table with an index on `created_at`
+      (or partitioned on it). Which line prevents the engine from using it?
+    writtenPrompt: |
+      Why does wrapping an indexed or partition column in a function in the WHERE clause make
+      queries slow? How would you rewrite it?
+    code:
+      language: sql
+      source: |
+        SELECT user_id, COUNT(*) AS events
+        FROM events
+        WHERE DATE(created_at) = '2024-06-01'
+          AND event_type = 'purchase'
+        GROUP BY user_id;
+    bugLines: [3]
+    fix:
+      options:
+        - { text: "created_at >= '2024-06-01' AND created_at < '2024-06-02'", correct: true }
+        - { text: "CAST(created_at AS TEXT) LIKE '2024-06-01%'" }
+        - { text: "Add ORDER BY created_at at the end" }
+        - { text: "Move the filter into HAVING" }
+    modelAnswer: |
+      Applying `DATE()` to the column makes the predicate non-sargable: the engine can't use
+      the index or prune partitions, so it scans everything. Compare the raw column to a
+      half-open range instead: `created_at >= '2024-06-01' AND created_at < '2024-06-02'`.
+    rubric:
+      - point: Function on the column blocks index use / pruning
+        keywords: [function, sargable, index, prun]
+      - point: Use a half-open range on the raw column
+        keywords: [range, '>=', half-open, raw column]
+    explanation: Half-open ranges also avoid off-by-one bugs with timestamps near midnight.
+    references:
+      - title: Use The Index, Luke — Functions in WHERE
+        url: https://use-the-index-luke.com/sql/where-clause/functions
+
+  - id: sql-012
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A table `raw_users` has several rows per `user_id` (one per update). In Snowflake,
+      BigQuery or Databricks, what is the most concise way to keep only the latest row?
+    writtenPrompt: How do you de-duplicate to the latest row per key in SQL? Mention QUALIFY.
+    options:
+      - { text: 'QUALIFY ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY updated_at DESC) = 1', correct: true }
+      - { text: 'SELECT DISTINCT * FROM raw_users' }
+      - { text: 'GROUP BY user_id HAVING MAX(updated_at)' }
+      - { text: 'WHERE ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY updated_at DESC) = 1' }
+    modelAnswer: |
+      `QUALIFY` filters on window results, so one statement keeps the latest row per user.
+      Without QUALIFY, wrap the ROW_NUMBER in a CTE and filter `rn = 1` outside. WHERE can't
+      reference a window function, and DISTINCT only drops rows that are identical in every
+      column.
+    rubric:
+      - point: ROW_NUMBER partitioned by key, ordered by recency
+        keywords: [row_number, partition by, desc]
+      - point: QUALIFY or a CTE filter
+        keywords: [qualify, cte, subquery]
+      - point: Why DISTINCT/WHERE don't work
+        keywords: [distinct, where, identical]
+    explanation: Add a tie-breaker column if two updates can share a timestamp.
+    references:
+      - title: Snowflake — QUALIFY
+        url: https://docs.snowflake.com/en/sql-reference/constructs/qualify
+
+  - id: sql-013
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      In PostgreSQL, what does `SELECT 7 / 2;` return?
+    writtenPrompt: What does `7 / 2` return in PostgreSQL, and how do you get 3.5?
+    options:
+      - { text: '3', correct: true }
+      - { text: '3.5' }
+      - { text: '4' }
+      - { text: 'An error, because the result is not an integer' }
+    modelAnswer: |
+      3. Dividing two integers is integer division in PostgreSQL, SQL Server and others (not in
+      MySQL or BigQuery, where `/` returns a decimal/float). Cast one side (`7::numeric / 2`)
+      or multiply by `1.0` to get 3.5. This bites ratio and percentage calculations.
+    rubric:
+      - point: Integer division truncates
+        keywords: [integer division, truncat, '3']
+      - point: Cast to get a decimal
+        keywords: [cast, numeric, '1.0', decimal, float]
+    explanation: '"Conversion rate is always 0" is the classic symptom.'
+    references:
+      - title: PostgreSQL — Mathematical operators
+        url: https://www.postgresql.org/docs/current/functions-math.html
+
+  - id: sql-014
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      You need a running total of revenue per customer by order date. Which statements about
+      this window are true? Select all that apply.
+
+      ```sql
+      SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date)
+      ```
+    writtenPrompt: |
+      Explain how `SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date)` computes a
+      running total, and the subtlety with ties in order_date.
+    options:
+      - { text: 'With ORDER BY, the default frame runs from the partition start to the current row', correct: true }
+      - { text: 'The default frame is RANGE, so rows with the same order_date get the same total', correct: true }
+      - { text: 'Using ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW makes each row add one at a time', correct: true }
+      - { text: 'It collapses each customer into a single output row, as GROUP BY would' }
+      - { text: 'It returns the same value on every row of a customer, the full total' }
+    modelAnswer: |
+      With ORDER BY, the default frame is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`,
+      so it's a running total, but peers (same `order_date`) share one value. Use `ROWS`
+      framing (plus a tie-breaker in ORDER BY) for a strict row-by-row running sum. Window
+      functions keep every row, unlike GROUP BY.
+    rubric:
+      - point: Default frame start to current row
+        keywords: [unbounded preceding, current row, frame]
+      - point: RANGE treats ties as peers
+        keywords: [range, ties, peers, same date]
+      - point: ROWS for strict running totals
+        keywords: [rows between, rows]
+    explanation: Without ORDER BY the frame is the whole partition, so you'd get the full total.
+    references:
+      - title: PostgreSQL — Window function calls (frames)
+        url: https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS
+
+  - id: sql-015
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Table `logins(user_id, login_date)` has one row per user per day they logged in. Write
+      (or describe) a query for each user's **longest streak** of consecutive login days.
+    modelAnswer: |
+      Classic gaps-and-islands. Number each user's dates with
+      `ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date)` and subtract that many
+      days from `login_date`: consecutive dates produce the same "island" key. Then
+      `GROUP BY user_id, island` to get each streak's length (`COUNT(*)`), and take
+      `MAX(length)` per user. De-duplicate dates first if a user can have two rows per day.
+    rubric:
+      - point: Recognises gaps and islands
+        keywords: [gaps and islands, island, streak]
+      - point: date minus ROW_NUMBER gives a group key
+        keywords: [row_number, subtract, minus, date -, difference]
+      - point: Group by island, count, then max per user
+        keywords: [group by, count, max]
+      - point: Handles duplicates on the same day
+        keywords: [duplicate, distinct, dedup]
+    explanation: |
+      Variants: sessions with a 30-minute gap (use LAG and a running SUM of "new session"
+      flags), or periods where a status stayed the same.
+    references:
+      - title: PostgreSQL — Window functions tutorial
+        url: https://www.postgresql.org/docs/current/tutorial-window.html
+
+  - id: sql-016
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      This MERGE upserts a daily batch into `dim_customer`. It fails with "multiple source
+      rows matched the same target row". What is the right fix?
+
+      ```sql
+      MERGE INTO dim_customer t
+      USING staging_customer s ON t.customer_id = s.customer_id
+      WHEN MATCHED THEN UPDATE SET email = s.email, updated_at = s.updated_at
+      WHEN NOT MATCHED THEN INSERT (customer_id, email, updated_at)
+        VALUES (s.customer_id, s.email, s.updated_at);
+      ```
+    writtenPrompt: |
+      A MERGE fails because several source rows match one target row. Why is that an error
+      and how do you fix the source?
+    options:
+      - { text: 'De-duplicate staging to one row per customer first', correct: true }
+      - { text: 'Add WHEN MATCHED AND s.updated_at > t.updated_at to the update branch' }
+      - { text: 'Replace the MERGE with INSERT, and let duplicates be cleaned downstream' }
+      - { text: 'Add a DISTINCT to the target side of the statement and re-run' }
+    modelAnswer: |
+      The batch has several rows for the same customer, so the result would depend on which
+      one is applied last: MERGE refuses (or, on some engines, behaves non-deterministically).
+      Deduplicate the source to one row per key (latest by `updated_at`, with a tie-breaker).
+      The extra condition is still a good idea, to ignore older updates, but doesn't fix the
+      duplicate source rows.
+    rubric:
+      - point: Several source rows per key make the result ambiguous
+        keywords: [ambiguous, nondetermin, non-determin, several, duplicate]
+      - point: Dedupe source to one row per key first
+        keywords: [dedup, row_number, latest, one row per]
+      - point: Guard against out-of-order updates
+        keywords: [updated_at >, older, out-of-order]
+    explanation: Upserts are only idempotent if the source has one row per key.
+    references:
+      - title: Snowflake — MERGE (nondeterministic results)
+        url: https://docs.snowflake.com/en/sql-reference/sql/merge
+
+  - id: sql-017
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      `EXPLAIN ANALYZE` on PostgreSQL shows a **Nested Loop** join with `rows=1` estimated and
+      `rows=4,800,000` actual on the inner side. What is the most likely root cause?
+    writtenPrompt: |
+      A query plan shows estimated rows=1 but actual rows=4.8 million and a nested loop join.
+      What is going on and what do you do?
+    options:
+      - { text: 'Stale or missing statistics led the planner to a bad estimate; run ANALYZE', correct: true }
+      - { text: 'Nested loop joins are always wrong, so they should be disabled globally' }
+      - { text: 'The table needs a primary key before a hash join can ever be used' }
+      - { text: 'EXPLAIN ANALYZE itself adds that many rows while it is measuring' }
+    modelAnswer: |
+      A huge gap between estimated and actual rows means the planner's statistics are wrong
+      (stale after a big load, or correlated columns it can't model). It picked a nested loop
+      because it expected one row. Run `ANALYZE`, consider extended statistics for correlated
+      columns, and only then think about indexes or rewrites.
+    rubric:
+      - point: Estimate vs actual mismatch signals bad statistics
+        keywords: [estimate, actual, statistic, stale]
+      - point: Planner chose the join based on that estimate
+        keywords: [planner, nested loop, chose]
+      - point: Refresh/extend statistics
+        keywords: [analyze, extended statistics, vacuum]
+    explanation: Reading estimate-vs-actual is the single most useful EXPLAIN skill.
+    references:
+      - title: PostgreSQL — Using EXPLAIN
+        url: https://www.postgresql.org/docs/current/using-explain.html
+
+  - id: sql-018
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      Pivot `sales(region, quarter, amount)` into one row per region with columns `q1 … q4`
+      without using a PIVOT keyword. How?
+    modelAnswer: |
+      Conditional aggregation:
+      `SELECT region, SUM(CASE WHEN quarter = 'Q1' THEN amount END) AS q1, … FROM sales GROUP
+      BY region`. (Or `SUM(amount) FILTER (WHERE quarter = 'Q1')` in PostgreSQL.) It works on
+      every engine and handles any aggregate. Missing quarters give NULL; wrap in COALESCE if
+      you want 0.
+    rubric:
+      - point: CASE inside an aggregate (conditional aggregation)
+        keywords: [case when, conditional, sum(case, filter]
+      - point: GROUP BY the row key
+        keywords: [group by, region]
+      - point: NULL vs 0 for missing values
+        keywords: ['null', coalesce, '0']
+    explanation: Portable and explicit, so it's often preferred over vendor PIVOT syntax in dbt models.
+    references:
+      - title: PostgreSQL — Aggregate expressions (FILTER)
+        url: https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-AGGREGATES

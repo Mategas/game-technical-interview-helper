@@ -42,3 +42,370 @@ questions:
         url: https://docs.getdbt.com/docs/build/incremental-models
       - title: dbt — this
         url: https://docs.getdbt.com/reference/dbt-jinja-functions/this
+
+  - id: dbt-002
+    type: single_choice
+    difficulty: 1
+    prompt: Why do dbt models select from `{{ ref('stg_orders') }}` instead of a hard-coded table name?
+    writtenPrompt: What does ref() do in dbt, and what would you lose by hard-coding table names?
+    options:
+      - { text: 'It builds the dependency graph and resolves the right schema per environment', correct: true }
+      - { text: 'It makes the query run faster by caching the referenced table in memory' }
+      - { text: 'It is required by SQL syntax whenever a query reads from another table' }
+      - { text: 'It copies the referenced table into the current model before it runs' }
+    modelAnswer: |
+      `ref()` tells dbt this model depends on `stg_orders`, so dbt can build the DAG, run
+      models in the right order and select upstream/downstream models. It also compiles to the
+      right database and schema for the target (dev schema vs prod), so the same code runs
+      everywhere. Raw tables are declared with `source()` for the same reasons.
+    rubric:
+      - point: Builds the DAG / run order
+        keywords: [dag, dependenc, order, lineage]
+      - point: Resolves environment-specific names
+        keywords: [environment, schema, target, dev, prod]
+      - point: source() for raw tables
+        keywords: [source]
+    explanation: Hard-coded names break lineage, ordering and dev/prod isolation at once.
+    references:
+      - title: dbt — ref function
+        url: https://docs.getdbt.com/reference/dbt-jinja-functions/ref
+
+  - id: dbt-003
+    type: matching
+    difficulty: 2
+    prompt: Match each dbt materialisation to its behaviour.
+    writtenPrompt: Explain dbt's view, table, incremental and ephemeral materialisations and when to use each.
+    pairs:
+      - { left: view, right: Stores only the query; computed every time it is read }
+      - { left: table, right: Rebuilt from scratch on every run }
+      - { left: incremental, right: Only processes new or changed rows into an existing table }
+      - { left: ephemeral, right: Inlined as a CTE into the models that use it; nothing is created }
+    modelAnswer: |
+      Views are cheap to build and always fresh but cost at query time: good for light
+      staging models. Tables are fast to query but rebuilt fully. Incremental models scale
+      to big event tables at the cost of complexity (late data, schema changes). Ephemeral
+      models keep logic DRY without creating objects, but are harder to debug.
+    rubric:
+      - point: View = query only
+        keywords: [view, query time, every time]
+      - point: Table = full rebuild
+        keywords: [table, rebuild, scratch]
+      - point: Incremental = only new rows
+        keywords: [incremental, new rows, changed]
+      - point: Ephemeral = CTE
+        keywords: [ephemeral, cte, inline]
+    explanation: dbt also supports materialised views and custom materialisations on some adapters.
+    references:
+      - title: dbt — Materializations
+        url: https://docs.getdbt.com/docs/build/materializations
+
+  - id: dbt-004
+    type: multi_choice
+    difficulty: 2
+    prompt: Which of these are **built-in generic tests** in dbt Core? Select all that apply.
+    writtenPrompt: Name dbt's four built-in generic tests and what each checks.
+    options:
+      - { text: unique, correct: true }
+      - { text: not_null, correct: true }
+      - { text: accepted_values, correct: true }
+      - { text: relationships, correct: true }
+      - { text: expect_row_count_between }
+      - { text: is_fresh }
+    modelAnswer: |
+      `unique`, `not_null`, `accepted_values` and `relationships` (referential integrity).
+      Row counts, ranges and anomaly-style checks come from packages like `dbt_utils` and
+      `dbt_expectations` or custom generic tests; freshness is configured on sources and run
+      with `dbt source freshness`.
+    rubric:
+      - point: The four built-in tests
+        keywords: [unique, not_null, accepted_values, relationships]
+      - point: Packages and custom tests for the rest
+        keywords: [dbt_utils, dbt_expectations, package, custom]
+      - point: Freshness lives on sources
+        keywords: [freshness, source]
+    explanation: Unique + not_null on every model's primary key is the minimum bar.
+    references:
+      - title: dbt — Data tests
+        url: https://docs.getdbt.com/docs/build/data-tests
+
+  - id: dbt-005
+    type: true_false
+    difficulty: 2
+    prompt: 'True or false: `dbt snapshot` builds a Slowly Changing Dimension Type 2 table.'
+    writtenPrompt: What do dbt snapshots do, and what are the timestamp and check strategies?
+    answer: true
+    modelAnswer: |
+      True. Each run compares the source with the snapshot table and, for changed rows,
+      closes the old version (`dbt_valid_to`) and inserts a new one. The `timestamp` strategy
+      uses an `updated_at` column; `check` compares a list of columns. Snapshots capture only
+      what they see when they run, so changes between runs are lost: run them often enough.
+    rubric:
+      - point: Snapshots implement SCD2
+        keywords: [scd, type 2, history, valid]
+      - point: Timestamp vs check strategy
+        keywords: [timestamp, check]
+      - point: Only captures state at run time
+        keywords: [between runs, run often, miss]
+    explanation: Snapshot raw sources, not heavily transformed models, so history stays reproducible.
+    references:
+      - title: dbt — Snapshots
+        url: https://docs.getdbt.com/docs/build/snapshots
+
+  - id: dbt-006
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This incremental model slowly fills up with **duplicate** `order_id`s. Which line is the root cause?
+    writtenPrompt: |
+      An incremental dbt model filters on `updated_at >= max(updated_at)` and has no
+      unique_key. Why does it collect duplicates and how do you fix it?
+    code:
+      language: sql
+      source: |
+        {{ config(materialized='incremental') }}
+
+        select order_id, status, amount, updated_at
+        from {{ ref('stg_orders') }}
+        {% if is_incremental() %}
+        where updated_at >= (select max(updated_at) from {{ this }})
+        {% endif %}
+    bugLines: [1]
+    fix:
+      options:
+        - { text: "config(materialized='incremental', unique_key='order_id')", correct: true }
+        - { text: "Change >= to > and keep append-only inserts" }
+        - { text: "Remove the is_incremental() block" }
+        - { text: "Materialise as a view instead" }
+    modelAnswer: |
+      Without `unique_key`, incremental runs just insert. The `>=` re-selects rows at the max
+      timestamp, and updated orders come back as new rows, so duplicates accumulate. Set
+      `unique_key='order_id'` so dbt merges (or delete+inserts). Keeping `>=` (or a small
+      lookback) is right: with a unique key the overlap is harmless.
+    rubric:
+      - point: No unique_key means append-only inserts
+        keywords: [unique_key, append, insert]
+      - point: Updates and the >= overlap create duplicates
+        keywords: [duplicate, update, overlap, '>=']
+      - point: Merge on the key; overlap becomes harmless
+        keywords: [merge, delete+insert, harmless, lookback]
+    explanation: '`>` alone would also lose rows sharing the max timestamp from a later batch.'
+    references:
+      - title: dbt — Configure incremental models
+        url: https://docs.getdbt.com/docs/build/incremental-models
+
+  - id: dbt-007
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      In an incremental model, the Jinja macro that is true only when the table already
+      exists and the run isn't a full refresh is `{% if ____() %}`.
+    accepted: [is_incremental]
+    modelAnswer: |
+      `is_incremental()`. On the first run or with `--full-refresh` it's false, so the model
+      builds everything; afterwards the filter in the block limits the run to new rows.
+    rubric:
+      - point: Names is_incremental
+        keywords: [is_incremental]
+      - point: False on first run / full refresh
+        keywords: [first run, full refresh, full-refresh]
+    explanation: Test both paths; the full-refresh path is the one you'll use after logic changes.
+    references:
+      - title: dbt — Configure incremental models
+        url: https://docs.getdbt.com/docs/build/incremental-models
+
+  - id: dbt-008
+    type: ordering
+    difficulty: 2
+    prompt: Order the layers of a conventional dbt project from raw to consumption.
+    writtenPrompt: How do you layer a dbt project, and what belongs in each layer?
+    items:
+      - Sources (raw tables declared in YAML)
+      - Staging (one model per source table; rename, cast, light cleaning)
+      - Intermediate (joins and business logic building blocks)
+      - Marts (facts and dimensions for consumers)
+    modelAnswer: |
+      Sources declare raw tables. Staging models map 1:1 to sources and only clean (rename,
+      cast, dedupe). Intermediate models hold reusable joins and logic. Marts are the
+      business-facing facts and dimensions (or wide tables) that BI and other teams use.
+    rubric:
+      - point: Staging is 1:1 with sources, light cleaning
+        keywords: [staging, 1:1, one per source, rename, cast]
+      - point: Intermediate for reusable logic
+        keywords: [intermediate, reusable, join]
+      - point: Marts for consumers
+        keywords: [mart, consumer, fact, dimension]
+    explanation: Layering keeps logic in one place and makes the DAG readable.
+    references:
+      - title: dbt — How we structure our dbt projects
+        url: https://docs.getdbt.com/best-practices/how-we-structure/1-guide-overview
+
+  - id: dbt-009
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      CI for a 1,500-model project takes 2 hours because it builds everything on each pull
+      request. What is the standard fix?
+    writtenPrompt: What is "slim CI" in dbt and how does it work?
+    options:
+      - { text: 'dbt build --select state:modified+ --defer --state <prod artifacts>', correct: true }
+      - { text: 'Run dbt build --full-refresh on every pull request to keep it simple' }
+      - { text: 'Skip CI and run dbt test in production right after each merge to main' }
+      - { text: 'Materialise every model as ephemeral so that nothing needs building' }
+    modelAnswer: |
+      Slim CI: compare the PR's manifest with production's (`--state`), build and test only
+      modified models and their children (`state:modified+`), and `--defer` unchanged parents
+      to the production tables instead of rebuilding them.
+    rubric:
+      - point: Select only modified models and downstream
+        keywords: [state:modified, modified, downstream, children]
+      - point: Compare against production manifest (state)
+        keywords: [state, manifest, artifact]
+      - point: Defer unchanged parents to prod
+        keywords: [defer]
+    explanation: 'Fast CI changes behaviour: people actually wait for it instead of skipping it.'
+    references:
+      - title: dbt — Defer
+        url: https://docs.getdbt.com/reference/node-selection/defer
+
+  - id: dbt-010
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      On **BigQuery**, a 20 TB incremental event model is partitioned by `event_date`. Each run
+      recomputes the last 3 days. Which incremental strategy is usually cheapest and safest?
+    writtenPrompt: Compare merge and insert_overwrite incremental strategies on a large date-partitioned BigQuery table.
+    options:
+      - { text: 'insert_overwrite on the affected date partitions', correct: true }
+      - { text: 'merge with unique_key = event_id, scanning the whole table' }
+      - { text: 'append, and de-duplicate in every downstream query' }
+      - { text: 'A full table rebuild every run, to stay simple' }
+    modelAnswer: |
+      `insert_overwrite` replaces whole partitions: it doesn't scan the target to match keys,
+      and re-running is idempotent. A `merge` must scan the target (or rely on predicates) to
+      find matches, which costs more on a huge table. Use static partitions (`partitions=`)
+      for the lookback window to avoid an extra query.
+    rubric:
+      - point: insert_overwrite replaces partitions
+        keywords: [insert_overwrite, partition, replace]
+      - point: merge scans the target table
+        keywords: [merge, scan, expensive, target]
+      - point: Idempotent recompute of a lookback window
+        keywords: [idempotent, lookback, window]
+    explanation: 'The right strategy depends on the adapter: on Snowflake/Databricks, merge with predicates or delete+insert are common.'
+    references:
+      - title: dbt — BigQuery configurations (incremental strategies)
+        url: https://docs.getdbt.com/reference/resource-configs/bigquery-configs
+
+  - id: dbt-011
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      How would you set up **testing** in a dbt project so that bad data is caught early but
+      people don't learn to ignore failures?
+    modelAnswer: |
+      Primary keys get `unique` + `not_null` everywhere; `relationships` and
+      `accepted_values` on important columns; source freshness. Add singular tests for
+      business rules, unit tests (dbt 1.8+) for tricky logic, and model contracts for public
+      models. Use `severity: warn` vs `error` deliberately, `store_failures` to debug, run
+      `dbt build` so tests gate downstream models, and route alerts to owners. Delete or fix
+      noisy tests rather than letting them stay red.
+    rubric:
+      - point: Key tests on primary keys
+        keywords: [unique, not_null, primary key]
+      - point: Business-rule / singular / unit tests
+        keywords: [singular, unit test, business rule]
+      - point: Severity and gating with dbt build
+        keywords: [severity, warn, error, dbt build, gate]
+      - point: Avoid alert fatigue; ownership
+        keywords: [noise, fatigue, owner, ignore]
+    explanation: A test suite people ignore is worse than a smaller one they trust.
+    references:
+      - title: dbt — Unit tests
+        url: https://docs.getdbt.com/docs/build/unit-tests
+
+  - id: dbt-012
+    type: matching
+    difficulty: 3
+    prompt: Match each SQL transformation tool to its distinguishing feature.
+    writtenPrompt: |
+      Compare dbt Core, SQLMesh and Google Dataform. What does each do differently?
+    pairs:
+      - { left: dbt Core, right: Open-source CLI of Jinja-templated SQL with the largest package ecosystem }
+      - { left: SQLMesh, right: Parses SQL semantically and uses virtual environments to avoid rebuilding unchanged models }
+      - { left: Dataform, right: GCP-native SQLX workflows integrated into BigQuery }
+    modelAnswer: |
+      dbt is the de-facto standard with the widest adapter and package ecosystem. SQLMesh
+      understands SQL (column-level lineage, breaking-change detection) and uses virtual data
+      environments so promoting dev to prod can be a pointer swap. Dataform is free in
+      BigQuery and well integrated with GCP, but BigQuery-only.
+    rubric:
+      - point: dbt = templated SQL, ecosystem
+        keywords: [dbt, jinja, ecosystem, package]
+      - point: SQLMesh = semantic SQL understanding, virtual environments
+        keywords: [sqlmesh, virtual, semantic, column-level]
+      - point: Dataform = BigQuery/GCP native
+        keywords: [dataform, bigquery, gcp]
+    explanation: The concepts (refs, DAG, incremental models, tests) transfer between all of them.
+    references:
+      - title: SQLMesh — Documentation
+        url: https://sqlmesh.readthedocs.io/en/stable/
+      - title: Google Cloud — Dataform overview
+        url: https://cloud.google.com/dataform/docs/overview
+
+  - id: dbt-013
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Three other teams query your `fct_orders` mart. You want builds to **fail** if someone
+      drops a column or changes its type by accident. What dbt feature does that?
+    writtenPrompt: How do model contracts and model versions help when other teams depend on your dbt models?
+    options:
+      - { text: 'A model contract (contract: enforced) with column names and types', correct: true }
+      - { text: 'A not_null test on every column of the model, run after the build' }
+      - { text: 'Materialising the model as a view so its columns can never change' }
+      - { text: 'Adding a description for each column in the model’s YAML file' }
+    modelAnswer: |
+      An enforced contract declares the columns and data types (and supported constraints);
+      dbt checks the model's output shape at build time and fails before publishing a
+      breaking change. For intended breaking changes, publish a new model version and give
+      consumers a deprecation window.
+    rubric:
+      - point: Enforced contract checks shape at build
+        keywords: [contract, enforced, build time, shape]
+      - point: Columns and types declared
+        keywords: [column, type, data_type]
+      - point: Versions for planned breaking changes
+        keywords: [version, deprecat, breaking]
+    explanation: Tests check values after the build; contracts check structure before it lands.
+    references:
+      - title: dbt — Model contracts
+        url: https://docs.getdbt.com/docs/mesh/govern/model-contracts
+
+  - id: dbt-014
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      The nightly `dbt build` of a 2,000-model project now takes **3 hours** and costs too
+      much. How do you bring it down?
+    modelAnswer: |
+      Measure first: use run results/artifacts to find the slowest and most expensive models
+      and the critical path. Then: turn big full-rebuild tables into incremental models (with
+      partition pruning and clustering); make cheap staging models views; remove unused
+      models (lineage + query logs); raise thread count where the warehouse has headroom;
+      split the job by freshness need (hourly core models, daily long tail) with selectors;
+      and right-size the warehouse per job. Track cost per model over time so regressions are
+      caught.
+    rubric:
+      - point: Measure (artifacts, critical path, cost per model)
+        keywords: [measure, run_results, artifact, critical path, slowest]
+      - point: Incremental models and pruning/clustering
+        keywords: [incremental, partition, cluster, prun]
+      - point: Remove unused models / views for cheap ones
+        keywords: [unused, deprecat, view, remove]
+      - point: Threads, selectors, schedule by freshness
+        keywords: [thread, selector, schedule, freshness, split]
+      - point: Warehouse sizing / cost tracking
+        keywords: [warehouse size, cost, slot, right-size]
+    explanation: Senior answers start from measurement and the critical path, not from a list of tricks.
+    references:
+      - title: dbt — About dbt artifacts
+        url: https://docs.getdbt.com/reference/artifacts/dbt-artifacts

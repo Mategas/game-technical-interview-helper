@@ -71,3 +71,564 @@ questions:
     references:
       - title: Airflow — Best practices
         url: https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html
+
+  - id: airflow-003
+    type: single_choice
+    difficulty: 1
+    prompt: Why must an orchestration DAG be **acyclic**?
+    writtenPrompt: What does "DAG" stand for, and why can't a pipeline DAG contain a cycle?
+    options:
+      - { text: 'So there is always a valid order to run the tasks', correct: true }
+      - { text: 'So that every task can run in parallel at the same time' }
+      - { text: 'So that tasks can be retried automatically on failure' }
+      - { text: 'So the DAG file is smaller and parses faster' }
+    modelAnswer: |
+      DAG means directed acyclic graph. Edges say "B runs after A". With a cycle (A → B → A)
+      no task could ever start, because each waits for the other. Acyclic means there is a
+      topological order, so the scheduler always knows what can run next.
+    rubric:
+      - point: Directed acyclic graph, edges are dependencies
+        keywords: [directed, acyclic, dependenc, upstream]
+      - point: A cycle means no valid execution order
+        keywords: [cycle, deadlock, never start, order, topological]
+    explanation: |
+      Every orchestrator (Airflow, Dagster, Prefect, Argo) models work as a DAG for this reason.
+      Loops are expressed as repeated runs or dynamic fan-out, never as cycles.
+    references:
+      - title: Airflow — DAGs
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html
+
+  - id: airflow-004
+    type: matching
+    difficulty: 2
+    prompt: Match each orchestration tool to the idea it is built around.
+    writtenPrompt: |
+      Compare Airflow, Dagster, Prefect, AWS Step Functions, Argo Workflows and Google Cloud
+      Scheduler. What is each one built around, and when would you pick it?
+    pairs:
+      - { left: Airflow, right: Task-centric Python DAGs run by a scheduler and workers }
+      - { left: Dagster, right: Software-defined assets with lineage between them }
+      - { left: Prefect, right: Plain Python flows with dynamic, runtime-decided structure }
+      - { left: AWS Step Functions, right: Serverless state machines defined in JSON (ASL) }
+      - { left: Argo Workflows, right: Kubernetes-native workflows where each step is a container }
+      - { left: Google Cloud Scheduler, right: Managed cron that calls an HTTP, Pub/Sub or job target }
+    modelAnswer: |
+      Airflow models tasks and their order. Dagster models the data assets the pipeline
+      produces, so lineage and freshness are first-class. Prefect turns ordinary Python into
+      flows and is comfortable with dynamic structure. Step Functions is a serverless state
+      machine that glues AWS services. Argo runs each step as a container on Kubernetes. Cloud
+      Scheduler is only a trigger: managed cron with no dependency handling.
+    rubric:
+      - point: Airflow is task-centric
+        keywords: [task, airflow]
+      - point: Dagster is asset-centric
+        keywords: [asset, dagster, lineage]
+      - point: Step Functions / Argo are cloud- or Kubernetes-native
+        keywords: [state machine, serverless, kubernetes, container]
+      - point: Cloud Scheduler is only a trigger (cron)
+        keywords: [cron, trigger, scheduler]
+    explanation: |
+      Interviewers rarely care which tool you used; they care that you know what each one is
+      good at, and that a cron trigger is not an orchestrator.
+    references:
+      - title: Dagster — Documentation
+        url: https://docs.dagster.io/
+      - title: Prefect — Documentation
+        url: https://docs.prefect.io/
+      - title: AWS Step Functions — What is Step Functions?
+        url: https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html
+      - title: Argo Workflows — Documentation
+        url: https://argo-workflows.readthedocs.io/en/latest/
+
+  - id: airflow-005
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Every night at 02:00 you need to start **one** Cloud Run job. It has no upstream
+      dependencies and no downstream tasks. What is the simplest fit on GCP?
+    writtenPrompt: |
+      You need to start a single Cloud Run job every night at 02:00, with no dependencies.
+      What would you use, and when would you move to a full orchestrator?
+    options:
+      - { text: 'A Cloud Scheduler job that triggers the Cloud Run job', correct: true }
+      - { text: 'A Cloud Composer (managed Airflow) environment with one DAG' }
+      - { text: 'A Dataflow streaming pipeline that waits until 02:00' }
+      - { text: 'A VM running crontab with the gcloud CLI installed' }
+    modelAnswer: |
+      Cloud Scheduler: managed cron, no servers, cents a month. A Composer environment costs
+      hundreds a month and is overkill for one job. Move to an orchestrator (Composer, Dagster,
+      Workflows) once you have dependencies between steps, backfills, retries per step or
+      many pipelines to observe in one place.
+    rubric:
+      - point: Cloud Scheduler / managed cron for a single trigger
+        keywords: [cloud scheduler, cron, managed]
+      - point: A full orchestrator is overkill for one job (cost, ops)
+        keywords: [overkill, cost, composer, expensive]
+      - point: When dependencies/backfills appear, use an orchestrator
+        keywords: [dependenc, backfill, orchestrat, workflows]
+    explanation: |
+      Matching the tool to the problem is a senior signal. A cron VM works but is a server you
+      have to patch, monitor and keep alive.
+    references:
+      - title: Google Cloud Scheduler — Documentation
+        url: https://cloud.google.com/scheduler/docs
+
+  - id: airflow-006
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: passing a 2 GB pandas DataFrame between two Airflow tasks with **XCom**
+      is a good pattern.
+    writtenPrompt: How should two Airflow tasks share a large intermediate dataset, and why not XCom?
+    answer: false
+    modelAnswer: |
+      False. XComs are stored in the metadata database by default and are meant for small
+      values: ids, paths, counts. Write the data to object storage or a table and pass the
+      **path** (or table name) through XCom instead. Custom XCom backends can offload to S3/GCS,
+      but the orchestrator still shouldn't be the data plane.
+    rubric:
+      - point: XCom is for small metadata, stored in the metadata DB
+        keywords: [metadata, small, database, db]
+      - point: Write data to storage and pass a reference
+        keywords: [path, reference, s3, gcs, object storage, table]
+    explanation: |
+      "The orchestrator coordinates; it does not carry the data" is a principle that applies to
+      every tool, from Airflow to Step Functions (which caps payloads at 256 KB).
+    references:
+      - title: Airflow — XComs
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/xcoms.html
+
+  - id: airflow-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Forty sensors wait up to 6 hours each for partner files. While they wait, real tasks
+      sit in the queue because there are no free worker slots. What is the best fix?
+    writtenPrompt: |
+      Many long-running sensors are starving your Airflow workers of slots. Why does that
+      happen and how do you fix it?
+    options:
+      - { text: 'Use deferrable sensors or mode="reschedule"', correct: true }
+      - { text: 'Lower poke_interval so the sensors finish faster' }
+      - { text: 'Raise the sensors priority_weight above the other tasks' }
+      - { text: 'Set retries=0 on all of the sensors' }
+    modelAnswer: |
+      In `poke` mode a sensor occupies a worker slot for its whole wait. `mode="reschedule"`
+      frees the slot between checks, and deferrable operators hand the wait to the triggerer
+      process (asyncio), which can watch thousands of conditions cheaply. Event-driven triggers
+      (asset/dataset scheduling, a storage notification) avoid polling altogether.
+    rubric:
+      - point: Poke mode holds a worker slot for the whole wait
+        keywords: [poke, slot, occupy, hold]
+      - point: Reschedule mode or deferrable operators / triggerer
+        keywords: [reschedule, deferrable, triggerer, defer]
+      - point: Event-driven alternatives
+        keywords: [event, dataset, asset, notification]
+    explanation: |
+      Poking faster makes the problem worse, not better. Priority only reorders the queue; it
+      doesn't create slots.
+    references:
+      - title: Airflow — Sensors
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/sensors.html
+      - title: Airflow — Deferrable operators and triggers
+        url: https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/deferring.html
+
+  - id: airflow-008
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      The Airflow scheduler is slow and the source database complains about thousands of
+      queries a day from Airflow, even though this DAG runs once a day. Which line is the cause?
+    writtenPrompt: |
+      Why would this daily DAG send thousands of queries a day to the source database, and
+      how do you fix it?
+    code:
+      language: python
+      source: |
+        from airflow import DAG
+        from airflow.providers.postgres.hooks.postgres import PostgresHook
+
+        tables = PostgresHook("src").get_records("SELECT name FROM meta.tables")
+
+        with DAG("export_tables", schedule="@daily", start_date=START):
+            for (name,) in tables:
+                export_table.override(task_id=f"export_{name}")(name)
+    bugLines: [4]
+    fix:
+      options:
+        - { text: 'Move the query into a task and use dynamic task mapping', correct: true }
+        - { text: 'Add catchup=False to the DAG' }
+        - { text: 'Cache the hook in a global variable' }
+        - { text: 'Set schedule="@weekly" instead' }
+    modelAnswer: |
+      Line 4 is top-level code. The scheduler re-parses DAG files continuously (every 30
+      seconds by default), so the query runs on every parse, not once a day. Keep top-level
+      code cheap: move the lookup into a task and fan out with dynamic task mapping
+      (`export_table.expand(name=list_tables())`).
+    rubric:
+      - point: Top-level code runs on every DAG parse
+        keywords: [top-level, top level, parse, every parse]
+      - point: The scheduler parses files continuously, not once per run
+        keywords: [scheduler, 30 seconds, continuous, repeatedly]
+      - point: Move work into tasks / dynamic task mapping
+        keywords: [task, dynamic task mapping, expand, inside a task]
+    explanation: |
+      Expensive top-level code is one of the most common Airflow mistakes in take-homes: it
+      slows the scheduler and hammers external systems.
+    references:
+      - title: Airflow — Best practices (top-level Python code)
+        url: https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html
+
+  - id: airflow-009
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      A pipeline should start **as soon as the upstream data lands**, not at a fixed time.
+      Which approaches do that? Select all that apply.
+    writtenPrompt: |
+      How can you trigger a pipeline when upstream data arrives instead of on a fixed
+      schedule? Give options for Airflow and for serverless cloud setups.
+    options:
+      - { text: 'Airflow asset/dataset-aware scheduling on the upstream DAG output', correct: true }
+      - { text: 'A GCS object-finalize notification that starts a Cloud Workflows execution', correct: true }
+      - { text: 'An S3 event routed through EventBridge to start a Step Functions run', correct: true }
+      - { text: 'A Dagster sensor or an asset declared downstream of the source asset', correct: true }
+      - { text: 'Setting catchup=True so missed runs start immediately' }
+      - { text: 'Setting depends_on_past=True on the first task' }
+    modelAnswer: |
+      Event-driven triggers: Airflow assets (datasets) let a DAG run when another DAG updates
+      the data; Dagster sensors and asset dependencies do the same; in the cloud, storage
+      notifications (GCS → Pub/Sub/Eventarc, S3 → EventBridge) can start Workflows or Step
+      Functions. Catchup and depends_on_past are about time-based runs, not arrivals.
+    rubric:
+      - point: Data-aware scheduling (assets/datasets, Dagster)
+        keywords: [asset, dataset, data-aware, dagster]
+      - point: Storage events to a serverless workflow
+        keywords: [event, notification, eventbridge, pub/sub, eventarc, workflows, step functions]
+      - point: Catchup/depends_on_past are not triggers
+        keywords: [catchup, depends_on_past, time-based]
+    explanation: |
+      Event-driven pipelines cut latency and wasted polling, but you still want a timeout and
+      an alert for "the data never came".
+    references:
+      - title: Airflow — Asset-aware scheduling
+        url: https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/asset-scheduling.html
+      - title: Google Cloud Workflows — Documentation
+        url: https://cloud.google.com/workflows/docs
+
+  - id: airflow-010
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      In Airflow, to stop more than 3 tasks from any DAG hitting a fragile partner API at the
+      same time, you assign those tasks to a ____ with 3 slots.
+    accepted: [pool, a pool, pools]
+    modelAnswer: |
+      A pool. Pools cap how many task instances using them can run at once, across all DAGs.
+      Concurrency settings on a DAG (`max_active_tasks`) only limit that one DAG.
+    rubric:
+      - point: Names pools
+        keywords: [pool]
+      - point: Pools limit concurrency across DAGs
+        keywords: [across, all dags, shared, concurrency]
+    explanation: |
+      Protecting shared resources (an API, a small database) is a common follow-up when you
+      design a pipeline with heavy fan-out.
+    references:
+      - title: Airflow — Pools
+        url: https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/pools.html
+
+  - id: airflow-011
+    type: ordering
+    difficulty: 2
+    prompt: Put the states of a healthy Airflow task instance in the order it goes through them.
+    writtenPrompt: Describe the lifecycle of an Airflow task instance, from creation to success.
+    items:
+      - none (no state yet)
+      - scheduled (dependencies met)
+      - queued (sent to the executor)
+      - running (on a worker)
+      - success
+    modelAnswer: |
+      A task instance starts with no state, becomes `scheduled` when its dependencies are met,
+      `queued` once the executor has it, `running` on a worker, then `success`. Failures go to
+      `up_for_retry` and eventually `failed`; tasks that wait on a deferral are `deferred`.
+    rubric:
+      - point: Scheduled after dependencies are met
+        keywords: [scheduled, dependenc]
+      - point: Queued in the executor before running
+        keywords: [queued, executor]
+      - point: Retry / failed / deferred states
+        keywords: [up_for_retry, retry, failed, deferred]
+    explanation: |
+      Knowing the states helps debug "stuck" tasks: stuck in queued usually means no worker
+      capacity or a pool with no free slots; stuck in scheduled often means the scheduler is
+      overloaded.
+    references:
+      - title: Airflow — Tasks (task instance states)
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html
+
+  - id: airflow-012
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A task has `depends_on_past=True`. Yesterday's run of that task **failed** and nobody
+      fixed it. What happens to today's instance?
+    writtenPrompt: What does depends_on_past do, and what is the risk of turning it on?
+    options:
+      - { text: 'It runs normally; depends_on_past only affects backfills' }
+      - { text: "It waits until yesterday's instance succeeds", correct: true }
+      - { text: 'It retries yesterday’s instance automatically first' }
+      - { text: 'It fails immediately with an upstream_failed state' }
+    modelAnswer: |
+      It waits: with `depends_on_past=True` a task instance only runs if the same task in the
+      previous DAG run succeeded (or was skipped). It's useful for strictly sequential loads
+      (e.g. cumulative snapshots), but one failure silently blocks every later day, so pair it
+      with alerting.
+    rubric:
+      - point: Waits for the previous run of the same task to succeed
+        keywords: [previous, yesterday, wait, succeed]
+      - point: Good for strictly sequential data
+        keywords: [sequential, cumulative, order]
+      - point: Risk of silent blocking, needs alerting
+        keywords: [block, stuck, alert, silent]
+    explanation: |
+      It doesn't fail or retry by itself: it just doesn't get scheduled, which is why it can go
+      unnoticed.
+    references:
+      - title: Airflow — Tasks
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/tasks.html
+
+  - id: airflow-013
+    type: diagram_review
+    difficulty: 3
+    prompt: |
+      This Airflow DAG keeps killing its workers with out-of-memory errors. Click the step
+      that is designed wrong.
+    writtenPrompt: |
+      An Airflow DAG downloads 200 GB of files, transforms them with pandas inside a
+      PythonOperator, and loads the result to BigQuery. Workers keep running out of memory.
+      What is wrong with the design?
+    diagram:
+      mermaid: |
+        flowchart LR
+          A[Sensor: files landed in GCS] --> B[PythonOperator: read 200 GB into pandas and transform]
+          B --> C[Load result to BigQuery]
+          C --> D[dbt build]
+    faultyNodes: [B]
+    modelAnswer: |
+      The heavy transform runs inside the Airflow worker. Orchestrator workers are sized for
+      coordination, not 200 GB of pandas. Push the compute to an engine built for it: load raw
+      files to BigQuery and transform in SQL/dbt, or run Spark/Dataflow/a container job, with
+      Airflow only triggering and monitoring it.
+    rubric:
+      - point: Heavy compute inside the orchestrator worker
+        keywords: [worker, inside airflow, orchestrator, memory]
+      - point: Push compute to a warehouse or processing engine
+        keywords: [bigquery, sql, dbt, spark, dataflow, push down, engine]
+      - point: Orchestrator triggers and monitors only
+        keywords: [trigger, monitor, coordinate]
+    explanation: |
+      "Airflow is an orchestrator, not an execution engine" is a phrase interviewers like to
+      hear, as long as you can say where the work goes instead.
+    references:
+      - title: Airflow — Best practices
+        url: https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html
+
+  - id: airflow-014
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      Explain the difference between **task-based** orchestration (classic Airflow) and
+      **asset-based** orchestration (Dagster's software-defined assets). When does the
+      difference matter?
+    modelAnswer: |
+      Task-based: you describe *steps* and their order; the data each step produces is
+      implicit. Asset-based: you describe the *tables/files* you want to exist and how each is
+      computed from others; the orchestrator derives the steps. Assets give lineage, freshness
+      and "materialise just this table and its upstreams" out of the box, and make partial
+      backfills natural. Task-based is more flexible for non-data work (calling APIs, sending
+      emails). Airflow has moved towards assets too (datasets/assets scheduling).
+    rubric:
+      - point: Task-based describes steps; data is implicit
+        keywords: [step, task, implicit, order]
+      - point: Asset-based describes data products and their dependencies
+        keywords: [asset, table, declarative, data product]
+      - point: Benefits of assets (lineage, freshness, selective materialisation)
+        keywords: [lineage, freshness, materiali, partial, backfill]
+      - point: When tasks fit better (side effects, non-data work)
+        keywords: [side effect, api, email, flexible, non-data]
+    explanation: |
+      Strong answers avoid tool tribalism and talk about the trade-off: what the abstraction
+      gives you and what it costs.
+    references:
+      - title: Dagster — Assets
+        url: https://docs.dagster.io/guides/build/assets
+
+  - id: airflow-015
+    type: true_false
+    difficulty: 1
+    prompt: 'True or false: the cron expression `0 6 * * 1` runs at 06:00 every Monday.'
+    writtenPrompt: Read the cron expression `0 6 * * 1` aloud. When does it run, and in which time zone?
+    answer: true
+    modelAnswer: |
+      True. The fields are minute, hour, day of month, month, day of week; `0 6 * * 1` is
+      minute 0 of hour 6 on Mondays. Always ask which time zone the scheduler uses: most
+      default to UTC, which shifts with daylight saving relative to local business hours.
+    rubric:
+      - point: Five fields, minute first
+        keywords: [minute, hour, day of week, fields]
+      - point: Time zone / DST awareness
+        keywords: [utc, time zone, timezone, dst, daylight]
+    explanation: Daylight-saving surprises in schedules are a classic production bug.
+    references:
+      - title: Google Cloud Scheduler — Cron job format and time zone
+        url: https://cloud.google.com/scheduler/docs/configuring/cron-job-schedules
+
+  - id: airflow-016
+    type: single_choice
+    difficulty: 5
+    prompt: |
+      A DAG uses dynamic task mapping to create **one task per customer file**: about 50,000
+      files a day. In testing with 200 files it was fine. What should you expect in production,
+      and do?
+    writtenPrompt: |
+      You plan to fan out to 50,000 mapped tasks per day in Airflow, one per file. What goes
+      wrong at that scale and how would you redesign it?
+    options:
+      - { text: 'Batch the files into chunks; 50k tasks overload Airflow', correct: true }
+      - { text: 'Nothing; mapped tasks are free, so add more Celery workers to match' }
+      - { text: 'Switch the executor to SequentialExecutor so tasks run in order' }
+      - { text: 'Raise the retries on each mapped task so failures heal themselves' }
+    modelAnswer: |
+      Each task instance is a row in the metadata DB, a scheduling decision and a process to
+      start, so 50k a day overloads the scheduler and database; Airflow also caps map length
+      (`max_map_length`, 1024 by default). Batch the work (e.g. 100 chunks of 500 files) or
+      hand the fan-out to an engine built for it (Spark, Beam, a batch job array) and let
+      Airflow orchestrate the job, not each file.
+    rubric:
+      - point: Per-task overhead (metadata DB, scheduler, process start)
+        keywords: [overhead, metadata, scheduler, database]
+      - point: Mapping limit
+        keywords: [max_map_length, limit, 1024]
+      - point: Batch into chunks or push fan-out to a processing engine
+        keywords: [batch, chunk, spark, beam, job array]
+    explanation: |
+      Orchestrator granularity is a design decision: a task should be a meaningful unit of
+      retry and observability, not one record or one tiny file.
+    references:
+      - title: Airflow — Dynamic task mapping
+        url: https://airflow.apache.org/docs/apache-airflow/stable/authoring-and-scheduling/dynamic-task-mapping.html
+
+  - id: airflow-017
+    type: scenario
+    difficulty: 4
+    prompt: |
+      A bug in the revenue logic was fixed today. Finance asks you to **re-run the last two
+      years** of the daily `revenue` DAG (730 runs) so history is correct. The DAG extracts
+      from Postgres, writes a date partition in the lake and runs dbt.
+    steps:
+      - id: airflow-017-a
+        type: single_choice
+        difficulty: 3
+        prompt: Before triggering anything, what must be true of the DAG?
+        options:
+          - { text: 'Runs overwrite only their own partition', correct: true }
+          - { text: 'The DAG uses catchup=True' }
+          - { text: 'The DAG has at least three retries per task' }
+          - { text: 'The DAG has been renamed so history is kept' }
+        modelAnswer: |
+          Runs must be idempotent and scoped to their data interval: overwrite exactly their
+          partition. Otherwise 730 re-runs duplicate data or clobber each other.
+        rubric:
+          - point: Idempotent, partition-scoped runs
+            keywords: [idempotent, partition, overwrite, interval]
+          - point: Re-runs must not duplicate data
+            keywords: [duplicate, clobber, safe]
+        explanation: A backfill is just many re-runs; if one re-run isn't safe, 730 aren't either.
+      - id: airflow-017-b
+        type: multi_choice
+        difficulty: 4
+        prompt: How do you keep the backfill from hurting production? Select all that apply.
+        writtenPrompt: How do you run a two-year backfill without hurting production systems?
+        options:
+          - { text: 'Cap concurrency (max_active_runs, a pool on the Postgres extract)', correct: true }
+          - { text: 'Extract from a read replica or a snapshot, not the primary', correct: true }
+          - { text: 'Run newest dates first so recent reports are fixed early', correct: true }
+          - { text: 'Disable data-quality checks to make it faster' }
+          - { text: 'Run all 730 days at once to finish before anyone notices' }
+        modelAnswer: |
+          Limit parallelism, read from a replica or snapshot, prioritise recent dates that
+          people look at, keep the checks on, and tell stakeholders the numbers will change.
+        rubric:
+          - point: Limit concurrency
+            keywords: [concurren, max_active_runs, pool, throttle]
+          - point: Protect the source (replica/snapshot)
+            keywords: [replica, snapshot, primary]
+          - point: Keep quality checks and communicate
+            keywords: [check, communicat, stakeholder]
+        explanation: |
+          The source database is the usual casualty of a careless backfill.
+      - id: airflow-017-c
+        type: open_explain
+        difficulty: 4
+        prompt: The backfill is done. How do you show finance that history is now correct?
+        modelAnswer: |
+          Compare old vs new aggregates per day and explain the differences with the bug
+          (e.g. "refunds were double-counted"), reconcile totals against the finance system
+          of record, run the data tests over the whole range, and publish a changelog note so
+          people know historical numbers moved.
+        rubric:
+          - point: Before/after comparison explained by the fix
+            keywords: [compare, before, after, diff]
+          - point: Reconcile against the system of record
+            keywords: [reconcil, finance system, source of truth, system of record]
+          - point: Communicate the change
+            keywords: [changelog, communicat, announce, note]
+        explanation: Trust comes from showing the delta, not from saying "it's fixed".
+    explanation: |
+      Backfill questions test whether your pipeline design (idempotency, partitioning) holds
+      up, and whether you think about the blast radius.
+    references:
+      - title: Airflow — Backfill
+        url: https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html
+
+  - id: airflow-018
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A new data team on **GCP** asks you to choose an orchestrator: **Cloud Composer**
+      (managed Airflow), **Dagster** (cloud or self-hosted on GKE), or **Cloud Workflows +
+      Cloud Scheduler**. How do you decide?
+    clarification: |
+      The team has 3 engineers, about 30 pipelines today, mostly BigQuery SQL with dbt and a
+      few Python extractors. Budget matters.
+    modelAnswer: |
+      Start from requirements: number and shape of pipelines, cross-pipeline dependencies,
+      backfills, who writes them (SQL vs Python people), observability and budget.
+      Workflows + Scheduler is serverless and cheap, great for a few linear service calls,
+      but weak at backfills, lineage and many interdependent pipelines. Composer is the
+      standard, hiring-friendly choice with a huge provider ecosystem, but has a baseline
+      cost and environment upkeep. Dagster fits a dbt-heavy team well (assets map to dbt
+      models, lineage and partial backfills are native), at the cost of a smaller ecosystem
+      and running or paying for it. For 3 people and 30 dbt-centred pipelines I'd lean Dagster
+      or Composer, and say what would change my mind.
+    rubric:
+      - point: Starts from requirements and team constraints
+        keywords: [requirement, team, budget, skills]
+      - point: Workflows/Scheduler is cheap but weak for complex DAGs and backfills
+        keywords: [workflows, serverless, cheap, backfill, simple]
+      - point: Composer/Airflow ecosystem vs its cost and upkeep
+        keywords: [composer, ecosystem, provider, cost, baseline]
+      - point: Dagster's asset model fits dbt
+        keywords: [dagster, asset, dbt, lineage]
+      - point: Makes a recommendation and states what would change it
+        keywords: [recommend, i would, lean, choose, depends]
+    explanation: |
+      Tool-choice questions are judged on reasoning, not the answer. Name the criteria, give a
+      recommendation, and name what would change it.
+    references:
+      - title: Google Cloud Composer — Overview
+        url: https://cloud.google.com/composer/docs
+      - title: Google Cloud Workflows — Documentation
+        url: https://cloud.google.com/workflows/docs

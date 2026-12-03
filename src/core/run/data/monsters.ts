@@ -95,6 +95,48 @@ export const MONSTERS: MonsterDef[] = [
     sprite: 'slime-blue',
     intro: '"While you\'re in there, could the pipeline also…"',
   },
+  {
+    id: 'small-file-swarm',
+    name: 'Small-File Swarm',
+    topics: ['lakehouse', 'processing-engines', 'spark'],
+    sprite: 'bat',
+    intro: 'Two million 40 KB Parquet files take flight at once.',
+  },
+  {
+    id: 'runaway-query',
+    name: 'Runaway Query',
+    topics: ['data-warehouses', 'cloud-data', 'sql'],
+    sprite: 'golem',
+    intro: 'SELECT * over 30 TB, no partition filter. The bill grows as it walks.',
+  },
+  {
+    id: 'orphaned-slot',
+    name: 'Orphaned Replication Slot',
+    topics: ['data-ingestion', 'databases'],
+    sprite: 'ghost',
+    intro: 'Nobody reads from it any more, but the WAL keeps piling up behind it.',
+  },
+  {
+    id: 'pii-leak',
+    name: 'PII Leak',
+    topics: ['data-governance', 'security-engineering'],
+    sprite: 'slime-red',
+    intro: 'An unmasked email column oozes out of the dev database.',
+  },
+  {
+    id: 'buzzword-chimera',
+    name: 'Buzzword Chimera',
+    topics: ['data-architecture', 'data-system-design'],
+    sprite: 'hydra',
+    intro: 'Half mesh, half fabric, all lakehouse. It has a slide for everything.',
+  },
+  {
+    id: 'friday-deploy',
+    name: 'Friday Deploy',
+    topics: ['dataops', 'ci-cd', 'airflow'],
+    sprite: 'zombie',
+    intro: 'Merged to prod at 17:55 on a Friday. No CI. It is coming for your weekend.',
+  },
   // Elites
   {
     id: 'legacy-monolith',
@@ -110,6 +152,14 @@ export const MONSTERS: MonsterDef[] = [
     topics: ['incident-response', 'observability', 'airflow', 'streaming', 'sre'],
     sprite: 'kraken-red',
     intro: 'BEEP. Revenue dashboard empty. Upstream says it is fine. It is not fine.',
+    elite: true,
+  },
+  {
+    id: 'month-end-close',
+    name: 'The Month-End Close',
+    topics: ['data-warehouses', 'data-quality', 'data-modeling', 'data-governance'],
+    sprite: 'golem-teal',
+    intro: 'Finance needs every number reconciled, explained and traced to its source. Today.',
     elite: true,
   },
 ];

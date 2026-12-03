@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const TYPES = [
@@ -12,6 +14,25 @@ const TYPES = [
   'Explain',
   'Scenario',
 ];
+
+interface DiagramQuestion {
+  type: string;
+  prompt: string;
+  faultyNodes?: string[];
+}
+
+/** Diagram questions with clickable faulty nodes, from the built content. */
+function diagramQuestions(): (DiagramQuestion & { faultyNodes: string[] })[] {
+  const dir = 'public/content/topics';
+  return readdirSync(dir).flatMap((f) =>
+    (JSON.parse(readFileSync(join(dir, f), 'utf8')) as { questions: DiagramQuestion[] }).questions
+      .filter((q) => q.type === 'diagram_review' && q.faultyNodes?.length)
+      .map((q) => q as DiagramQuestion & { faultyNodes: string[] }),
+  );
+}
+
+/** First line of a markdown prompt, without inline formatting, to find it on the page. */
+const firstLine = (md: string) => md.trim().split('\n')[0]!.replace(/[*`_]/g, '').slice(0, 40);
 
 /** Opens Study mode with only the given question types selected. */
 async function openStudy(page: Page, keepTypes: string[]) {
@@ -34,7 +55,14 @@ test.describe('Study mode', () => {
     await openStudy(page, ['Diagram review']);
     await page.getByRole('button', { name: /^▶ Start/ }).click();
 
-    const node = page.locator('[data-testid="mermaid"] [data-node-id="D"]');
+    // The bank has several diagram questions: look up the faulty node of the one shown.
+    await expect(page.locator('[data-testid="mermaid"] [data-node-id]').first()).toBeVisible();
+    const shown = await page.locator('main').innerText();
+    const question = diagramQuestions().find((q) => shown.includes(firstLine(q.prompt)));
+    expect(question, 'the diagram question on screen is in the bank').toBeDefined();
+    const node = page.locator(
+      `[data-testid="mermaid"] [data-node-id="${question!.faultyNodes[0]}"]`,
+    );
     await expect(node).toBeVisible();
     await node.click();
     await expect(node).toHaveAttribute('aria-pressed', 'true');

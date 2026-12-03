@@ -59,14 +59,18 @@ classes:
     blurb: Builds reliable pipelines and data platforms that everyone else depends on.
     topics:
       { sql: 3, data-modeling: 2, etl-pipelines: 3, airflow: 2, spark: 2, streaming: 2, dbt: 2,
-        lakehouse: 2, data-quality: 2, python-data: 2, cloud-data: 1, data-system-design: 2 }
+        lakehouse: 2, data-warehouses: 2, data-ingestion: 2, data-quality: 2, python-data: 2,
+        data-system-design: 2, data-architecture: 2, cloud-data: 1, processing-engines: 1,
+        data-governance: 1, dataops: 1 }
     starterSpells: [sql, etl-pipelines, airflow, spark]
 
   - id: analytics-engineer
     name: Analytics Engineer
     guild: data-ai
     blurb: Turns raw data into trusted, well-modelled tables and metrics.
-    topics: { sql: 3, dbt: 3, data-modeling: 3, data-quality: 2, analytics: 2, lakehouse: 1, git: 1 }
+    topics:
+      { sql: 3, dbt: 3, data-modeling: 3, data-quality: 2, analytics: 2, data-warehouses: 2,
+        data-governance: 1, data-architecture: 1, lakehouse: 1, git: 1 }
     starterSpells: [sql, dbt, data-modeling, data-quality]
 
   - id: data-analyst
@@ -91,7 +95,7 @@ classes:
     blurb: Takes models from notebook to production and keeps them healthy.
     topics:
       { machine-learning: 3, mlops: 3, deep-learning: 2, python-data: 2, spark: 1, containers: 1,
-        kubernetes: 1, data-system-design: 1 }
+        kubernetes: 1, data-system-design: 1, processing-engines: 1 }
     starterSpells: [machine-learning, mlops, deep-learning, python-data]
 
   - id: ai-engineer

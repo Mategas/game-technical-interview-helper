@@ -1,0 +1,397 @@
+topic: data-ingestion
+questions:
+  - id: data-ingestion-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is **change data capture (CDC)**?
+    writtenPrompt: What is change data capture and why is it often better than repeated full extracts?
+    options:
+      - { text: 'Capturing inserts, updates and deletes from a source as they happen', correct: true }
+      - { text: 'Copying the full source tables every night and comparing them by hand' }
+      - { text: 'Encrypting the data while it is moving between two different systems' }
+      - { text: 'Compressing changed files before they are uploaded to object storage' }
+    modelAnswer: |
+      CDC captures row-level changes (inserts, updates, deletes) from a source, usually by
+      reading the database's transaction log, and streams them downstream. Compared with full
+      extracts it moves far less data, lowers latency, puts almost no query load on the
+      source and captures deletes and intermediate states.
+    rubric:
+      - point: Row-level change events including deletes
+        keywords: [insert, update, delete, change]
+      - point: Usually from the transaction log
+        keywords: [log, wal, binlog, transaction log]
+      - point: Less data, lower latency, low source load
+        keywords: [latency, less data, load]
+    explanation: Debezium, AWS DMS, GCP Datastream and Fivetran all offer log-based CDC.
+    references:
+      - title: Debezium — Documentation
+        url: https://debezium.io/documentation/reference/stable/
+
+  - id: data-ingestion-002
+    type: matching
+    difficulty: 2
+    prompt: Match each way of extracting data from a source to its main drawback.
+    writtenPrompt: |
+      Compare full extracts, timestamp-based incremental extracts, trigger-based CDC and
+      log-based CDC. What are the trade-offs of each?
+    pairs:
+      - { left: Full snapshot extract, right: Moves everything every time; slow and heavy on the source }
+      - { left: Timestamp incremental (updated_at), right: Misses hard deletes and rows updated without the timestamp }
+      - { left: Trigger-based CDC, right: Adds write overhead inside every source transaction }
+      - { left: Log-based CDC, right: Needs log access/replication setup and careful ops on the source }
+    modelAnswer: |
+      Full extracts are simple but don't scale. Timestamp incrementals are cheap but blind to
+      deletes and depend on a reliable `updated_at`. Triggers capture everything but slow the
+      application's writes. Log-based CDC is the most complete and lightest at runtime but
+      needs permissions, replication slots/binlog retention and monitoring.
+    rubric:
+      - point: Full extract cost
+        keywords: [full, heavy, everything]
+      - point: Timestamp incremental misses deletes
+        keywords: [delete, updated_at, miss]
+      - point: Triggers add write overhead
+        keywords: [trigger, overhead]
+      - point: Log-based needs setup and ops
+        keywords: [log, replication, binlog, slot, setup]
+    explanation: 'Pick per table: a 1,000-row reference table doesn''t need CDC.'
+    references:
+      - title: Debezium — Features
+        url: https://debezium.io/documentation/reference/stable/features.html
+
+  - id: data-ingestion-003
+    type: matching
+    difficulty: 2
+    prompt: Match each ingestion tool to what it is.
+    writtenPrompt: |
+      What are Fivetran, Airbyte, Debezium, Kafka Connect and dlt, and when would you use
+      each?
+    pairs:
+      - { left: Fivetran, right: Fully managed ELT connectors for SaaS apps and databases }
+      - { left: Airbyte, right: Open-source connector platform, self-hosted or cloud }
+      - { left: Debezium, right: Open-source log-based CDC that emits change events (often to Kafka) }
+      - { left: Kafka Connect, right: Framework for running source and sink connectors around Kafka }
+      - { left: dlt (data load tool), right: Python library for writing your own pipelines with schema inference }
+    modelAnswer: |
+      Fivetran: buy, don't build, for standard SaaS/DB sources (priced by usage). Airbyte: a
+      large connector catalogue you can run yourself or extend. Debezium: CDC from databases
+      into Kafka. Kafka Connect: the runtime for Kafka source/sink connectors (Debezium runs on
+      it). dlt: lightweight Python code for custom APIs.
+    rubric:
+      - point: Managed vs open-source connector platforms
+        keywords: [managed, open-source, open source, fivetran, airbyte]
+      - point: Debezium for CDC
+        keywords: [debezium, cdc]
+      - point: Kafka Connect as connector runtime
+        keywords: [kafka connect, source, sink]
+      - point: Code-first option for custom sources
+        keywords: [dlt, python, custom]
+    explanation: '"Build vs buy" for connectors is a common interview discussion.'
+    references:
+      - title: Airbyte — Documentation
+        url: https://docs.airbyte.com/
+      - title: dlt — Documentation
+        url: https://dlthub.com/docs/intro
+
+  - id: data-ingestion-004
+    type: single_choice
+    difficulty: 2
+    prompt: What does **reverse ETL** (Hightouch, Census) do?
+    writtenPrompt: What is reverse ETL, and what risks does it bring?
+    options:
+      - { text: 'Syncs modelled warehouse data back into operational tools like a CRM', correct: true }
+      - { text: 'Undoes a bad ETL load by restoring the previous version of every table' }
+      - { text: 'Loads raw data first and transforms it afterwards inside the warehouse' }
+      - { text: 'Replays a Kafka topic backwards to rebuild state from the latest events' }
+    modelAnswer: |
+      Reverse ETL pushes warehouse results (lead scores, customer segments, LTV) into tools
+      people work in: Salesforce, HubSpot, ad platforms, support desks. The warehouse becomes
+      a source for operations, so its models need production-grade tests, SLAs and change
+      management, and syncs must respect rate limits and PII rules.
+    rubric:
+      - point: Warehouse → operational tools
+        keywords: [crm, salesforce, operational, back into, sync]
+      - point: Use cases (segments, scores)
+        keywords: [segment, score, ltv, audience]
+      - point: Raises the bar for reliability and governance
+        keywords: [sla, test, pii, reliab, rate limit]
+    explanation: Once marketing campaigns depend on your model, it's a production system.
+    references:
+      - title: Hightouch — What is reverse ETL?
+        url: https://hightouch.com/blog/reverse-etl
+
+  - id: data-ingestion-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You page through `/orders?offset=…&limit=100` sorted by `created_at`. New orders are
+      created while you paginate, and some orders get **skipped or repeated**. Fix?
+    writtenPrompt: Why is offset pagination unreliable for extracting changing data, and what is better?
+    options:
+      - { text: 'Use cursor (keyset) pagination on a stable sort key such as (created_at, id)', correct: true }
+      - { text: 'Use a bigger page size, so that fewer pages are requested for the extract' }
+      - { text: 'Run the extraction at night, when hopefully nobody is creating new orders' }
+      - { text: 'Request every page twice and keep whichever copy came back the second time' }
+    modelAnswer: |
+      With offsets, inserts or deletes during the scan shift rows between pages. Keyset/cursor
+      pagination ("give me 100 rows after (created_at, id) = X") is stable and also faster
+      for deep pages. Use an API-provided cursor when there is one, include a tie-breaker in
+      the sort, and de-duplicate on the id anyway.
+    rubric:
+      - point: Offsets shift when data changes
+        keywords: [offset, shift, insert, skip, repeat]
+      - point: Cursor/keyset pagination on a stable key
+        keywords: [cursor, keyset, after, stable]
+      - point: Tie-breaker and dedupe
+        keywords: [tie, id, dedup]
+    explanation: Deep offset pagination also gets slower with every page on most databases.
+    references:
+      - title: Use The Index, Luke — Paging through results
+        url: https://use-the-index-luke.com/no-offset
+
+  - id: data-ingestion-006
+    type: true_false
+    difficulty: 2
+    prompt: 'True or false: Debezium captures changes by querying each table periodically for new rows.'
+    writtenPrompt: How does Debezium capture changes from a database?
+    answer: false
+    modelAnswer: |
+      False. Debezium reads the database's change log: the Postgres WAL via logical
+      replication, the MySQL binlog, SQL Server CDC tables, the MongoDB oplog/change streams.
+      It typically starts with a consistent snapshot, then streams each change as an event
+      with before/after values and an operation type.
+    rubric:
+      - point: Reads the transaction/change log
+        keywords: [wal, binlog, log, oplog, replication]
+      - point: Snapshot then streaming
+        keywords: [snapshot, stream]
+      - point: Events carry before/after and operation
+        keywords: [before, after, operation, op]
+    explanation: Log-based capture is why CDC barely loads the source.
+    references:
+      - title: Debezium — Architecture
+        url: https://debezium.io/documentation/reference/stable/architecture.html
+
+  - id: data-ingestion-007
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      The Debezium connector for Postgres was stopped for a week during a migration. The
+      **primary database's disk is filling up**. Why?
+    writtenPrompt: |
+      Why can a stopped CDC connector fill the source Postgres database's disk, and how do
+      you prevent it?
+    options:
+      - { text: 'Its replication slot keeps WAL that it hasn’t consumed, so WAL can’t be recycled', correct: true }
+      - { text: 'Debezium writes its own change events into the Postgres data directory' }
+      - { text: 'Postgres buffers the change events in memory and then spills them to disk' }
+      - { text: 'The connector left a long-running snapshot query that bloats every table' }
+    modelAnswer: |
+      A logical replication slot guarantees the consumer won't miss changes, so Postgres keeps
+      all WAL since the slot's position. A stopped or lagging consumer makes WAL pile up until
+      the disk fills and takes the primary down. Monitor slot lag, alert early, set
+      `max_slot_wal_keep_size` as a safety valve, and drop slots you no longer need.
+    rubric:
+      - point: Replication slot retains WAL
+        keywords: [replication slot, slot, retain, wal]
+      - point: Stopped consumer → WAL growth → disk full
+        keywords: [stopped, lag, grow, disk]
+      - point: Monitor lag, max_slot_wal_keep_size, drop unused slots
+        keywords: [monitor, alert, max_slot_wal_keep_size, drop]
+    explanation: This is the classic CDC production incident; knowing it signals real experience.
+    references:
+      - title: PostgreSQL — Replication slots
+        url: https://www.postgresql.org/docs/current/logicaldecoding-explanation.html#LOGICALDECODING-REPLICATION-SLOTS
+
+  - id: data-ingestion-008
+    type: matching
+    difficulty: 3
+    prompt: Match each Debezium operation code to its meaning.
+    writtenPrompt: What operation types does a CDC change event carry, and how do you apply each one downstream?
+    pairs:
+      - { left: "c", right: Insert (create) of a new row }
+      - { left: "u", right: Update with before and after images }
+      - { left: "d", right: Delete; often followed by a tombstone for compaction }
+      - { left: "r", right: Read during the initial snapshot }
+    modelAnswer: |
+      Apply `c`, `u` and `r` as upserts of the `after` image, and `d` as a delete (or a soft
+      delete flag), in source order (LSN/position) per key. Tombstones (null-value messages)
+      let Kafka log compaction remove the key.
+    rubric:
+      - point: c/u/r become upserts
+        keywords: [upsert, insert, update, snapshot]
+      - point: d becomes a delete or soft delete
+        keywords: [delete, soft delete]
+      - point: Apply in order per key; tombstones
+        keywords: [order, lsn, position, tombstone]
+    explanation: Ordering per primary key is what Kafka partitioning by key preserves.
+    references:
+      - title: Debezium — PostgreSQL connector (data change events)
+        url: https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-events
+
+  - id: data-ingestion-009
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      Partners upload large CSV files to an SFTP server / bucket. What should the ingestion
+      job do? Select all that apply.
+    writtenPrompt: What would you build into a pipeline that ingests partner files from SFTP or a bucket?
+    options:
+      - { text: 'Only process a file once it is complete (marker file, rename or stable size)', correct: true }
+      - { text: 'Verify checksums or row counts against a manifest', correct: true }
+      - { text: 'Record each processed file so re-sends are not loaded twice', correct: true }
+      - { text: 'Validate the header/schema and quarantine bad files', correct: true }
+      - { text: 'Start processing as soon as the file name appears' }
+      - { text: 'Delete the original immediately after reading it' }
+    modelAnswer: |
+      Don't read half-uploaded files: wait for a completion signal. Validate integrity
+      (checksums, counts) and structure (header, types, encoding, delimiter), keep a ledger
+      of loaded files, quarantine bad ones with an alert to the partner, and archive the
+      originals for replay.
+    rubric:
+      - point: Wait for complete files
+        keywords: [complete, marker, _success, partial, stable]
+      - point: Integrity and schema validation
+        keywords: [checksum, count, manifest, schema, header]
+      - point: Ledger/idempotency, quarantine, archive
+        keywords: [ledger, track, idempot, quarantine, archive]
+    explanation: Files are the oldest integration pattern and still everywhere in B2B.
+    references:
+      - title: Google Cloud Storage — Object change notifications (Pub/Sub)
+        url: https://cloud.google.com/storage/docs/pubsub-notifications
+
+  - id: data-ingestion-010
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Stripe sends **webhooks** for payment events. How should the receiving endpoint be
+      designed?
+    writtenPrompt: How do you build a reliable webhook receiver for a data pipeline?
+    options:
+      - { text: 'Verify the signature, store the event, return 200 fast, process async; dedupe on event id', correct: true }
+      - { text: 'Process each event fully, writing to the warehouse before replying to Stripe' }
+      - { text: 'Reply 500 to every event so Stripe retries it until the warehouse is ready for it' }
+      - { text: 'Expose the endpoint without authentication so that no events are ever rejected' }
+    modelAnswer: |
+      Senders retry on timeouts and errors and may deliver duplicates or out of order. Verify
+      the signature, persist the raw event (queue or table) and acknowledge quickly; process
+      asynchronously and idempotently using the event id; order by the event's own
+      timestamp/version. Periodically reconcile against the provider's API to catch missed
+      events.
+    rubric:
+      - point: Verify signature
+        keywords: [signature, verify, authentic]
+      - point: Persist then acknowledge quickly; async processing
+        keywords: [persist, queue, acknowledge, 200, async]
+      - point: Idempotency on event id / ordering
+        keywords: [idempot, event id, dedup, order]
+      - point: Reconcile against the API
+        keywords: [reconcil, backfill, api]
+    explanation: Webhooks are at-least-once by design.
+    references:
+      - title: Stripe — Receive webhook events (best practices)
+        url: https://docs.stripe.com/webhooks
+
+  - id: data-ingestion-011
+    type: fill_blank
+    difficulty: 1
+    prompt: |
+      When a SaaS tool **pushes** an HTTP POST to your endpoint each time something happens
+      (instead of you polling its API), that is called a ____.
+    accepted: [webhook, webhooks, a webhook]
+    modelAnswer: |
+      A webhook. Push gives low latency without polling, but you must run an always-on
+      endpoint and handle retries, duplicates and missed deliveries.
+    rubric:
+      - point: Names webhooks
+        keywords: [webhook]
+      - point: Push vs poll trade-offs
+        keywords: [push, poll, latency, retry]
+    explanation: Many pipelines combine webhooks for speed with periodic API pulls for completeness.
+    references:
+      - title: Stripe — Webhooks
+        url: https://docs.stripe.com/webhooks
+
+  - id: data-ingestion-012
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A legacy MySQL table (80M rows) has **no updated_at**, and the DBA won't allow binlog
+      CDC. You need daily changes, including deletes. What is the most practical approach?
+    writtenPrompt: How do you detect changes in a source that has no timestamps and no CDC?
+    options:
+      - { text: 'Extract a daily snapshot and diff it with yesterday’s by key and row hash', correct: true }
+      - { text: 'Use the primary key: any id above yesterday’s maximum counts as a change' }
+      - { text: 'Assume rows never change after insert and load only the newest ids each day' }
+      - { text: 'Ask analysts to report rows that look wrong so they can be reloaded by hand' }
+    modelAnswer: |
+      Snapshot-and-diff: extract the table (from a replica, off-peak, in parallel key ranges),
+      compute a hash of each row's columns, and compare with the previous snapshot: new keys
+      are inserts, missing keys are deletes, changed hashes are updates. Store as SCD2 or a
+      change log. It's heavy, so keep pushing for CDC or an `updated_at` with the source team.
+    rubric:
+      - point: Snapshot and compare with previous
+        keywords: [snapshot, diff, compare, previous]
+      - point: Row hash for updates; missing keys for deletes
+        keywords: [hash, missing, deleted, update]
+      - point: Minimise source load (replica, off-peak)
+        keywords: [replica, off-peak, parallel]
+    explanation: Sometimes the right answer is the unglamorous one, plus a plan to improve the source.
+    references:
+      - title: dbt — Snapshots (check strategy compares column values)
+        url: https://docs.getdbt.com/docs/build/snapshots
+
+  - id: data-ingestion-013
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Would you **build or buy** ingestion connectors for 40 SaaS sources (Salesforce, Zendesk,
+      Stripe, ad platforms…)? Explain how you'd decide.
+    modelAnswer: |
+      Compare total cost of ownership: building means writing and maintaining auth,
+      pagination, rate limits, schema changes and API deprecations for 40 sources, forever.
+      Buying (Fivetran, Airbyte Cloud, Stitch) costs money (often usage-based, which can grow
+      fast with volume) but frees engineers for modelling. Decide per source: buy for
+      standard, high-churn SaaS APIs; build (dlt, custom code) for niche or internal sources,
+      very high volumes where usage pricing hurts, or strict data-residency/security needs.
+      Check connector quality (incremental support, deletes, history) before committing.
+    rubric:
+      - point: Total cost of ownership / maintenance burden
+        keywords: [maintenance, tco, total cost, api change]
+      - point: Managed pricing model and growth
+        keywords: [pricing, usage, mar, cost]
+      - point: Decide per source
+        keywords: [per source, mix, hybrid, niche]
+      - point: Security/residency and connector quality
+        keywords: [security, residency, quality, incremental, delete]
+    explanation: '"Engineer time is the most expensive resource" is a fair argument, but not the only one.'
+    references:
+      - title: Fivetran — Documentation
+        url: https://fivetran.com/docs/getting-started
+
+  - id: data-ingestion-014
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Move a 500 GB nightly **full extract** of the `orders` table to **CDC**, with no gap or
+      duplicate at the cutover. How?
+    modelAnswer: |
+      Start the CDC connector with a consistent initial snapshot that records the log
+      position (LSN/GTID) at which it was taken, then stream changes from exactly that
+      position, so snapshot and stream join without gaps. (Debezium's incremental snapshots
+      can do this without long locks.) Run CDC in parallel with the old nightly job and
+      reconcile the two (counts, key sets, hashes) for a while; only then switch consumers
+      and retire the full extract. Make the merge idempotent (apply by key and LSN) so
+      overlaps are harmless.
+    rubric:
+      - point: Snapshot tied to a log position
+        keywords: [snapshot, lsn, gtid, position, consistent]
+      - point: Stream from that position
+        keywords: [stream, from that position, no gap]
+      - point: Parallel run and reconciliation before cutover
+        keywords: [parallel, reconcil, compare, cutover]
+      - point: Idempotent apply by key/order
+        keywords: [idempot, merge, by key, order]
+    explanation: Cutovers fail at the seams; describing the seam precisely is the senior answer.
+    references:
+      - title: Debezium — Incremental snapshots
+        url: https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-incremental-snapshots
