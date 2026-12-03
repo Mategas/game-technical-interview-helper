@@ -59,7 +59,6 @@ export function SpellBar({
             className={`spell ${s.soft ? 'spell--soft' : ''} ${free ? 'spell--free' : ''}`}
             disabled={!c.ok}
             title={title}
-            aria-label={`${s.name}: ${desc}`}
             aria-keyshortcuts={i < 9 ? `Alt+${i + 1}` : undefined}
             onClick={() => onCast(s)}
           >
@@ -67,6 +66,7 @@ export function SpellBar({
               {info.icon}
             </span>
             <span className="spell__name">{s.name}</span>
+            <span className="sr-only">: {desc}</span>
             {rank > 0 && (
               <span className="spell__rank" aria-hidden="true" title={rankName(rank)}>
                 {RANKS[rank]!.icon}

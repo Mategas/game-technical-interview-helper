@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { PhaserGame } from '@/game/PhaserGame';
 import { providerInfo } from '@/core/ai/catalog';
 import { useAiLink } from '@/store/aiLink';
@@ -14,13 +14,19 @@ import { MapScreen } from '@/ui/screens/MapScreen';
 import { Battle } from '@/ui/screens/Battle';
 import { RunResults } from '@/ui/screens/RunResults';
 import { Grimoire } from '@/ui/screens/Grimoire';
+import { Settings } from '@/ui/screens/Settings';
+import { MockInterview } from '@/ui/screens/MockInterview';
 import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { bridge } from '@/game/bridge';
+import { VoiceToggle } from '@/ui/question/ReadAloud';
+import { useGameAudio } from '@/ui/useGameAudio';
+import { useDisplaySettings } from '@/ui/useDisplaySettings';
 
 const NAV: { screen: Screen; icon: string; label: string }[] = [
   { screen: 'menu', icon: '⌂', label: 'Main menu' },
   { screen: 'study', icon: '✎', label: 'Study mode' },
+  { screen: 'mock', icon: '☏', label: 'Mock interview' },
   { screen: 'custom', icon: '⚑', label: 'Custom run' },
   { screen: 'library', icon: '▤', label: 'Library' },
   { screen: 'grimoire', icon: '✦', label: 'Grimoire' },
@@ -65,6 +71,10 @@ function ScreenView({ screen }: { screen: Screen }) {
       return <RunResults />;
     case 'grimoire':
       return <Grimoire />;
+    case 'settings':
+      return <Settings />;
+    case 'mock':
+      return <MockInterview />;
     default:
       return <ComingSoon title={TAB_NAMES[screen]} />;
   }
@@ -74,6 +84,24 @@ export function App() {
   const screen = useUi((s) => s.screen);
   const go = useUi((s) => s.go);
   useOpenRouterCallback();
+  useGameAudio(screen);
+  useDisplaySettings();
+  // On a screen change, move focus to its heading (unless the screen focused something itself),
+  // so keyboard and screen-reader users land on the new screen instead of the old button.
+  const editorRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const t = setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && editor.contains(active)) return;
+      const heading = editor.querySelector<HTMLElement>('h1');
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [screen]);
   useEffect(() => {
     void useAiLink.getState().hydrate();
     void useRun.getState().hydrate();
@@ -125,7 +153,7 @@ export function App() {
           <div className="tab tab--active">{TAB_NAMES[screen]}</div>
         </div>
         <PhaserGame visible={SCREENS_WITH_VIEWPORT.has(screen)} />
-        <section className="editor" aria-live="polite">
+        <section className="editor" ref={editorRef}>
           <ScreenView screen={screen} />
         </section>
       </main>
@@ -134,6 +162,7 @@ export function App() {
         <span className="statusbar__item">⎇ main</span>
         <span className="statusbar__item">✓ 0 problems</span>
         <span className="statusbar__spacer" />
+        <VoiceToggle />
         <AiStatus onClick={() => go('ai')} />
         <span className="statusbar__item">UTF-8</span>
         <span className="statusbar__item">TypeScript React</span>

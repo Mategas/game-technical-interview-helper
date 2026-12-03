@@ -393,7 +393,7 @@ function RunHistory({ runs }: { runs: RunSummary[] }) {
           <thead>
             <tr>
               <th>When</th>
-              <th>Role</th>
+              <th>Hero</th>
               <th>Result</th>
               <th>Right</th>
               <th>XP</th>
@@ -405,8 +405,8 @@ function RunHistory({ runs }: { runs: RunSummary[] }) {
               <tr key={r.id}>
                 <td className="small">{new Date(r.endedAt).toLocaleDateString()}</td>
                 <td>
-                  {SENIORITY_INFO[r.seniority].name}{' '}
-                  {index?.classes.find((c) => c.id === r.classId)?.name ?? r.classId}
+                  {index?.classes.find((c) => c.id === r.classId)?.name ?? r.classId}{' '}
+                  <span className="small dim">({SENIORITY_INFO[r.seniority].name})</span>
                   {r.packTitle && <div className="small dim">{r.packTitle}</div>}
                 </td>
                 <td className={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</td>

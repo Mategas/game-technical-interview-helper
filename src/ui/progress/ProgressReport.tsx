@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { playSfx } from '@/core/audio/sfx';
 import { achievementById } from '@/core/progress/achievements';
 import { levelFor, titleFor } from '@/core/progress/levels';
 import { RANKS, rankName } from '@/core/progress/mastery';
@@ -28,6 +30,10 @@ export function ProgressReport({ session }: { session: string }) {
   const perks = PERKS.filter((p) => levels.includes(p.level));
   const due = dueCards(progress, today).length;
   const level = levelFor(progress.xp);
+  const leveledUp = levels.length > 0;
+  useEffect(() => {
+    if (leveledUp) playSfx('levelup');
+  }, [leveledUp]);
 
   return (
     <section className="card stack progress-report" aria-label="Progress">

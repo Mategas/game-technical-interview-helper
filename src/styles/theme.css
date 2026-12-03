@@ -10,7 +10,8 @@
   --border: #333c57;
   --text: #e6eaf2;
   --muted: #94b0c2;
-  --dim: #566c86;
+  /* At least 4.5:1 on --bg and --panel (WCAG AA) */
+  --dim: #7a8ca6;
   --accent: #41a6f6;
   --accent-2: #73eff7;
   --good: #38b764;
@@ -203,7 +204,8 @@ a {
   border-bottom: 1px solid var(--border);
 }
 .viewport canvas {
-  image-rendering: pixelated;
+  /* The canvas is drawn larger than it is shown (see RENDER_ZOOM): scale it down smoothly. */
+  image-rendering: auto;
 }
 .viewport--hidden {
   display: none;
@@ -483,4 +485,19 @@ textarea:focus {
 }
 .menu-action--primary {
   border-color: var(--accent);
+}
+
+/* Reduced motion: the setting in Settings, or the system preference (see useDisplaySettings). */
+html[data-motion='reduce'] *,
+html[data-motion='reduce'] *::before,
+html[data-motion='reduce'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Headings get focus on screen changes (for screen readers): no outline for that. */
+h1[tabindex='-1']:focus {
+  outline: none;
 }

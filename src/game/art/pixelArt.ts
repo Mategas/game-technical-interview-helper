@@ -263,6 +263,104 @@ const HYDRA = [
   '....000....000..',
 ];
 
+// Class heroes: one base sprite per guild, recoloured per class (see HERO_LOOKS).
+
+/** Builders: hard hat, work vest, wrench. */
+const BUILDER = [
+  '................',
+  '.....00000......',
+  '....0444440.....',
+  '...044444440....',
+  '..00333333300...',
+  '...0cccccc0.....',
+  '...0c0cc0c0.....',
+  '...0cccccc0.....',
+  '....0c22c0..0d0.',
+  '...03333330.0d0.',
+  '..0343333430dd0.',
+  '..0c0333330dd0..',
+  '...0333333000...',
+  '....099990......',
+  '....090090......',
+  '...00000000.....',
+];
+
+/** Infrastructure: helmet with a plume, armour and a shield. */
+const KNIGHT = [
+  '......22........',
+  '.....0220.......',
+  '....0dddd0......',
+  '...0ddddddd0....',
+  '...0d0000dd0....',
+  '...0ddddddd0....',
+  '....0eddde0.....',
+  '..00ddddddd0....',
+  '.099dededed0....',
+  '.09b9ddddddd0...',
+  '.0bbb9ddddd0c0..',
+  '.09b90dddd0.....',
+  '..090.0dd0......',
+  '...0..0ee0......',
+  '.....0e00e0.....',
+  '.....00..00.....',
+];
+
+/** Quality & Leadership: a hooded inspector with a magnifying glass. */
+const INSPECTOR = [
+  '.....0000.......',
+  '....066660......',
+  '...06655660.....',
+  '..0665cccc0.....',
+  '..066c0cc00.....',
+  '..066cccccc0....',
+  '..0660c22c0.0000',
+  '..06660cc00.0bb0',
+  '..0666666660bbb0',
+  '.06666666660000.',
+  '.0c06666660d0...',
+  '..0066666600....',
+  '...06666660.....',
+  '....077770......',
+  '....070070......',
+  '...00000000.....',
+];
+
+/** Each class: its guild's sprite and a palette swap so classes in a guild look different. */
+export const HERO_LOOKS: Record<string, { rows: string[]; swap?: Record<string, string> }> = {
+  // Builders (vest colour)
+  backend: { rows: BUILDER },
+  frontend: { rows: BUILDER, swap: { '3': '2' } },
+  fullstack: { rows: BUILDER, swap: { '3': '1', '4': '3' } },
+  mobile: { rows: BUILDER, swap: { '3': '6', '4': '5' } },
+  'game-dev': { rows: BUILDER, swap: { '3': '9', '4': 'a' } },
+  embedded: { rows: BUILDER, swap: { '3': 'e', '4': 'd' } },
+  // Data & AI (robe colour)
+  'data-engineer': { rows: HERO },
+  'analytics-engineer': { rows: HERO, swap: { '9': '7', a: 'b' } },
+  'data-analyst': { rows: HERO, swap: { '9': '6', a: '5' } },
+  'data-scientist': { rows: HERO, swap: { '9': '1', a: '2' } },
+  'ml-engineer': { rows: HERO, swap: { '9': '2', a: '3' } },
+  'ai-engineer': { rows: HERO, swap: { '9': 'f', a: 'b' } },
+  // Infrastructure (plume and shield)
+  devops: { rows: KNIGHT },
+  sre: { rows: KNIGHT, swap: { '2': '3', '9': '2', b: '4' } },
+  'platform-cloud': { rows: KNIGHT, swap: { '2': 'a', '9': '7' } },
+  security: { rows: KNIGHT, swap: { d: 'e', e: 'f', '2': '5', '9': '0', b: '5' } },
+  dba: { rows: KNIGHT, swap: { '2': '4', '9': '6', b: '5' } },
+  // Quality & Leadership (hood colour)
+  'qa-sdet': { rows: INSPECTOR },
+  'solutions-architect': { rows: INSPECTOR, swap: { '6': '9', '5': 'a', '7': '8' } },
+  'engineering-manager': { rows: INSPECTOR, swap: { '6': '2', '5': '3', '7': '1' } },
+};
+
+/** The texture key of a class's hero (the wizard for classes without a look of their own). */
+export function heroSprite(classId: string | undefined): string {
+  return classId && HERO_LOOKS[classId] ? `hero-${classId}` : 'hero';
+}
+
+/** One hero per guild, for the title screen. */
+export const GUILD_HEROES = ['hero-backend', 'hero-data-engineer', 'hero-devops', 'hero-qa-sdet'];
+
 // Map node icons (8x8)
 const NODE_ICONS: Record<string, string[]> = {
   encounter: [
@@ -376,6 +474,7 @@ export const SPRITES: Record<string, SpriteDef> = {
   kraken: { rows: KRAKEN },
   'kraken-red': { rows: KRAKEN, swap: { '1': '2', c: '4' } },
   hydra: { rows: HYDRA },
+  ...Object.fromEntries(Object.entries(HERO_LOOKS).map(([id, look]) => [`hero-${id}`, look])),
   ...Object.fromEntries(
     Object.entries(NODE_ICONS).map(([k, rows]) => [`node-${k}`, { rows }] as const),
   ),

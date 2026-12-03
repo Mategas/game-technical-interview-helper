@@ -22,6 +22,7 @@ import { SessionResults } from '../common/SessionResults';
 import { answerInput } from '@/core/progress/fromRun';
 import { reviewWeightNow, useProgress } from '@/store/progress';
 import { ProgressReport } from '../progress/ProgressReport';
+import { playSfx } from '@/core/audio/sfx';
 import { ReviewDue } from '../progress/ProfileStrip';
 
 const ALL = '__all__';
@@ -485,6 +486,7 @@ function Session({
         topicName={topicName}
         assists
         onComplete={(result) => {
+          playSfx(result.correct ? 'correct' : 'wrong');
           setResults((r) => [...r, { question: q, result }]);
           void useProgress.getState().recordAnswers([answerInput(q, mode, result)], {
             session: studySession(seed),

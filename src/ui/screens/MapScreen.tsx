@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { EventBus, GameEvents } from '@/game/EventBus';
 import { bridge } from '@/game/bridge';
+import { playSfx } from '@/core/audio/sfx';
+import { heroSprite } from '@/game/art/pixelArt';
 import { BALANCE, NODE_INFO } from '@/core/run/balance';
 import { eventById } from '@/core/run/data/events';
 import { itemById } from '@/core/run/data/items';
@@ -35,6 +37,7 @@ function MapView({ run, ctx }: { run: RunState; ctx: RunContext }) {
   const pos = mapPosition(run);
 
   const choose = (nodeId: string) => {
+    playSfx('select');
     const next = useRun.getState().dispatch({ type: 'chooseNode', nodeId });
     if (next?.status === 'battle') go('battle');
   };
@@ -50,8 +53,9 @@ function MapView({ run, ctx }: { run: RunState; ctx: RunContext }) {
       current: run.nodeId,
       visited: run.visited,
       reachable: run.status === 'map' ? reachableIds.split(',').filter(Boolean) : [],
+      heroSprite: heroSprite(run.config.classId),
     });
-  }, [run.map, run.nodeId, run.visited, run.status, reachableIds]);
+  }, [run.map, run.nodeId, run.visited, run.status, reachableIds, run.config.classId]);
   useEffect(() => {
     const onPick = (id: string) => {
       if (useRun.getState().run?.status === 'map') choose(id);
@@ -153,7 +157,10 @@ function Shop({ run }: { run: RunState }) {
               <button
                 className="btn btn--small"
                 disabled={sold || run.kudos < offer.price}
-                onClick={() => dispatch({ type: 'buy', itemId: offer.id })}
+                onClick={() => {
+                  playSfx('coin');
+                  dispatch({ type: 'buy', itemId: offer.id });
+                }}
               >
                 {sold ? 'Bought' : `Buy · ${offer.price} kudos`}
               </button>
@@ -171,7 +178,10 @@ function Shop({ run }: { run: RunState }) {
           <button
             className="btn btn--small"
             disabled={shop.healBought || run.kudos < heal.cost || run.composure >= run.maxComposure}
-            onClick={() => dispatch({ type: 'buyHeal' })}
+            onClick={() => {
+              playSfx('coin');
+              dispatch({ type: 'buyHeal' });
+            }}
           >
             {shop.healBought ? 'Eaten' : `Buy · ${heal.cost} kudos`}
           </button>

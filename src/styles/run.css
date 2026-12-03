@@ -133,7 +133,8 @@
 .clock {
   min-width: 70px;
   padding: 2px 10px;
-  font-family: var(--font-pixel);
+  font-family: var(--font-mono);
+  font-weight: 700;
   font-size: 1.1rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -478,7 +479,9 @@
 }
 .run-stats dd {
   margin: 0;
-  font-family: var(--font-pixel);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: 1.2rem;
 }
 
@@ -487,4 +490,222 @@
   .clock--over {
     animation: none;
   }
+}
+
+/* ---------- Character select ---------- */
+.hero-select__mode {
+  margin-bottom: 10px;
+}
+.hero-select {
+  display: grid;
+  grid-template-columns: 1fr 240px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .hero-select {
+    grid-template-columns: 1fr;
+  }
+}
+.hero-select__guilds {
+  display: grid;
+  gap: 12px;
+}
+.hero-guild__name {
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hero-guild__classes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.hero-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  font: inherit;
+  color: var(--text);
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    transform 0.08s,
+    border-color 0.08s;
+}
+.hero-card:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.hero-card:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.hero-card .pixel-sprite {
+  transition: transform 0.1s;
+}
+.hero-card--hero {
+  border-color: var(--accent);
+  background: var(--navy);
+}
+.hero-card--hero .hero-card__meta {
+  color: var(--muted);
+}
+.hero-card--hero .pixel-sprite {
+  transform: scale(1.12);
+}
+.hero-card--companion {
+  border-color: var(--accent-2);
+  border-style: dashed;
+}
+.hero-select--companion .hero-card:not(.hero-card--hero) {
+  border-style: dashed;
+}
+.hero-card__name {
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+.hero-card__meta {
+  font-size: 0.68rem;
+  color: var(--dim);
+}
+.hero-sheet {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.hero-sheet p {
+  margin: 0;
+}
+.hero-sheet__stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 124px;
+  padding-bottom: 12px;
+  background: linear-gradient(#1a1c2c calc(100% - 16px), #333c57 calc(100% - 16px));
+  border-radius: var(--radius);
+}
+.hero-sheet__hero {
+  animation: hero-bob 1.2s ease-in-out infinite;
+}
+.hero-sheet__companion {
+  position: absolute;
+  right: 22px;
+  bottom: 12px;
+  animation: hero-bob 1.2s ease-in-out 0.3s infinite;
+}
+.hero-sheet__name {
+  font-family: var(--font-pixel);
+  font-size: 1.25rem;
+}
+@keyframes hero-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-sheet__hero,
+  .hero-sheet__companion {
+    animation: none;
+  }
+}
+.pixel-sprite {
+  display: inline-block;
+  image-rendering: pixelated;
+}
+.difficulty-card__skulls {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--orange);
+  letter-spacing: 0.1em;
+}
+.hero-sheet__companion-name {
+  color: var(--accent-2);
+}
+
+/* ---------- Mock interview ---------- */
+.persona-pick .row {
+  gap: 8px;
+}
+.mock-interview__bar {
+  position: sticky;
+  top: -24px;
+  z-index: 2;
+  gap: 12px;
+  padding: 8px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.mock-interview__who {
+  flex: 1;
+  gap: 0;
+}
+.mock-report__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.mock-report__verdict--good {
+  border-color: var(--good);
+}
+.mock-report__verdict--warn {
+  border-color: var(--warn);
+}
+.mock-report__verdict--bad {
+  border-color: var(--bad);
+}
+.mock-report__signal {
+  font-family: var(--font-pixel);
+  font-size: 1.6rem;
+}
+.mock-report__topics {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mock-report__topics li > span:first-child {
+  flex: 0 0 16rem;
+}
+.mock-report__bar {
+  flex: 1;
+  height: 8px;
+  background: var(--panel-2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mock-report__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.mock-report__entry summary {
+  cursor: pointer;
+}
+.mock-report__entry[open] summary {
+  margin-bottom: 8px;
+}
+.mock-report__verdict .run-stats {
+  flex: 1 1 380px;
+  max-width: 480px;
 }

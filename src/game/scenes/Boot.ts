@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SPRITES, drawToCanvas } from '../art/pixelArt';
 import { EventBus, GameEvents } from '../EventBus';
 import { latest, type SceneKey } from '../bridge';
+import { VIEW_FONT } from '../view';
 
 const SCENES: SceneKey[] = ['Title', 'Battle', 'Map'];
 
@@ -34,9 +35,25 @@ export class Boot extends Phaser.Scene {
       this.textures.addCanvas('pixel', c);
     }
     const game = this.game;
-    const onShow = (key: SceneKey) => switchTo(game, key);
-    EventBus.on(GameEvents.ShowScene, onShow);
-    game.events.once(Phaser.Core.Events.DESTROY, () => EventBus.off(GameEvents.ShowScene, onShow));
-    this.scene.start(latest.scene);
+    let alive = true;
+    game.events.once(Phaser.Core.Events.DESTROY, () => (alive = false));
+    // Canvas text is drawn once: wait for the web font so it isn't drawn in the fallback.
+    // Scene changes asked for meanwhile are kept in `latest`, so nothing is lost.
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    const ready = fonts
+      ? Promise.race([
+          fonts.load(`bold 10px ${VIEW_FONT}`),
+          new Promise((resolve) => setTimeout(resolve, 1500)),
+        ]).catch(() => undefined)
+      : Promise.resolve();
+    void ready.then(() => {
+      if (!alive) return;
+      const onShow = (key: SceneKey) => switchTo(game, key);
+      EventBus.on(GameEvents.ShowScene, onShow);
+      game.events.once(Phaser.Core.Events.DESTROY, () =>
+        EventBus.off(GameEvents.ShowScene, onShow),
+      );
+      switchTo(game, latest.scene);
+    });
   }
 }

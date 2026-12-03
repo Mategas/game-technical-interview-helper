@@ -18,6 +18,8 @@ import { RANKS, rankName } from '@/core/progress/mastery';
 import { useProgressData } from '../progress/hooks';
 import type { Pacing, RunConfig, RunLength } from '@/core/run/types';
 import { Glossary } from '../import/ImportReview';
+import { PixelSprite } from '../common/PixelSprite';
+import { heroSprite } from '@/game/art/pixelArt';
 
 /** Run lengths offered in character creation. */
 export const AVAILABLE_LENGTHS: readonly RunLength[] = ['short', 'standard', 'practice'];
@@ -111,6 +113,8 @@ function CreateForm({ index }: { index: ContentIndex }) {
     };
   });
   const set = (patch: Partial<Form>) => setF((p) => ({ ...p, ...patch }));
+  /** What clicking a class card picks: your hero, or a companion (multiclass). */
+  const [picking, setPicking] = useState<'hero' | 'companion'>('hero');
 
   const pack: Pack | null = entries.find((e) => e.pack.meta.id === f.packId)?.pack ?? null;
   const cls = index.classes.find((c) => c.id === f.classId)!;
@@ -167,7 +171,11 @@ function CreateForm({ index }: { index: ContentIndex }) {
   }, [index, cls, secondary, pack, f.mixBank]);
 
   const pickClass = (classId: string) =>
-    set({ classId, spells: defaultSpells(index, classId, pack) });
+    set({
+      classId,
+      secondaryId: f.secondaryId === classId ? '' : f.secondaryId,
+      spells: defaultSpells(index, classId, pack),
+    });
   const pickPack = (packId: string) => {
     const p = entries.find((e) => e.pack.meta.id === packId)?.pack ?? null;
     set({ packId, spells: defaultSpells(index, f.classId, p) });
@@ -210,8 +218,8 @@ function CreateForm({ index }: { index: ContentIndex }) {
       <div>
         <h1 className="screen__title">New run</h1>
         <p className="muted">
-          Pick who you are interviewing as. Your spells decide which topics come up most, and help
-          you when you are stuck.
+          Pick your hero: the class sets which topics you are asked about. Your spells decide which
+          of them come up most, and help you when you are stuck.
         </p>
       </div>
 
@@ -262,44 +270,111 @@ function CreateForm({ index }: { index: ContentIndex }) {
         </details>
       ) : null}
 
-      <div className="study-setup__row">
-        <div className="field">
-          <label htmlFor="run-class">Class</label>
-          <select id="run-class" value={f.classId} onChange={(e) => pickClass(e.target.value)}>
+      <fieldset className="field">
+        <legend>Choose your hero</legend>
+        <div className="row hero-select__mode">
+          <div className="chips" role="group" aria-label="What a click picks">
+            <button
+              className="chip"
+              aria-pressed={picking === 'hero'}
+              onClick={() => setPicking('hero')}
+            >
+              Hero
+            </button>
+            <button
+              className="chip"
+              aria-pressed={picking === 'companion'}
+              onClick={() => setPicking('companion')}
+            >
+              ＋ Companion (multiclass)
+            </button>
+          </div>
+          <span className="small dim">
+            {picking === 'hero'
+              ? 'Your class sets the topics you are asked about.'
+              : "A companion's topics come up 30% as often. Click it again to dismiss it."}
+          </span>
+        </div>
+        <div className={`hero-select hero-select--${picking}`}>
+          <div className="hero-select__guilds">
             {guilds.map((g) => (
-              <optgroup key={g.id} label={g.name}>
-                {index.classes
-                  .filter((c) => c.guild === g.id)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} · {index.classReadiness[c.id]?.questionCount ?? 0} questions
-                      {index.classReadiness[c.id]?.earlyAccess ? ' (early access)' : ''}
-                    </option>
-                  ))}
-              </optgroup>
+              <div key={g.id} className="hero-guild">
+                <div className="hero-guild__name">{g.name}</div>
+                <div className="hero-guild__classes" role="radiogroup" aria-label={g.name}>
+                  {index.classes
+                    .filter((c) => c.guild === g.id)
+                    .map((c) => {
+                      const ready = index.classReadiness[c.id];
+                      const isHero = f.classId === c.id;
+                      const isCompanion = f.secondaryId === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          role="radio"
+                          aria-checked={picking === 'hero' ? isHero : isCompanion}
+                          aria-label={c.name}
+                          className={`hero-card ${isHero ? 'hero-card--hero' : ''} ${isCompanion ? 'hero-card--companion' : ''}`}
+                          title={c.blurb}
+                          disabled={picking === 'companion' && isHero}
+                          onClick={() =>
+                            picking === 'hero'
+                              ? pickClass(c.id)
+                              : set({ secondaryId: isCompanion ? '' : c.id })
+                          }
+                        >
+                          <PixelSprite sprite={heroSprite(c.id)} scale={3} />
+                          <span className="hero-card__name">{c.name}</span>
+                          <span className="hero-card__meta">
+                            {isCompanion
+                              ? 'companion'
+                              : ready?.earlyAccess
+                                ? 'early access'
+                                : `${ready?.questionCount ?? 0} q`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
             ))}
-          </select>
-          <span className="small muted">{cls.blurb}</span>
+          </div>
+
+          <aside className="hero-sheet" aria-label="Your hero">
+            <div className="hero-sheet__stage">
+              <PixelSprite sprite={heroSprite(cls.id)} scale={6} className="hero-sheet__hero" />
+              {secondary && (
+                <PixelSprite
+                  sprite={heroSprite(secondary.id)}
+                  scale={3}
+                  className="hero-sheet__companion"
+                />
+              )}
+            </div>
+            <div className="hero-sheet__name">{cls.name}</div>
+            {secondary && (
+              <div className="small hero-sheet__companion-name">
+                + {secondary.name} companion (multiclass)
+              </div>
+            )}
+            <p className="small muted">{cls.blurb}</p>
+            <div className="small dim">
+              {index.classReadiness[cls.id]?.questionCount ?? 0} questions in the bank
+            </div>
+            {secondary ? (
+              <button
+                className="btn btn--ghost btn--small"
+                onClick={() => set({ secondaryId: '' })}
+              >
+                ✕ Dismiss the {secondary.name}
+              </button>
+            ) : (
+              <button className="btn btn--ghost btn--small" onClick={() => setPicking('companion')}>
+                ＋ Add a companion
+              </button>
+            )}
+          </aside>
         </div>
-        <div className="field">
-          <label htmlFor="run-secondary">Multiclass (optional)</label>
-          <select
-            id="run-secondary"
-            value={f.secondaryId}
-            onChange={(e) => set({ secondaryId: e.target.value })}
-          >
-            <option value="">None</option>
-            {index.classes
-              .filter((c) => c.id !== f.classId)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-          </select>
-          <span className="small dim">Its topics come up 30% as often.</span>
-        </div>
-      </div>
+      </fieldset>
       {index.classReadiness[cls.id]?.earlyAccess && !pack && (
         <p className="small warn">
           {cls.name} is in early access: the bank only has{' '}
@@ -308,17 +383,22 @@ function CreateForm({ index }: { index: ContentIndex }) {
       )}
 
       <fieldset className="field">
-        <legend>Seniority</legend>
-        <div className="mode-cards" role="radiogroup" aria-label="Seniority">
+        <legend>Difficulty</legend>
+        <div className="mode-cards" role="radiogroup" aria-label="Difficulty">
           {SENIORITIES.map((s) => (
             <button
               key={s}
               role="radio"
               aria-checked={f.seniority === s}
-              className="mode-card"
+              className="mode-card difficulty-card"
               onClick={() => set({ seniority: s })}
             >
-              <span className="mode-card__name">{SENIORITY_INFO[s].name}</span>
+              <span className="mode-card__name">
+                {SENIORITY_INFO[s].name}{' '}
+                <span className="difficulty-card__skulls" aria-hidden="true">
+                  {'☠'.repeat(SENIORITY_INFO[s].skulls)}
+                </span>
+              </span>
               <span className="small muted">{SENIORITY_INFO[s].desc}</span>
             </button>
           ))}
@@ -327,7 +407,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
 
       <fieldset className="field">
         <legend>
-          Spells{' '}
+          Spellbook{' '}
           <span className="dim small">
             ({f.spells.length} of {minSpells}–{MAX_SPELLS}; free to cast on their own topic)
           </span>

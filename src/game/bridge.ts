@@ -1,12 +1,13 @@
 import { EventBus, GameEvents } from './EventBus';
 import type { NodeType } from '@/core/run/types';
+import { playSfx } from '@/core/audio/sfx';
 
 /** What the battle viewport shows. */
 export interface BattleView {
   /** Changes when a new foe appears (new encounter or the next panelist). */
   key: string;
   foe: { name: string; sprite: string; hp: number; maxHp: number; elite: boolean };
-  hero: { composure: number; maxComposure: number };
+  hero: { sprite: string; composure: number; maxComposure: number };
 }
 
 export interface MapView {
@@ -14,6 +15,8 @@ export interface MapView {
   current: string | null;
   visited: string[];
   reachable: string[];
+  /** The player's class hero. */
+  heroSprite: string;
 }
 
 export type SceneKey = 'Title' | 'Battle' | 'Map';
@@ -39,18 +42,23 @@ export const bridge = {
     EventBus.emit(GameEvents.BattleSetup, view);
   },
   battleHit(damage: number, crit: boolean) {
+    playSfx(crit ? 'crit' : 'hit');
     EventBus.emit(GameEvents.BattleHit, { damage, crit });
   },
   battleHurt(damage: number, blocked: boolean) {
+    playSfx(blocked ? 'block' : 'hurt');
     EventBus.emit(GameEvents.BattleHurt, { damage, blocked });
   },
   battleSpell(effect: string) {
+    playSfx('spell');
     EventBus.emit(GameEvents.BattleSpell, { effect });
   },
   victory() {
+    playSfx('victory');
     EventBus.emit(GameEvents.BattleVictory);
   },
   defeat() {
+    playSfx('defeat');
     EventBus.emit(GameEvents.BattleDefeat);
   },
   showMap(view: MapView) {

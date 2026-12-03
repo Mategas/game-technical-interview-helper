@@ -1,7 +1,7 @@
 # The On-Site
 
-A roguelite for practising technical interviews. You pick a class (Data Engineer, Backend, DevOps…)
-and a seniority level, then fight your way through an "on-site" made of interview rounds. Every
+A roguelite for practising technical interviews. You pick a hero class (Data Engineer, Backend,
+DevOps…) and a difficulty, then fight your way through an "on-site" made of interview rounds. Every
 encounter is a question. You can pick the answer, **write** it, or **say it out loud**, which is
 closer to a real interview.
 
@@ -29,8 +29,10 @@ Other scripts:
 
 ## Playing a run
 
-**New Run** opens character creation: a class (with an optional second class for a multiclass
-build), a seniority level that sets how hard the questions are, and 4 to 6 **spells**. Each spell
+**New Run** opens character select: pick a hero (each guild has its own sprite: builders, data
+wizards, infrastructure knights and quality inspectors), optionally a **companion** class for a
+multiclass build, a **difficulty** from Casual to Nightmare that sets how hard the questions are,
+and 4 to 6 **spells**. Each spell
 is a topic: the topics you equip come up most, and the spell helps you when you are stuck (a hint,
 a removed wrong option, more time, a shield…). Four soft-skill spells, such as _Clarifying
 Question_ and _Rubber Duck_, are always available.
@@ -45,12 +47,42 @@ with a **final panel** of three interviewers.
   rest or re-answer a question you missed, and events offer choices.
 - **The panel**: each interviewer has to be convinced within three answers. With an AI connected
   it is a live interview: each one asks follow-ups about what you actually said.
+- **Interviewer voice**: 🔊 next to a question reads it aloud with your browser's built-in voice,
+  and **Voice on** in the status bar reads every new question as it appears. Each panel
+  interviewer gets a voice of their own.
 - **Results**: an Offer Letter, or "We'll keep your résumé on file", with your accuracy by topic
   and the missed questions to copy as a study list or practise in Study mode.
 
 Runs are saved in the browser after every step, so **Continue run** picks up where you left off.
 Any pack in the Library can be played as a run (**▶ Play as a run**), which is how you rehearse
 defending your own take-home. A run's seed is shown at the end: type it in to replay the same map.
+
+## Mock interview
+
+**Mock Interview** (☏ in the side bar) is the real thing without the game: no monsters, no spells,
+no second tries. Pick a role (or a pack from your Library), a round (**Phone screen**, 4 questions
+in about 20 minutes; **Technical round**, 6 in 45; **Design deep dive**, 3 big questions with
+follow-ups), a level and an interviewer (Hiring Manager, Staff Engineer or Bar Raiser). Every
+question is answered in your own words, typed or out loud, against an interview clock.
+
+With an AI connected the interviewer grades each answer in their own style, asks follow-ups about
+what you actually said, and by default **holds the feedback until the end**, like a real
+interview. The **debrief** gives a hire signal (Strong hire, Hire, Lean no hire, No hire), your
+score by topic, the full transcript with the interviewer's notes and a strong answer for each
+question, and a **Copy the transcript** button that gives you the whole interview as Markdown.
+Missed questions go to Study mode in one click. Without an AI you grade yourself after each answer.
+
+## Settings, sound and accessibility
+
+- **Sound**: chiptune music on the map, in battles and in menus (none in Study mode or mock
+  interviews), and sound effects for hits, spells, wins and level-ups. All of it is synthesised
+  in the browser; there are no audio files. Music and effects have their own volume.
+- **Interviewer voice**: read questions aloud automatically, and at what speed.
+- **Accessibility**: reduced motion (follows your system by default; turns off screen shake,
+  flashes and bobbing in the game view too), larger text, and full keyboard play (number keys pick
+  options, Alt+number casts a spell, Enter submits, Ctrl+Enter checks a written answer). Battle
+  events are announced to screen readers, focus moves to each new screen's heading, and the main
+  screens are checked against WCAG 2.1 AA with axe in the browser tests.
 
 ## Progression
 
@@ -120,7 +152,8 @@ no server and no account of its own.
 With an AI connected:
 
 - **Written and spoken answers are graded like an interviewer would**: key points covered, what
-  was missing, a stronger way to say it, and sometimes a follow-up question about your answer.
+  was missing, a stronger way to say it, and sometimes a follow-up that pushes deeper on what you
+  said (never one you could answer by copying back the feedback).
 - **Custom packs are one click**: pick your take-home folder or zip (or paste a job ad, or name a
   topic). The **What will be sent** list shows each file before anything leaves the page.
   Dependencies, binaries, lockfiles and credential files are left out, and anything that looks like
@@ -145,7 +178,8 @@ through a server of ours.
 
 ## Tech
 
-TypeScript, React (all text UI), Phaser 4 (map and battle viewport), Vite, Zod, Vitest, Playwright.
+TypeScript, React (all text UI), Phaser 4 (map and battle viewport), Web Audio (synthesised music and
+sound effects), Web Speech (dictation and read-aloud), Vite, Zod, Vitest, Playwright and axe.
 The production build ships a strict Content-Security-Policy that only allows connections to the
 supported AI providers.
 
@@ -165,4 +199,6 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M5 Roguelite run
 - [x] M6 Progression
 - [x] M7 Data Engineer content wave
-- [ ] M8 Polish (music, SFX, accessibility, Mock Interview)
+- [x] M8 Polish: deeper AI follow-ups, character select with class sprites, questions read
+      aloud, sharp viewport text, music and sound effects, Settings, an accessibility pass and
+      Mock Interview

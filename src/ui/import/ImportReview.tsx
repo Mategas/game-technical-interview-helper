@@ -196,7 +196,7 @@ export function ImportReview({
   };
 
   return (
-    <div className="stack import-review" aria-label="Import review">
+    <div className="stack import-review" role="region" aria-label="Import review">
       {current.repaired && pack && (
         <div className="callout callout--warn small">
           The JSON had to be repaired (it was cut off or had syntax errors). Check that the last

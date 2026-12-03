@@ -15,10 +15,15 @@ const ACTIONS: Action[] = [
   {
     screen: 'create',
     name: '▶ New Run',
-    desc: 'Pick a class and seniority, then fight your way through the on-site.',
+    desc: 'Pick a hero and a difficulty, then fight your way through the on-site.',
     primary: true,
   },
   { screen: 'study', name: '✎ Study Mode', desc: 'Quick quiz by topic. No timer, no pressure.' },
+  {
+    screen: 'mock',
+    name: '☏ Mock Interview',
+    desc: 'The real thing, no game: an interviewer, a clock and a debrief.',
+  },
   {
     screen: 'custom',
     name: '⚑ Custom Run',

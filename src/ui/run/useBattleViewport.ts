@@ -3,6 +3,7 @@ import { bridge } from '@/game/bridge';
 import { monsterById } from '@/core/run/data/monsters';
 import { personaById } from '@/core/run/data/panel';
 import type { RunState } from '@/core/run/types';
+import { heroSprite } from '@/game/art/pixelArt';
 
 /** Keeps the Phaser battle viewport in sync with the run, and plays each effect once. */
 export function useBattleViewport(run: RunState) {
@@ -24,14 +25,15 @@ export function useBattleViewport(run: RunState) {
   const maxHp = enc?.maxHp ?? 0;
   const elite = enc?.nodeType === 'elite';
   const { composure, maxComposure } = run;
+  const hero = heroSprite(run.config.classId);
   useEffect(() => {
     if (!foeKey) return;
     bridge.showBattle({
       key: foeKey,
       foe: { name, sprite, hp, maxHp, elite },
-      hero: { composure, maxComposure },
+      hero: { sprite: hero, composure, maxComposure },
     });
-  }, [foeKey, name, sprite, hp, maxHp, elite, composure, maxComposure]);
+  }, [foeKey, name, sprite, hp, maxHp, elite, hero, composure, maxComposure]);
 
   // Effects already in the state when the screen opens (e.g. after a reload) are not replayed.
   const seen = useRef<{ key: string; seq: number } | null>(null);
