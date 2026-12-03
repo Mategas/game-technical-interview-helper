@@ -9,7 +9,16 @@ import { PERSONAS, personaById } from './data/panel';
 import { SOFT_SKILLS } from './data/softSkills';
 import { findNode, generateMap, reachable } from './mapgen';
 import { drawBonusQuestion, drawQuestion } from './questions';
-import { aidsFor, castCheck, eliminateTarget, emptyAids, nextRubricPoint } from './spells';
+import { PERKS } from './data/perks';
+import {
+  aidsFor,
+  castCheck,
+  eliminateTarget,
+  emptyAids,
+  nextRubricPoint,
+  spellPower,
+  spellRank,
+} from './spells';
 import type {
   Encounter,
   FxEvent,
@@ -65,10 +74,38 @@ export function startRun(
     startedAt: new Date().toISOString(),
     endedAt: null,
   };
+  applyStartPerks(s, rng);
+  s.rng = rng.state();
   if (config.length === 'practice') {
     s = runReducer(s, { type: 'chooseNode', nodeId: map.floors[0]![0]!.id }, ctx);
   }
   return s;
+}
+
+const hasPerk = (s: Pick<RunState, 'config'>, id: string) => Boolean(s.config.perks?.includes(id));
+
+/** Résumé perks that change how a run starts (after the map, so they never change it). */
+function applyStartPerks(s: RunState, rng: Rng) {
+  const p = BALANCE.perks;
+  const known = new Set(PERKS.map((x) => x.id));
+  const perks = (s.config.perks ?? []).filter((id) => known.has(id));
+  if (perks.includes('side-project')) s.kudos += p.kudos;
+  for (const id of ['morning-run', 'conference-talk']) {
+    if (perks.includes(id)) {
+      s.maxComposure += p.composure;
+      s.composure += p.composure;
+    }
+  }
+  if (perks.includes('good-sleep')) {
+    s.maxFocus += p.focus;
+    s.focus += p.focus;
+  }
+  if (perks.includes('referral')) giveItem(s, rng.pick(SHOP_ITEMS).id);
+}
+
+/** Share of max Composure a Coffee Break rest restores. */
+export function restHealFor(s: Pick<RunState, 'config'>): number {
+  return hasPerk(s, 'barista') ? BALANCE.perks.restHeal : BALANCE.rewards.restHeal;
 }
 
 /** The leaf on screen for the encounter's current question (the main one; scenarios: step 1). */
@@ -215,6 +252,12 @@ function hurtPlayer(s: RunState, enc: Encounter, amount: number, why: string) {
     enc.shield = false;
     log(enc, 'spell', `🛡 Your shield blocks the hit (${why}).`);
     fx(enc, { kind: 'blocked' });
+    if (enc.shieldHeal) {
+      const heal = Math.min(enc.shieldHeal, s.maxComposure - s.composure);
+      s.composure += heal;
+      if (heal > 0) log(enc, 'spell', `🛡 Blocking it steadies you: +${heal} Composure.`);
+    }
+    enc.shieldHeal = 0;
     return 0;
   }
   s.composure = Math.max(0, s.composure - amount);
@@ -237,7 +280,8 @@ function winMonster(s: RunState, enc: Encounter, rng: Rng) {
   const [lo, hi] = elite ? r.kudos.elite : r.kudos.encounter;
   const kudos = rng.int(lo, hi);
   const xp = elite ? r.eliteXp : r.encounterXp;
-  const focus = Math.min(BALANCE.focusPerWin, s.maxFocus - s.focus);
+  const perWin = BALANCE.focusPerWin + (hasPerk(s, 'mentor') ? BALANCE.perks.mentorFocus : 0);
+  const focus = Math.min(perWin, s.maxFocus - s.focus);
   const heal = s.items.includes('pomodoro') ? Math.min(3, s.maxComposure - s.composure) : 0;
   s.kudos += kudos;
   s.xp += xp;
@@ -411,12 +455,14 @@ export function runReducer(state: RunState, action: RunAction, ctx: RunContext):
           result,
           streak: s.streak,
           crit: enc.crit,
+          critMultiplier: enc.critPower,
           items: s.items,
           nodeType: enc.nodeType,
         });
         if (enc.crit) log(enc, 'spell', '✸ Critical answer!');
         fx(enc, { kind: 'hit', amount: dmg, crit: enc.crit });
         enc.crit = false;
+        enc.critPower = undefined;
         enc.hp = Math.max(0, enc.hp - dmg);
         s.streak++;
         s.bestStreak = Math.max(s.bestStreak, s.streak);
@@ -519,6 +565,7 @@ export function runReducer(state: RunState, action: RunAction, ctx: RunContext):
       const check = castCheck(s, spell, action.leaf, action.mode);
       if (!check.ok) return state;
       const aids = aidsFor(enc, action.leaf.id);
+      const power = spellPower(spellRank(s, spell));
       const freeHint =
         spell.effect === 'hint' && s.items.includes('cheat-sheet') && !enc.freeHintUsed;
       const cost = freeHint ? 0 : check.cost;
@@ -530,38 +577,47 @@ export function runReducer(state: RunState, action: RunAction, ctx: RunContext):
         const i = nextRubricPoint(leaf, aids.rubricRevealed);
         if (i !== null) aids.rubricRevealed = [...aids.rubricRevealed, i];
       };
+      const hintLeft = () => (leaf.hints?.length ?? 0) > aids.hints;
       switch (spell.effect) {
         case 'eliminate': {
-          const t = eliminateTarget(leaf, action.mode, aids);
-          if (t && 'option' in t) aids.eliminated = [...aids.eliminated, t.option];
-          else if (t) aids.rubricRevealed = [...aids.rubricRevealed, t.rubric];
+          for (let n = power.empowered ? 2 : 1; n > 0; n--) {
+            const t = eliminateTarget(leaf, action.mode, aids);
+            if (t && 'option' in t) aids.eliminated = [...aids.eliminated, t.option];
+            else if (t) aids.rubricRevealed = [...aids.rubricRevealed, t.rubric];
+          }
           break;
         }
         case 'hint':
-          if ((leaf.hints?.length ?? 0) > aids.hints) aids.hints++;
-          else revealRubric();
+          if (hintLeft()) {
+            aids.hints++;
+            if (power.empowered) revealRubric();
+          } else revealRubric();
           break;
         case 'clarify':
           aids.clarified = true;
+          if (power.empowered && hintLeft()) aids.hints++;
           break;
         case 'time':
-          aids.extraTime += BALANCE.spells.time;
+          aids.extraTime += power.time;
           break;
         case 'heal':
-          s.composure = Math.min(s.maxComposure, s.composure + BALANCE.spells.heal);
+          s.composure = Math.min(s.maxComposure, s.composure + power.heal);
           break;
         case 'shield':
           enc.shield = true;
+          enc.shieldHeal = power.shieldHeal;
           break;
         case 'focus':
-          s.focus = Math.min(s.maxFocus, s.focus + BALANCE.spells.focus);
+          s.focus = Math.min(s.maxFocus, s.focus + power.focus);
           enc.focusCast = true;
           break;
         case 'retry':
           enc.retry = true;
+          enc.retryHint = power.empowered;
           break;
         case 'crit':
           enc.crit = true;
+          enc.critPower = power.crit;
           break;
       }
       enc.aids = aids;
@@ -578,6 +634,18 @@ export function runReducer(state: RunState, action: RunAction, ctx: RunContext):
       if (!enc?.retry) return state;
       enc.retry = false;
       log(enc, 'spell', '↶ That answer does not count. Try again.');
+      const leaf = action.leaf;
+      if (enc.retryHint && leaf) {
+        const aids = aidsFor(enc, leaf.id);
+        if ((leaf.hints?.length ?? 0) > aids.hints) aids.hints++;
+        else {
+          const i = nextRubricPoint(leaf, aids.rubricRevealed);
+          if (i !== null) aids.rubricRevealed = [...aids.rubricRevealed, i];
+        }
+        enc.aids = aids;
+        log(enc, 'spell', '💡 …and this time you have a hint.');
+      }
+      enc.retryHint = false;
       return done();
     }
 
@@ -654,7 +722,7 @@ export function runReducer(state: RunState, action: RunAction, ctx: RunContext):
       if (s.status !== 'rest' || !s.rest || s.rest.done) return state;
       s.composure = Math.min(
         s.maxComposure,
-        s.composure + Math.round(s.maxComposure * BALANCE.rewards.restHeal),
+        s.composure + Math.round(s.maxComposure * restHealFor(s)),
       );
       s.focus = s.maxFocus;
       s.rest.done = 'rest';

@@ -53,6 +53,14 @@ export function bankTopics(
   ];
 }
 
+function poolWeight(
+  packIds: ReadonlySet<string> | null,
+  review: ((q: Question) => number) | undefined,
+): RunContext['poolWeight'] {
+  if (!packIds && !review) return undefined;
+  return (q) => (packIds && !packIds.has(q.id) ? BANK_MIX_WEIGHT : 1) * (review?.(q) ?? 1);
+}
+
 /** Everything the reducer needs besides the state. */
 export function buildRunContext(opts: {
   registry: Pick<ContentRegistry, 'coreTopics' | 'topics'>;
@@ -60,6 +68,8 @@ export function buildRunContext(opts: {
   pack?: Pack | null;
   bankQuestions: readonly Question[];
   mixBank?: boolean;
+  /** Spaced repetition: due and new questions come up more, well-known ones less. */
+  reviewWeight?: (q: Question) => number;
 }): RunContext {
   const { registry, cls, pack } = opts;
   const packIds = new Set(pack?.questions.map((q) => q.id) ?? []);
@@ -81,7 +91,7 @@ export function buildRunContext(opts: {
   };
   return {
     pool,
-    poolWeight: pack && opts.mixBank ? (q) => (packIds.has(q.id) ? 1 : BANK_MIX_WEIGHT) : undefined,
+    poolWeight: poolWeight(pack && opts.mixBank ? packIds : null, opts.reviewWeight),
     spell,
     classTopics: Object.keys(cls.topics),
     topicName,

@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent } from 'react';
 import type { AnswerMode } from '@/core/grading/grade';
 import type { LeafQuestion } from '@/core/schema/question';
-import { EFFECT_INFO, castCheck } from '@/core/run/spells';
+import { EFFECT_INFO, castCheck, effectDesc, spellRank } from '@/core/run/spells';
+import { RANKS, rankName } from '@/core/progress/mastery';
 import type { RunState, SpellDef } from '@/core/run/types';
 
 /**
@@ -47,15 +48,18 @@ export function SpellBar({
       {spells.map((s, i) => {
         const c = checks[i]!;
         const info = EFFECT_INFO[s.effect];
+        const rank = spellRank(run, s);
+        const desc = effectDesc(s.effect, rank);
         const free = c.ok && c.cost === 0;
-        const title = `${s.name} (Alt+${i + 1}): ${info.desc}${s.soft ? ' Soft skill.' : ''}\n${s.flavor}${c.ok ? '' : `\n${c.reason}`}`;
+        const level = s.soft ? ' Soft skill.' : ` ${rankName(rank)} (topic mastery).`;
+        const title = `${s.name} (Alt+${i + 1}): ${desc}${level}\n${s.flavor}${c.ok ? '' : `\n${c.reason}`}`;
         return (
           <button
             key={s.id}
             className={`spell ${s.soft ? 'spell--soft' : ''} ${free ? 'spell--free' : ''}`}
             disabled={!c.ok}
             title={title}
-            aria-label={`${s.name}: ${info.desc}`}
+            aria-label={`${s.name}: ${desc}`}
             aria-keyshortcuts={i < 9 ? `Alt+${i + 1}` : undefined}
             onClick={() => onCast(s)}
           >
@@ -63,6 +67,11 @@ export function SpellBar({
               {info.icon}
             </span>
             <span className="spell__name">{s.name}</span>
+            {rank > 0 && (
+              <span className="spell__rank" aria-hidden="true" title={rankName(rank)}>
+                {RANKS[rank]!.icon}
+              </span>
+            )}
             <span className="spell__cost" aria-hidden="true">
               {free ? 'free' : c.ok ? `${c.cost}✦` : ''}
             </span>

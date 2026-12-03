@@ -52,6 +52,27 @@ Runs are saved in the browser after every step, so **Continue run** picks up whe
 Any pack in the Library can be played as a run (**▶ Play as a run**), which is how you rehearse
 defending your own take-home. A run's seed is shown at the end: type it in to replay the same map.
 
+## Progression
+
+Everything you answer, in Study mode or in a run, is remembered in the browser. The **Grimoire**
+(from the main menu) shows it all.
+
+- **Spaced review**: each question sits in a box from 0 to 5. A right answer moves it up a box,
+  and it comes back in 1, 3, 7, 14 then 30 days; a wrong one drops it two boxes and it comes back
+  today. Picking options can only take a question to box 3: the top boxes need Written or Out
+  loud answers. **Review N due** starts a Study session with just those questions, and due
+  questions are drawn more often in runs too.
+- **Topic mastery**: each topic has a rank, from Novice through Apprentice, Adept and Expert to
+  Master, from how well you know its best-known questions (up to ten). Your rank powers up that
+  topic's spell in runs: more healing, more time, harder crits, and at Expert an extra effect.
+  Ranks are fixed when a run starts.
+- **Level and résumé perks**: XP comes from study answers (more for harder questions, recall and
+  due reviews) and from runs, at the end. Levels unlock résumé perks, such as extra kudos,
+  Composure or Focus at the start of a run. You can turn them off in character creation for a
+  plain run. Nothing in the game is locked behind a level.
+- **Achievements, run history and a daily streak.**
+- **Your data**: export your progress to a file, import it in another browser, or reset it.
+
 ## Connecting an AI (optional)
 
 Open **AI Link** (◎ in the side bar) and pick a provider. You use your own account; the game has
@@ -111,6 +132,6 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M3 AI Link and custom runs
 - [x] M4 Battle
 - [x] M5 Roguelite run
-- [ ] M6 Progression
+- [x] M6 Progression
 - [ ] M7 Data Engineer content wave
 - [ ] M8 Polish (music, SFX, accessibility, Mock Interview)

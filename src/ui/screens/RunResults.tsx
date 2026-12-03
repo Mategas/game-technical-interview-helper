@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Question } from '@/core/schema/question';
 import { SENIORITY_INFO } from '@/core/run/balance';
 import { itemById } from '@/core/run/data/items';
@@ -7,6 +7,8 @@ import { useRun } from '@/store/run';
 import { useUi } from '@/store/ui';
 import { SessionResults, type ResultEntry } from '../common/SessionResults';
 import { useRunScreen } from './Battle';
+import { useProgress } from '@/store/progress';
+import { ProgressReport } from '../progress/ProgressReport';
 
 /** The end of a run: the verdict, accuracy by topic and the questions to study. */
 export function RunResults() {
@@ -15,6 +17,12 @@ export function RunResults() {
   const studyQuestions = useUi((s) => s.studyQuestions);
   const clear = useRun((s) => s.clear);
   const index = useContent((s) => s.index);
+  // Normally recorded the moment the run ends; this catches a run that ended before a reload.
+  useEffect(() => {
+    if (run && (run.status === 'won' || run.status === 'lost')) {
+      void useProgress.getState().finishRun(run);
+    }
+  }, [run]);
 
   const entries = useMemo((): ResultEntry[] => {
     if (!run || !ctx) return [];
@@ -121,6 +129,8 @@ export function RunResults() {
       <p className="small dim">
         Seed {run.config.seed}: type it in a new run to play the same map again.
       </p>
+
+      <ProgressReport session={run.startedAt} />
 
       <SessionResults entries={entries} topicName={topicName}>
         {missed.length > 0 && (

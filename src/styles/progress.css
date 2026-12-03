@@ -1,0 +1,190 @@
+/* ------------------------------------------------------------------
+   Progression: level bar, profile strip, Grimoire, progress report.
+------------------------------------------------------------------- */
+
+span.meter {
+  display: inline-block;
+  vertical-align: middle;
+}
+span.meter > .meter__fill {
+  display: block;
+}
+.meter--xp .meter__fill {
+  background: var(--accent);
+}
+.meter--mastery {
+  width: 72px;
+  margin-left: 6px;
+}
+.meter--mastery .meter__fill {
+  background: var(--accent-2);
+}
+
+.level-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.level-bar__lv {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  color: var(--accent-2);
+}
+
+.profile-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 18px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.profile-strip__title {
+  font-family: var(--font-pixel);
+  color: var(--muted);
+}
+
+/* Mastery ranks: Novice → Master */
+.rank {
+  font-family: var(--font-pixel);
+  white-space: nowrap;
+}
+.rank--0 {
+  color: var(--dim);
+}
+.rank--1 {
+  color: var(--muted);
+}
+.rank--2 {
+  color: var(--accent);
+}
+.rank--3 {
+  color: var(--accent-2);
+}
+.rank--4 {
+  color: var(--warn);
+}
+.spell-option__rank {
+  font-family: var(--font-pixel);
+  color: var(--dim);
+}
+.spell-option__rank.rank--2 {
+  color: var(--accent);
+}
+.spell-option__rank.rank--3 {
+  color: var(--accent-2);
+}
+.spell-option__rank.rank--4 {
+  color: var(--warn);
+}
+.spell__rank {
+  color: var(--warn);
+  font-size: 0.75rem;
+}
+
+/* Progress report (end of a run or study session) */
+.progress-report__head .h2 {
+  margin: 0;
+}
+.level-up em {
+  font-style: normal;
+  font-family: var(--font-pixel);
+  color: var(--good-2);
+}
+.rank-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Achievements */
+.achievement-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achievement {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.achievement--new {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.achievement-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.achievement-grid .achievement {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px 10px;
+}
+.achievement__icon {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+.achievement__text {
+  gap: 2px;
+}
+.achievement--on {
+  border-color: var(--good);
+  background: var(--panel);
+}
+.achievement--off {
+  opacity: 0.55;
+}
+
+/* Grimoire */
+.grimoire__title {
+  font-family: var(--font-pixel);
+  font-size: 1.25rem;
+  color: var(--text);
+}
+.mode-cards--compact {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.topic-table td {
+  vertical-align: top;
+}
+.data-table .topic-table td:first-child,
+.data-table .topic-table td:nth-child(6) {
+  white-space: normal;
+}
+.topic-table td:first-child {
+  min-width: 130px;
+}
+.topic-table td:nth-child(6) {
+  min-width: 200px;
+  font-size: 0.75rem;
+}
+.perk-table,
+.perk-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.perk--off {
+  opacity: 0.55;
+}
+.study-review {
+  gap: 6px;
+}

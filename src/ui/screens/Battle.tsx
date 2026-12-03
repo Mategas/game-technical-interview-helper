@@ -159,7 +159,7 @@ export function useTurn(run: RunState, ctx: RunContext, mode: RunState['config']
     intercept: (leaf: LeafQuestion, a: Answered) => {
       const live = useRun.getState().run?.encounter;
       if (!a.result.correct && live?.retry && inputKindFor(leaf, mode) !== 'rubric') {
-        dispatch({ type: 'retryUsed' });
+        dispatch({ type: 'retryUsed', leaf });
         setActive((x) => x && { ...x, done: false });
         return true;
       }

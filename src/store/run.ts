@@ -5,8 +5,10 @@ import type { Pack } from '@/core/schema/pack';
 import { RUN_VERSION, runReducer, startRun } from '@/core/run/run';
 import { bankTopics, buildRunContext, runTopicWeights } from '@/core/run/setup';
 import type { RunAction, RunConfig, RunContext, RunState } from '@/core/run/types';
+import { answersFromAction } from '@/core/progress/fromRun';
 import { useContent } from './content';
 import { useLibrary } from './library';
+import { reviewWeightNow, spellRanksFor, useProgress } from './progress';
 import type { Screen } from './ui';
 
 const STORE_KEY = 'onsite.run';
@@ -59,14 +61,25 @@ async function contextFor(
     !pack || config.mixBank
       ? await useContent.getState().questionsForTopics(bankTopics(index, cls, secondary))
       : [];
+  await useProgress.getState().hydrate();
   const ctx = buildRunContext({
     registry: index,
     cls,
     pack,
     bankQuestions: bank,
     mixBank: config.mixBank,
+    reviewWeight: reviewWeightNow(),
   });
   return { ctx, index, pack };
+}
+
+/** Answered questions and the end of the run go to the progress tracker. */
+function track(prev: RunState, next: RunState, action: RunAction, ctx: RunContext) {
+  const progress = useProgress.getState();
+  const answers = answersFromAction(prev, next, action, ctx);
+  if (answers.length)
+    void progress.recordAnswers(answers, { session: prev.startedAt, earnXp: false });
+  if (!isRunOver(prev) && isRunOver(next)) void progress.finishRun(next);
 }
 
 function save(run: RunState | null) {
@@ -94,15 +107,29 @@ export const useRun = create<RunStore>((set, getState) => ({
     set({ hydrated: true });
   },
 
-  async start(config) {
+  async start(requested) {
     set({ loading: true, error: null });
     try {
+      // Spells are as strong as their topic's mastery today.
+      const config: RunConfig = {
+        ...requested,
+        spellRanks: requested.spellRanks ?? (await spellRanksFor(requested.spells)),
+      };
       const { ctx, index, pack } = await contextFor(config);
       if (!ctx.pool.length) throw new Error('There are no questions for this class yet.');
       const cls = index.classes.find((c) => c.id === config.classId)!;
       const secondary = index.classes.find((c) => c.id === config.secondaryClassId);
       const weights = runTopicWeights(config, index, cls, secondary, pack);
       const run = startRun(config, ctx, weights);
+      // A run still in progress is replaced: it goes in the history as withdrawn.
+      const replaced = getState().run;
+      if (replaced && !isRunOver(replaced)) {
+        void useProgress.getState().finishRun({
+          ...replaced,
+          status: 'lost',
+          endedAt: new Date().toISOString(),
+        });
+      }
       set({ run, ctx, loading: false, hydrated: true });
       save(run);
       return run;
@@ -136,6 +163,7 @@ export const useRun = create<RunStore>((set, getState) => ({
     if (next !== run) {
       set({ run: next });
       save(next);
+      track(run, next, action, ctx);
     }
     return next;
   },

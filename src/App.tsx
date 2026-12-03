@@ -13,6 +13,8 @@ import { CharacterCreate } from '@/ui/screens/CharacterCreate';
 import { MapScreen } from '@/ui/screens/MapScreen';
 import { Battle } from '@/ui/screens/Battle';
 import { RunResults } from '@/ui/screens/RunResults';
+import { Grimoire } from '@/ui/screens/Grimoire';
+import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { bridge } from '@/game/bridge';
 
@@ -61,6 +63,8 @@ function ScreenView({ screen }: { screen: Screen }) {
       return <Battle />;
     case 'results':
       return <RunResults />;
+    case 'grimoire':
+      return <Grimoire />;
     default:
       return <ComingSoon title={TAB_NAMES[screen]} />;
   }
@@ -73,6 +77,7 @@ export function App() {
   useEffect(() => {
     void useAiLink.getState().hydrate();
     void useRun.getState().hydrate();
+    void useProgress.getState().hydrate();
   }, []);
   // The map and battle screens pick their own scene; everything else shows the title.
   useEffect(() => {

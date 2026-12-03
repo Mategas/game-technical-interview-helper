@@ -11,7 +11,11 @@ import type { ContentIndex } from '@/core/schema/content';
 import { isSpeechSupported } from '@/core/speech/webSpeech';
 import { RUN_LENGTHS, SENIORITY_INFO } from '@/core/run/balance';
 import { QUESTIONS_NEEDED } from '@/core/run/questions';
-import { EFFECT_INFO, packTopicSpell } from '@/core/run/spells';
+import { EFFECT_INFO, effectDesc, packTopicSpell } from '@/core/run/spells';
+import { PERKS, perksForLevel } from '@/core/run/data/perks';
+import { levelFor } from '@/core/progress/levels';
+import { RANKS, rankName } from '@/core/progress/mastery';
+import { useProgressData } from '../progress/hooks';
 import type { Pacing, RunConfig, RunLength } from '@/core/run/types';
 import { Glossary } from '../import/ImportReview';
 
@@ -32,6 +36,8 @@ interface Form {
   packId: string;
   mixBank: boolean;
   seed: string;
+  /** Apply the résumé perks unlocked by the profile level. */
+  perks: boolean;
 }
 
 interface SpellOption {
@@ -69,6 +75,11 @@ export function CharacterCreate() {
 
 function CreateForm({ index }: { index: ContentIndex }) {
   const go = useUi((s) => s.go);
+  const { progress, topics } = useProgressData();
+  const level = levelFor(progress.xp).level;
+  const unlocked = perksForLevel(level);
+  const nextPerk = PERKS.find((p) => p.level > level);
+  const rankOf = (topic: string) => topics.get(topic)?.rank ?? 0;
   const runPackId = useUi((s) => s.runPackId);
   const entries = useLibrary((s) => s.entries);
   const existing = useRun((s) => s.run);
@@ -96,6 +107,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
       packId: pack?.meta.id ?? '',
       mixBank: false,
       seed: '',
+      perks: true,
     };
   });
   const set = (patch: Partial<Form>) => setF((p) => ({ ...p, ...patch }));
@@ -175,13 +187,8 @@ function CreateForm({ index }: { index: ContentIndex }) {
   const inProgress = existing && !isRunOver(existing);
 
   const begin = async () => {
-    const seed = f.seed.trim()
-      ? /^\d+$/.test(f.seed.trim())
-        ? Number(f.seed.trim()) >>> 0
-        : hashString(f.seed.trim())
-      : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
     const config: RunConfig = {
-      seed,
+      seed: seedFrom(f.seed),
       classId: f.classId,
       secondaryClassId: f.secondaryId || undefined,
       seniority: f.seniority,
@@ -189,6 +196,8 @@ function CreateForm({ index }: { index: ContentIndex }) {
       pacing: f.pacing,
       length: f.length,
       spells: f.spells,
+      spellRanks: Object.fromEntries(f.spells.map((id) => [id, rankOf(id)])),
+      perks: f.perks ? unlocked : [],
       packId: f.packId || undefined,
       mixBank: f.packId ? f.mixBank : undefined,
     };
@@ -309,9 +318,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
               className="mode-card"
               onClick={() => set({ seniority: s })}
             >
-              <span className="mode-card__name">
-                {SENIORITY_INFO[s].name} <span className="badge">Lv {SENIORITY_INFO[s].level}</span>
-              </span>
+              <span className="mode-card__name">{SENIORITY_INFO[s].name}</span>
               <span className="small muted">{SENIORITY_INFO[s].desc}</span>
             </button>
           ))}
@@ -328,6 +335,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
         <div className="spell-picker">
           {spellOptions.map((s) => {
             const on = f.spells.includes(s.id);
+            const rank = rankOf(s.id);
             return (
               <button
                 key={s.id}
@@ -343,14 +351,19 @@ function CreateForm({ index }: { index: ContentIndex }) {
                 <span className="small muted">
                   {s.topic} · {s.count} question{s.count === 1 ? '' : 's'}
                 </span>
-                <span className="small dim">{EFFECT_INFO[s.effect].desc}</span>
+                {rank > 0 && (
+                  <span className={`small spell-option__rank rank--${rank}`}>
+                    {RANKS[rank]!.icon} {rankName(rank)}
+                  </span>
+                )}
+                <span className="small dim">{effectDesc(s.effect, rank)}</span>
               </button>
             );
           })}
         </div>
         <p className="small dim">
           Everyone also has four soft skills: Clarifying Question, Restate the Problem, Think Aloud
-          and Rubber Duck.
+          and Rubber Duck. Spells grow stronger as you master their topic (see the Grimoire).
         </p>
       </fieldset>
 
@@ -426,6 +439,34 @@ function CreateForm({ index }: { index: ContentIndex }) {
         </fieldset>
       </div>
 
+      <fieldset className="field create__perks">
+        <legend>Résumé perks</legend>
+        {unlocked.length ? (
+          <>
+            <label className="row small">
+              <input
+                type="checkbox"
+                checked={f.perks}
+                onChange={(e) => set({ perks: e.target.checked })}
+              />
+              Use the perks your level {level} unlocked
+            </label>
+            <ul className="perk-list small" aria-label="Your perks">
+              {PERKS.filter((p) => unlocked.includes(p.id)).map((p) => (
+                <li key={p.id} className={f.perks ? '' : 'dim'}>
+                  {p.icon} <strong>{p.name}</strong>: {p.desc}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {nextPerk && (
+          <p className="small dim">
+            Level {nextPerk.level} unlocks {nextPerk.icon} {nextPerk.name}: {nextPerk.desc}
+          </p>
+        )}
+      </fieldset>
+
       <div className="field create__seed">
         <label htmlFor="run-seed">Seed (optional)</label>
         <input
@@ -463,6 +504,13 @@ function CreateForm({ index }: { index: ContentIndex }) {
       </div>
     </div>
   );
+}
+
+/** A typed seed (a number, or any word), or a random one. */
+function seedFrom(text: string): number {
+  const t = text.trim();
+  if (!t) return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  return /^\d+$/.test(t) ? Number(t) >>> 0 : hashString(t);
 }
 
 /** The class's starter spells; in a pack run the pack's topics come first. */
