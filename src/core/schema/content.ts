@@ -90,6 +90,8 @@ export interface ContentIndex extends ContentRegistry {
   generatedAt: string;
   topicStats: Record<string, TopicStats>;
   classReadiness: Record<string, ClassReadiness>;
+  /** Topic id → topic files (packs) holding questions tagged with it, for lazy loading. */
+  topicSources: Record<string, string[]>;
   totalQuestions: number;
 }
 

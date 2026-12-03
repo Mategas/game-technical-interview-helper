@@ -48,8 +48,8 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 ## Milestones
 
 - [x] M0 Project setup
-- [ ] M1 Question schema and content pipeline
-- [ ] M2 Question renderers, Study mode, Written mode
+- [x] M1 Question schema and content pipeline
+- [x] M2 Question renderers, Study mode, Written mode
 - [ ] M3 AI Link and custom runs
 - [ ] M4 Battle
 - [ ] M5 Roguelite run

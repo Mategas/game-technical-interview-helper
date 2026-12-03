@@ -2,6 +2,7 @@ import { PhaserGame } from '@/game/PhaserGame';
 import { SCREENS_WITH_VIEWPORT, useUi, type Screen } from '@/store/ui';
 import { MainMenu } from '@/ui/screens/MainMenu';
 import { ComingSoon } from '@/ui/screens/ComingSoon';
+import { StudyMode } from '@/ui/screens/StudyMode';
 
 const NAV: { screen: Screen; icon: string; label: string }[] = [
   { screen: 'menu', icon: '⌂', label: 'Main menu' },
@@ -32,6 +33,8 @@ function ScreenView({ screen }: { screen: Screen }) {
   switch (screen) {
     case 'menu':
       return <MainMenu />;
+    case 'study':
+      return <StudyMode />;
     default:
       return <ComingSoon title={TAB_NAMES[screen]} />;
   }
