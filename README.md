@@ -27,6 +27,31 @@ Other scripts:
 | `npm run content:lint` | Checks the question bank for duplicates, missing rubrics, answer bias… |
 | `npm run lint`         | ESLint                                                                 |
 
+## Playing a run
+
+**New Run** opens character creation: a class (with an optional second class for a multiclass
+build), a seniority level that sets how hard the questions are, and 4 to 6 **spells**. Each spell
+is a topic: the topics you equip come up most, and the spell helps you when you are stuck (a hint,
+a removed wrong option, more time, a shield…). Four soft-skill spells, such as _Clarifying
+Question_ and _Rubber Duck_, are always available.
+
+The run is a branching map of interview rounds (Phone Screen, Technical, System Design) that ends
+with a **final panel** of three interviewers.
+
+- **Battles**: a correct answer damages the monster; a wrong one costs **Composure** (your
+  health). Writing the answer deals ×1.5 damage and saying it out loud ×2. In _Interview_ pacing
+  a soft timer runs: when it runs out the monster gets a free hit, but you can still answer.
+- **Rooms**: elites drop items, the Docs Library sells them for kudos, a Coffee Break lets you
+  rest or re-answer a question you missed, and events offer choices.
+- **The panel**: each interviewer has to be convinced within three answers. With an AI connected
+  it is a live interview: each one asks follow-ups about what you actually said.
+- **Results**: an Offer Letter, or "We'll keep your résumé on file", with your accuracy by topic
+  and the missed questions to copy as a study list or practise in Study mode.
+
+Runs are saved in the browser after every step, so **Continue run** picks up where you left off.
+Any pack in the Library can be played as a run (**▶ Play as a run**), which is how you rehearse
+defending your own take-home. A run's seed is shown at the end: type it in to replay the same map.
+
 ## Connecting an AI (optional)
 
 Open **AI Link** (◎ in the side bar) and pick a provider. You use your own account; the game has
@@ -84,8 +109,8 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M1 Question schema and content pipeline
 - [x] M2 Question renderers, Study mode, Written mode
 - [x] M3 AI Link and custom runs
-- [ ] M4 Battle
-- [ ] M5 Roguelite run
+- [x] M4 Battle
+- [x] M5 Roguelite run
 - [ ] M6 Progression
 - [ ] M7 Data Engineer content wave
 - [ ] M8 Polish (music, SFX, accessibility, Mock Interview)

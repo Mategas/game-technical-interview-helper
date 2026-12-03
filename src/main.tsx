@@ -7,6 +7,7 @@ import '@fontsource/pixelify-sans/700.css';
 import './styles/theme.css';
 import './styles/question.css';
 import './styles/screens.css';
+import './styles/run.css';
 import { App } from './App';
 
 const root = document.getElementById('root');

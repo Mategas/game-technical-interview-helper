@@ -89,9 +89,46 @@ function questionContext(q: LeafQuestion, prompt: string): string {
   return parts.join('\n\n');
 }
 
-export function buildGradingPrompt(q: LeafQuestion, prompt: string, answer: string): string {
+/** Who is asking: lets the final panel's interviewers each speak in their own voice. */
+export interface InterviewerPersona {
+  name: string;
+  role: string;
+  style: string;
+}
+
+/** Earlier questions and answers in this conversation with the same interviewer. */
+export interface Exchange {
+  question: string;
+  answer: string;
+}
+
+export function systemPromptFor(persona?: InterviewerPersona): string {
+  if (!persona) return SYSTEM;
+  return `${SYSTEM}
+
+You are interviewing as ${persona.name} (${persona.role}) on the final panel. Your style: ${persona.style}
+Write the feedback and any follow-up in that voice. A follow-up should dig into the weakest or vaguest part of the candidate's answers so far, the way this interviewer would.`;
+}
+
+export function buildGradingPrompt(
+  q: LeafQuestion,
+  prompt: string,
+  answer: string,
+  history: readonly Exchange[] = [],
+): string {
   const points = q.rubric.map((p, i) => `${i}. ${p.point}`).join('\n');
+  const earlier = history.length
+    ? [
+        `<earlier_in_this_interview>\n${history
+          .map(
+            (h, i) =>
+              `<exchange index="${i + 1}">\n<question>${h.question}</question>\n<candidate_answer>${h.answer.trim() || '(no answer)'}</candidate_answer>\n</exchange>`,
+          )
+          .join('\n')}\n</earlier_in_this_interview>`,
+      ]
+    : [];
   return [
+    ...earlier,
     questionContext(q, prompt),
     `<reference_answer>\n${q.modelAnswer}\n</reference_answer>`,
     `<why>\n${q.explanation}\n</why>`,
@@ -136,11 +173,16 @@ export async function gradeWithAi(
   q: LeafQuestion,
   prompt: string,
   answer: string,
-  opts: { allowFollowUp: boolean; signal?: AbortSignal },
+  opts: {
+    allowFollowUp: boolean;
+    signal?: AbortSignal;
+    persona?: InterviewerPersona;
+    history?: readonly Exchange[];
+  },
 ): Promise<AiGrade> {
   const { data, result } = await generateObject(provider, model, AiGradeOutput, {
-    system: SYSTEM,
-    prompt: buildGradingPrompt(q, prompt, answer),
+    system: systemPromptFor(opts.persona),
+    prompt: buildGradingPrompt(q, prompt, answer, opts.history),
     jsonSchema: { name: 'grade', schema: AI_GRADE_JSON_SCHEMA },
     // Thinking tokens count towards the limit on reasoning models; leave room.
     maxTokens: 8000,

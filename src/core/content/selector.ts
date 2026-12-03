@@ -11,6 +11,10 @@ export interface SelectOptions {
   exclude?: ReadonlySet<string>;
   /** Extra weight per question id, e.g. from spaced repetition (missed questions come back). */
   boost?: (id: string) => number;
+  /** Weight per question type; types not listed keep weight 1. */
+  typeWeights?: Partial<Record<QuestionType, number>>;
+  /** Any other weighting (e.g. "has code", "comes from the pack"). */
+  weight?: (q: Question) => number;
 }
 
 /** Draws up to `count` distinct questions, weighting by topic, difficulty and boosts. */
@@ -28,7 +32,13 @@ export function selectQuestions(
   );
   const weightOf = (q: Question) => {
     const topicW = Math.max(...q.topics.map((t) => opts.topicWeights[t] ?? 0));
-    return topicW * (dw[q.difficulty - 1] ?? 0) * (opts.boost?.(q.id) ?? 1);
+    return (
+      topicW *
+      (dw[q.difficulty - 1] ?? 0) *
+      (opts.boost?.(q.id) ?? 1) *
+      (opts.typeWeights?.[q.type] ?? 1) *
+      (opts.weight?.(q) ?? 1)
+    );
   };
   // If the difficulty filter leaves nothing, fall back to ignoring difficulty.
   if (!candidates.some((q) => weightOf(q) > 0)) return rng.shuffle(candidates).slice(0, opts.count);

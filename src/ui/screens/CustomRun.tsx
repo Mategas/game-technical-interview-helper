@@ -90,6 +90,7 @@ export function CustomRun() {
   const index = useContent((s) => s.index);
   const loadIndex = useContent((s) => s.loadIndex);
   const studyPack = useUi((s) => s.studyPack);
+  const playPack = useUi((s) => s.playPack);
   const go = useUi((s) => s.go);
   const [form, setForm] = useState<Form>({
     kind: 'project',
@@ -172,7 +173,10 @@ export function CustomRun() {
           questions.
         </div>
         <div className="row">
-          <button className="btn btn--primary" autoFocus onClick={() => studyPack(saved.meta.id)}>
+          <button className="btn btn--primary" autoFocus onClick={() => playPack(saved.meta.id)}>
+            ▶ Play as a run
+          </button>
+          <button className="btn" onClick={() => studyPack(saved.meta.id)}>
             ✎ Study it now
           </button>
           <button className="btn" onClick={() => go('library')}>
@@ -188,9 +192,6 @@ export function CustomRun() {
             Make another
           </button>
         </div>
-        <p className="small dim">
-          Custom packs will also be playable as full roguelite runs once runs are in the game.
-        </p>
       </div>
     );
   }

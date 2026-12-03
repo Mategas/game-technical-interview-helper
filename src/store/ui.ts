@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import type { AnswerMode } from '@/core/grading/grade';
+import type { Question } from '@/core/schema/question';
 
 export type Screen =
   | 'menu'
@@ -25,6 +27,13 @@ interface UiState {
   setStudyPack: (id: string | null) => void;
   /** Open Study mode on a library pack. */
   studyPack: (id: string) => void;
+  /** Questions to practise straight away in Study mode (e.g. the ones missed in a run). */
+  studyQueue: { questions: Question[]; mode: AnswerMode } | null;
+  studyQuestions: (questions: Question[], mode: AnswerMode) => void;
+  clearStudyQueue: () => void;
+  /** Library pack pre-selected in character creation ("Play as a run"). */
+  runPackId: string | null;
+  playPack: (id: string | null) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -33,4 +42,9 @@ export const useUi = create<UiState>((set) => ({
   studyPackId: null,
   setStudyPack: (studyPackId) => set({ studyPackId }),
   studyPack: (studyPackId) => set({ studyPackId, screen: 'study' }),
+  studyQueue: null,
+  studyQuestions: (questions, mode) => set({ studyQueue: { questions, mode }, screen: 'study' }),
+  clearStudyQueue: () => set({ studyQueue: null }),
+  runPackId: null,
+  playPack: (runPackId) => set({ runPackId, screen: 'create' }),
 }));

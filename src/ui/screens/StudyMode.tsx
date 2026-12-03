@@ -18,7 +18,7 @@ import { createRng } from '@/core/rng';
 import { isSpeechSupported } from '@/core/speech/webSpeech';
 import { QuestionRunner } from '../question/QuestionView';
 import { verdictOf } from '../question/Feedback';
-import { studyListMarkdown } from '@/core/question/studyList';
+import { SessionResults } from '../common/SessionResults';
 
 const ALL = '__all__';
 const COUNTS = [5, 10, 20, 0] as const;
@@ -54,11 +54,20 @@ export function StudyMode() {
     void loadLibrary();
   }, [loadIndex, loadLibrary]);
 
+  const studyQueue = useUi((s) => s.studyQueue);
+  const clearStudyQueue = useUi((s) => s.clearStudyQueue);
   const [session, setSession] = useState<{
     queue: Question[];
     seed: number;
     mode: AnswerMode;
-  } | null>(null);
+  } | null>(() =>
+    studyQueue?.questions.length
+      ? { queue: studyQueue.questions, mode: studyQueue.mode, seed: Date.now() >>> 0 }
+      : null,
+  );
+  useEffect(() => {
+    if (studyQueue) clearStudyQueue();
+  }, [studyQueue, clearStudyQueue]);
   const [summary, setSummary] = useState<SessionResult[] | null>(null);
 
   if (!index) {
@@ -496,116 +505,29 @@ function Summary({
   onAgain: (questions: Question[]) => void;
   onNew: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  const correct = results.filter((r) => r.result.correct).length;
-  const missed = results.filter((r) => !r.result.correct);
-  const byTopic = new Map<string, { n: number; ok: number }>();
-  for (const r of results) {
-    for (const t of r.question.topics) {
-      const e = byTopic.get(t) ?? { n: 0, ok: 0 };
-      e.n++;
-      if (r.result.correct) e.ok++;
-      byTopic.set(t, e);
-    }
-  }
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        studyListMarkdown(
-          missed.map((m) => m.question),
-          topicName,
-        ),
-      );
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-
+  const missed = results.filter((r) => !r.result.correct).map((r) => r.question);
   return (
     <div className="screen stack study-summary">
       <h1 className="screen__title">Session results</h1>
-      {results.length === 0 ? (
-        <p className="muted">No questions answered.</p>
-      ) : (
-        <>
-          <p className="study-summary__score">
-            <strong>{correct}</strong> / {results.length} correct
-            <span className="dim small">
-              {' '}
-              · average score{' '}
-              {Math.round((results.reduce((s, r) => s + r.result.score, 0) / results.length) * 100)}
-              %
-            </span>
-          </p>
-          <div className="data-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Topic</th>
-                  <th>Answered</th>
-                  <th>Correct</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...byTopic].map(([t, e]) => (
-                  <tr key={t}>
-                    <td>{topicName(t)}</td>
-                    <td>{e.n}</td>
-                    <td className={e.ok / e.n >= 0.6 ? 'good' : 'bad'}>
-                      {e.ok} ({Math.round((e.ok / e.n) * 100)}%)
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      {missed.length > 0 && (
-        <section className="stack">
-          <h2 className="h2">To review ({missed.length})</h2>
-          <ul className="missed-list">
-            {missed.map((m) => (
-              <li key={m.question.id}>
-                <span className="badge">{topicName(m.question.topics[0]!)}</span>{' '}
-                {firstLine(m.question.prompt)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <div className="row">
+      <SessionResults
+        entries={results.map((r) => ({
+          id: r.question.id,
+          topics: r.question.topics,
+          correct: r.result.correct,
+          score: r.result.score,
+          question: r.question,
+        }))}
+        topicName={topicName}
+      >
         {missed.length > 0 && (
-          <>
-            <button
-              className="btn btn--primary"
-              onClick={() => onAgain(missed.map((m) => m.question))}
-            >
-              ↻ Retry the {missed.length} missed
-            </button>
-            <button className="btn" onClick={() => void copy()}>
-              {copied ? '✓ Copied' : '⧉ Copy study list (Markdown)'}
-            </button>
-          </>
+          <button className="btn btn--primary" onClick={() => onAgain(missed)}>
+            ↻ Retry the {missed.length} missed
+          </button>
         )}
         <button className="btn btn--ghost" onClick={onNew}>
           New session
         </button>
-      </div>
+      </SessionResults>
     </div>
   );
-}
-
-/** First paragraph of a markdown prompt as plain text, shortened for a list. */
-function firstLine(md: string) {
-  const para = md.trim().split(/\n\s*\n/)[0] ?? '';
-  const plain = para
-    .replace(/[*_`#>]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return plain.length > 120 ? `${plain.slice(0, 117)}…` : plain;
 }

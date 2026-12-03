@@ -1,3 +1,6 @@
+import { NODE_INFO } from '@/core/run/balance';
+import { mapPosition } from '@/core/run/run';
+import { isRunOver, screenForRun, useRun } from '@/store/run';
 import { useUi, type Screen } from '@/store/ui';
 
 interface Action {
@@ -27,6 +30,8 @@ const ACTIONS: Action[] = [
 
 export function MainMenu() {
   const go = useUi((s) => s.go);
+  const run = useRun((s) => s.run);
+  const resumable = run && !isRunOver(run) ? run : null;
   return (
     <div className="menu">
       <h1 className="menu__title">
@@ -36,10 +41,26 @@ export function MainMenu() {
         {'// a roguelite for technical interviews: answer, write or say your way to the offer'}
       </p>
       <div className="menu__actions">
+        {resumable && (
+          <button
+            className="menu-action menu-action--primary"
+            autoFocus
+            onClick={() => go(screenForRun(resumable))}
+          >
+            <span className="menu-action__name">↻ Continue run</span>
+            <span className="menu-action__desc">
+              {mapPosition(resumable).stage}
+              {resumable.encounter
+                ? ` · ${NODE_INFO[resumable.encounter.nodeType].icon} ${resumable.encounter.name}`
+                : ''}{' '}
+              · Composure {resumable.composure}/{resumable.maxComposure}
+            </span>
+          </button>
+        )}
         {ACTIONS.map((a) => (
           <button
             key={a.screen}
-            className={`menu-action ${a.primary ? 'menu-action--primary' : ''}`}
+            className={`menu-action ${a.primary && !resumable ? 'menu-action--primary' : ''}`}
             onClick={() => go(a.screen)}
           >
             <span className="menu-action__name">{a.name}</span>

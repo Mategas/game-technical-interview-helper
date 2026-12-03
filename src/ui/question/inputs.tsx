@@ -166,12 +166,14 @@ export function ChoiceInput({
     if (graded || eliminated?.includes(i)) return;
     setSelected((s) => (multi ? (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]) : [i]));
   };
+  // An option removed by a spell after it was picked no longer counts as picked.
+  const live = graded ? selected : selected.filter((i) => !eliminated?.includes(i));
   const submit = () => {
-    if (!selected.length || graded) return;
+    if (!live.length || graded) return;
     onSubmit(
       multi
-        ? { kind: 'multi_choice', selected }
-        : { kind: 'single_choice', selected: selected[0]! },
+        ? { kind: 'multi_choice', selected: live }
+        : { kind: 'single_choice', selected: live[0]! },
     );
   };
   useOptionKeys(order.length, (pos) => toggle(order[pos]!), submit, !graded);
@@ -182,13 +184,13 @@ export function ChoiceInput({
         options={question.options}
         order={order}
         multi={multi}
-        selected={selected}
+        selected={live}
         onToggle={toggle}
         graded={Boolean(graded)}
         eliminated={eliminated}
         name="Answer options"
       />
-      {!graded && <SubmitBar disabled={!selected.length} onSubmit={submit} />}
+      {!graded && <SubmitBar disabled={!live.length} onSubmit={submit} />}
     </>
   );
 }
@@ -231,7 +233,13 @@ export function TrueFalseInput({ question, graded, onSubmit }: InputProps<'true_
 // Spot the bug
 // ---------------------------------------------------------------------------
 
-export function SpotTheBugInput({ question, order, graded, onSubmit }: InputProps<'spot_the_bug'>) {
+export function SpotTheBugInput({
+  question,
+  order,
+  eliminated,
+  graded,
+  onSubmit,
+}: InputProps<'spot_the_bug'>) {
   const g = graded?.kind === 'spot_the_bug' ? graded : null;
   const [lines, setLines] = useState<number[]>(g?.lines ?? []);
   const [fix, setFix] = useState<number | undefined>(g?.fix);
@@ -258,9 +266,10 @@ export function SpotTheBugInput({ question, order, graded, onSubmit }: InputProp
             options={question.fix.options}
             order={order}
             multi={false}
-            selected={fix === undefined ? [] : [fix]}
-            onToggle={(i) => !graded && setFix(i)}
+            selected={fix === undefined || eliminated?.includes(fix) ? [] : [fix]}
+            onToggle={(i) => !graded && !eliminated?.includes(i) && setFix(i)}
             graded={Boolean(graded)}
+            eliminated={eliminated}
             name="Fix options"
           />
         </div>
