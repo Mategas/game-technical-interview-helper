@@ -1,0 +1,285 @@
+topic: accessibility
+questions:
+  - id: accessibility-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A clickable `<div onclick="save()">Save</div>` works with a mouse. What is the best fix for
+      accessibility?
+    writtenPrompt: Why should you use native HTML elements like button instead of clickable divs?
+    options:
+      - { text: 'Use a <button> element, which is focusable and announced as a button', correct: true }
+      - { text: 'Add a title attribute to the div so that screen readers say "Save"' }
+      - { text: 'Make the div look more like a button with a border and a shadow' }
+      - { text: 'Add cursor: pointer so users can tell that the div is clickable' }
+    modelAnswer: |
+      Native elements come with keyboard focus, Enter/Space activation and the right role for
+      assistive technology. A div needs `role="button"`, `tabindex="0"` and key handlers to
+      approximate it, and it's easy to miss something. The first rule of ARIA: use a native
+      element when one exists.
+    rubric:
+      - point: Native button has focus, keyboard, role
+        keywords: [focus, keyboard, role, native]
+      - point: Divs need extra work and still fall short
+        keywords: [tabindex, role=, key handler]
+      - point: First rule of ARIA
+        keywords: [first rule, native element]
+    explanation: Semantic HTML solves most accessibility issues for free.
+    references:
+      - title: W3C — Using ARIA (first rule)
+        url: https://www.w3.org/TR/using-aria/#rule1
+
+  - id: accessibility-002
+    type: matching
+    difficulty: 1
+    prompt: Match each WCAG principle (POUR) to what it means.
+    writtenPrompt: What are the four WCAG principles? Give an example of each.
+    pairs:
+      - { left: Perceivable, right: 'Information can be seen, heard or felt, e.g. alt text' }
+      - { left: Operable, right: Everything works with a keyboard and enough time }
+      - { left: Understandable, right: Clear language, predictable behaviour, helpful errors }
+      - { left: Robust, right: Works with assistive technologies through valid semantics }
+    modelAnswer: |
+      Perceivable: text alternatives, captions, contrast. Operable: keyboard access, no traps,
+      no seizure-inducing flashes. Understandable: labels, consistent navigation, error
+      suggestions. Robust: valid markup and correct names, roles and states. WCAG 2.2 AA is the
+      usual legal and contractual target.
+    rubric:
+      - point: Perceivable and operable examples
+        keywords: [alt, caption, contrast, keyboard]
+      - point: Understandable and robust examples
+        keywords: [label, error, predictable, semantic, assistive]
+      - point: WCAG AA as target
+        keywords: [wcag, aa, 2.2]
+    explanation: The European Accessibility Act made this mandatory for many products from 2025.
+    references:
+      - title: W3C — WCAG 2.2
+        url: https://www.w3.org/TR/WCAG22/
+
+  - id: accessibility-003
+    type: single_choice
+    difficulty: 2
+    prompt: What should the `alt` text be for a purely decorative divider image?
+    writtenPrompt: How do you write good alt text, and when should alt be empty?
+    options:
+      - { text: 'An empty alt="" so that screen readers skip it', correct: true }
+      - { text: 'alt="image" so that screen readers know it is an image' }
+      - { text: 'The file name, such as alt="divider-blue-v2.png"' }
+      - { text: 'Leave the alt attribute out entirely, as it is decorative' }
+    modelAnswer: |
+      Decorative images get `alt=""` so assistive technology ignores them; a missing alt makes
+      screen readers read the file name. Informative images get alt text conveying their
+      purpose in context ("Chart: sales doubled in Q3"), functional images (icons in buttons)
+      describe the action ("Search"), not the picture.
+    rubric:
+      - point: Empty alt for decorative
+        keywords: [empty, alt="", decorative, skip]
+      - point: Missing alt reads the file name
+        keywords: [file name, missing]
+      - point: Describe purpose/function for informative images
+        keywords: [purpose, function, context]
+    explanation: '"Image of" is redundant; screen readers already say it''s an image.'
+    references:
+      - title: W3C WAI — An alt decision tree
+        url: https://www.w3.org/WAI/tutorials/images/decision-tree/
+
+  - id: accessibility-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: grey text `#999` on a white background meets WCAG AA contrast for normal-size
+      body text.
+    writtenPrompt: What are the WCAG contrast requirements for text?
+    answer: false
+    modelAnswer: |
+      False. `#999` on white is about 2.8:1. AA requires 4.5:1 for normal text and 3:1 for large
+      text (24 px, or 18.66 px bold) and for UI components and focus indicators. `#767676` is
+      roughly the lightest grey that passes on white. Check with DevTools or a contrast checker.
+    rubric:
+      - point: 4.5:1 normal text, 3:1 large text/UI
+        keywords: [4.5, '3:1', large text]
+      - point: '#999 fails (~2.8:1)'
+        keywords: [2.8, fails, '#999']
+      - point: Tools to check
+        keywords: [devtools, checker, tool]
+    explanation: Low-contrast grey text is one of the most common accessibility failures.
+    references:
+      - title: WebAIM — Contrast checker
+        url: https://webaim.org/resources/contrastchecker/
+
+  - id: accessibility-005
+    type: multi_choice
+    difficulty: 3
+    prompt: What does an accessible **modal dialog** need? Select all that apply.
+    writtenPrompt: How do you make a modal dialog accessible?
+    options:
+      - { text: 'Move focus into the dialog when it opens', correct: true }
+      - { text: 'Keep Tab focus inside it while it is open', correct: true }
+      - { text: 'Close on Escape and return focus to the opener', correct: true }
+      - { text: 'An accessible name, e.g. via aria-labelledby', correct: true }
+      - { text: 'Disable the keyboard so users must use the mouse' }
+    modelAnswer: |
+      The native `<dialog>` element with `showModal()` handles most of this: focus moves in,
+      the rest of the page becomes inert, Escape closes it. Make sure it has a name (heading via
+      `aria-labelledby`), focus returns to the triggering element on close, and the page
+      behind doesn't scroll.
+    rubric:
+      - point: Focus in, trapped, returned
+        keywords: [focus, trap, return, inert]
+      - point: Escape closes
+        keywords: [escape, esc]
+      - point: Accessible name; native dialog
+        keywords: [aria-labelledby, name, dialog, showmodal]
+    explanation: Native <dialog> fixed most hand-rolled modal bugs.
+    references:
+      - title: WAI-ARIA APG — Dialog (modal) pattern
+        url: https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/
+
+  - id: accessibility-006
+    type: spot_the_bug
+    difficulty: 3
+    prompt: Screen reader users can't tell what this field is for. Which line is the problem?
+    writtenPrompt: How do you label form fields accessibly?
+    code:
+      language: html
+      source: |
+        <form>
+          <span>Email</span>
+          <input type="email" id="email" placeholder="you@example.com">
+          <button>Subscribe</button>
+        </form>
+    bugLines: [2]
+    fix:
+      options:
+        - { text: 'Use <label for="email">Email</label> instead of the span', correct: true }
+        - { text: 'Make the placeholder text longer and more descriptive' }
+        - { text: 'Add aria-hidden="true" to the input element' }
+        - { text: 'Put the span after the input instead of before it' }
+    modelAnswer: |
+      The span isn't associated with the input, so the field has no accessible name (the
+      placeholder is not a reliable label and disappears when typing). Use `<label for>`
+      (clicking it also focuses the input). Add `autocomplete="email"`, and connect errors with
+      `aria-describedby`.
+    rubric:
+      - point: No programmatic label association
+        keywords: [label, associat, accessible name]
+      - point: Placeholder isn't a label
+        keywords: [placeholder]
+      - point: Errors via aria-describedby; autocomplete
+        keywords: [aria-describedby, autocomplete, error]
+    explanation: Labels also give mouse and touch users a bigger target.
+    references:
+      - title: W3C WAI — Labeling controls
+        url: https://www.w3.org/WAI/tutorials/forms/labels/
+
+  - id: accessibility-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      After a user submits a form via JavaScript, a "Saved!" message appears at the top of the
+      page. Screen reader users never hear it. What fixes this?
+    writtenPrompt: How do you announce dynamic content changes to screen reader users?
+    options:
+      - { text: 'Put it in an aria-live="polite" region that exists before the update', correct: true }
+      - { text: 'Make the message flash red and green so it catches people’s attention' }
+      - { text: 'Reload the whole page so the screen reader starts reading from the top' }
+      - { text: 'Add tabindex="-1" to the message and do nothing else with it' }
+    modelAnswer: |
+      Live regions tell assistive technology to announce changes: `role="status"` or
+      `aria-live="polite"` for non-urgent updates, `role="alert"` for urgent errors. The region
+      must already be in the DOM when its content changes. For page-level changes in SPAs, move
+      focus to the new heading instead.
+    rubric:
+      - point: aria-live / role=status or alert
+        keywords: [aria-live, live region, role=status, alert]
+      - point: Region must exist before content changes
+        keywords: [exist, before, already]
+      - point: Focus management for route changes
+        keywords: [focus, heading, route]
+    explanation: This game announces battle events the same way.
+    references:
+      - title: MDN — ARIA live regions
+        url: https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions
+
+  - id: accessibility-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How do you build a custom dropdown (combobox) that is accessible, and why is it harder than
+      it looks?
+    modelAnswer: |
+      Prefer a native `<select>` or `<datalist>` if they meet the need. A custom combobox must
+      follow the ARIA Authoring Practices pattern: an input with `role="combobox"`,
+      `aria-expanded`, `aria-controls` pointing to a `role="listbox"` with `role="option"`
+      children, `aria-activedescendant` for the highlighted option, and full keyboard support
+      (arrows, Home/End, Enter, Escape, type-ahead). Announce result counts, keep focus on the
+      input, and test with real screen readers (NVDA, VoiceOver, JAWS) because support varies.
+      Better yet, use a well-tested library (React Aria, Radix).
+    rubric:
+      - point: Prefer native controls
+        keywords: [native, select, datalist]
+      - point: Roles and states (combobox, listbox, option, expanded)
+        keywords: [combobox, listbox, option, aria-expanded, activedescendant]
+      - point: Full keyboard support
+        keywords: [keyboard, arrow, escape, enter]
+      - point: Test with real screen readers / use tested libraries
+        keywords: [nvda, voiceover, jaws, screen reader, react aria, radix]
+    explanation: '"No ARIA is better than bad ARIA" (WebAIM survey data agrees).'
+    references:
+      - title: WAI-ARIA APG — Combobox pattern
+        url: https://www.w3.org/WAI/ARIA/apg/patterns/combobox/
+
+  - id: accessibility-009
+    type: ordering
+    difficulty: 2
+    prompt: Order these accessibility checks from **cheapest and fastest** to **most thorough**.
+    writtenPrompt: How do you test a web app for accessibility?
+    items:
+      - Automated linting and axe checks in CI
+      - Keyboard-only walkthrough of key flows
+      - Screen reader testing of key flows
+      - Testing sessions with disabled users
+    modelAnswer: |
+      Automated tools catch roughly a third of issues (contrast, missing labels, ARIA errors)
+      and run on every commit. Keyboard testing finds focus order, traps and invisible focus.
+      Screen reader testing finds naming and announcement problems. Usability testing with
+      disabled people finds what no checklist does.
+    rubric:
+      - point: Automated tools (axe, lint) catch only some
+        keywords: [axe, automat, lint, third]
+      - point: Manual keyboard and screen reader testing
+        keywords: [keyboard, screen reader, manual]
+      - point: Testing with disabled users
+        keywords: [disabled users, usability, people]
+    explanation: Passing axe is a floor, not a finish line.
+    references:
+      - title: Deque — axe-core
+        url: https://github.com/dequelabs/axe-core
+
+  - id: accessibility-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You're the engineering lead for a product that just failed an accessibility audit with 200
+      issues, and enterprise customers require WCAG 2.2 AA in three months. What is your plan?
+    modelAnswer: |
+      Triage: group issues by component and severity (blockers for core tasks first: login,
+      checkout, navigation), since many issues trace back to a few shared components. Fix the
+      design system components first so fixes spread. Add automated checks (axe in CI, eslint
+      jsx-a11y) to stop new issues, and keyboard and screen reader checks to the definition of
+      done. Train designers and engineers, and add accessibility to design reviews. Track
+      progress publicly, re-audit key flows, and publish an accessibility conformance report
+      (VPAT) with known gaps and dates. Involve disabled users in testing.
+    rubric:
+      - point: Triage by severity and user flows
+        keywords: [triage, severity, core flow, blocker]
+      - point: Fix shared components first
+        keywords: [component, design system, shared]
+      - point: Prevent regressions (CI checks, definition of done)
+        keywords: [ci, axe, jsx-a11y, definition of done, regress]
+      - point: Training, re-audit, VPAT/ACR
+        keywords: [train, re-audit, vpat, conformance report]
+    explanation: Treat accessibility as a quality attribute, not a one-off project.
+    references:
+      - title: ITI — VPAT
+        url: https://www.itic.org/policy/accessibility/vpat

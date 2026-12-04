@@ -1,0 +1,306 @@
+topic: react
+questions:
+  - id: react-001
+    type: single_choice
+    difficulty: 1
+    prompt: What causes a React function component to **re-render**?
+    writtenPrompt: When does a React component re-render?
+    options:
+      - { text: 'Its state changes, its parent re-renders, or a context it uses changes', correct: true }
+      - { text: 'Only when one of its props changes value compared with the last render' }
+      - { text: 'Every time the browser repaints the page, about sixty times a second' }
+      - { text: 'Only when you call forceUpdate on the component instance by hand' }
+    modelAnswer: |
+      A component re-renders when its own state is set (to a new value), when its parent
+      re-renders (even with the same props, unless memoised), or when a context value it reads
+      changes. Re-rendering means calling the function again and diffing; the DOM only
+      changes where output differs.
+    rubric:
+      - point: State change
+        keywords: [state, setstate]
+      - point: Parent re-render (not only props)
+        keywords: [parent, props, memo]
+      - point: Context change; render ≠ DOM update
+        keywords: [context, diff, dom]
+    explanation: '"Props changed" is the common but incomplete answer.'
+    references:
+      - title: React — Render and commit
+        url: https://react.dev/learn/render-and-commit
+
+  - id: react-002
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This counter only goes up by 1 when the button is clicked, not by 3. Which line explains why?
+    writtenPrompt: Why does calling setCount(count + 1) three times only add one, and how do you fix it?
+    code:
+      language: jsx
+      source: |
+        function Counter() {
+          const [count, setCount] = useState(0);
+          function addThree() {
+            setCount(count + 1);
+            setCount(count + 1);
+            setCount(count + 1);
+          }
+          return <button onClick={addThree}>{count}</button>;
+        }
+    bugLines: [4, 5, 6]
+    fix:
+      options:
+        - { text: 'Use the updater form setCount(c => c + 1) three times', correct: true }
+        - { text: 'Call setCount(count + 3) inside a useEffect' }
+        - { text: 'Store count in a global variable instead of state' }
+        - { text: 'Wrap each call in a setTimeout of zero' }
+    modelAnswer: |
+      `count` is a constant snapshot for this render (0), so all three calls set it to 1. State
+      updates are batched and applied on the next render. The updater form receives the
+      latest pending value: `setCount(c => c + 1)`.
+    rubric:
+      - point: State is a snapshot per render
+        keywords: [snapshot, stale, same value, closure]
+      - point: Updater function uses latest state
+        keywords: [updater, c => c + 1, previous, function]
+      - point: Updates are batched
+        keywords: [batch]
+    explanation: Snapshots make React predictable; it just surprises people at first.
+    references:
+      - title: React — Queueing a series of state updates
+        url: https://react.dev/learn/queueing-a-series-of-state-updates
+
+  - id: react-003
+    type: single_choice
+    difficulty: 2
+    prompt: Why does React need a stable `key` on items in a list?
+    writtenPrompt: Why do list items need keys, and why is the array index a bad key?
+    options:
+      - { text: 'To match items between renders so state stays with the right item', correct: true }
+      - { text: 'So that the list is sorted alphabetically by key in the browser' }
+      - { text: 'Because the key is used as the HTML id attribute of each element' }
+      - { text: 'To make the list render faster by skipping the virtual DOM' }
+    modelAnswer: |
+      Keys tell React which item is which across renders. With index keys, inserting or
+      reordering items makes React reuse the wrong component instance, so input values, focus
+      and component state end up on the wrong row. Use a stable ID from the data.
+    rubric:
+      - point: Identify items across renders
+        keywords: [identify, match, across renders, reconcil]
+      - point: Index keys break on reorder/insert (state on wrong item)
+        keywords: [index, reorder, insert, wrong]
+      - point: Use stable data IDs
+        keywords: [stable, id]
+    explanation: Changing a key on purpose resets a component's state.
+    references:
+      - title: React — Rendering lists
+        url: https://react.dev/learn/rendering-lists
+
+  - id: react-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: you need a `useEffect` to compute a value derived from props or state,
+      such as a filtered list.
+    writtenPrompt: When should you not use useEffect?
+    answer: false
+    modelAnswer: |
+      False. Compute derived values during render (with `useMemo` if expensive). An effect that
+      sets state from other state causes an extra render and can go out of sync. Effects are for
+      synchronising with external systems: subscriptions, timers, network, non-React widgets.
+      User-event logic belongs in event handlers.
+    rubric:
+      - point: Derive during render (useMemo if expensive)
+        keywords: [during render, derive, usememo]
+      - point: Effects cause extra renders / out-of-sync bugs
+        keywords: [extra render, out of sync, double]
+      - point: Effects are for external systems
+        keywords: [external, subscription, synchroni]
+    explanation: '"You Might Not Need an Effect" in the React docs is worth reading.'
+    references:
+      - title: React — You might not need an effect
+        url: https://react.dev/learn/you-might-not-need-an-effect
+
+  - id: react-005
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This component shows results for the wrong query when the user types quickly. Which line
+      is missing cleanup?
+    writtenPrompt: How do race conditions happen with fetching in useEffect, and how do you prevent them?
+    code:
+      language: jsx
+      source: |
+        function Results({ query }) {
+          const [items, setItems] = useState([]);
+          useEffect(() => {
+            fetch(`/search?q=${query}`)
+              .then((r) => r.json())
+              .then((data) => setItems(data));
+          }, [query]);
+          return <List items={items} />;
+        }
+    bugLines: [6]
+    fix:
+      options:
+        - { text: 'Ignore stale responses with a cleanup flag or AbortController', correct: true }
+        - { text: 'Remove query from the dependency array' }
+        - { text: 'Call setItems before the fetch starts' }
+        - { text: 'Use useLayoutEffect instead of useEffect' }
+    modelAnswer: |
+      Responses can arrive out of order: an older, slower request for "re" resolves after the
+      one for "react" and overwrites the results. Return a cleanup that sets `ignore = true` or
+      aborts the request via AbortController, and only set state if not ignored. Data
+      libraries (TanStack Query, SWR) handle this for you.
+    rubric:
+      - point: Responses arrive out of order
+        keywords: [out of order, race, older, stale]
+      - point: Cleanup with ignore flag / AbortController
+        keywords: [cleanup, ignore, abort]
+      - point: Data-fetching libraries
+        keywords: [tanstack, react query, swr, library]
+    explanation: Encode the query too (encodeURIComponent) while you're at it.
+    references:
+      - title: React — Synchronizing with effects (fetching data)
+        url: https://react.dev/learn/synchronizing-with-effects#fetching-data
+
+  - id: react-006
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      A large table re-renders slowly every time the user types in an unrelated search box on the
+      same page. What helps? Select all that apply.
+    writtenPrompt: How do you find and fix unnecessary re-renders in React?
+    options:
+      - { text: 'Move the search state down into the search component', correct: true }
+      - { text: 'Wrap the table in React.memo with stable props', correct: true }
+      - { text: 'Virtualise the table so only visible rows render', correct: true }
+      - { text: 'Add a key prop that changes on every keystroke' }
+      - { text: 'Store all page state in one big context object' }
+    modelAnswer: |
+      Profile first (React DevTools Profiler). Then keep state close to where it's used so
+      unrelated parts don't re-render; memoise expensive children with `React.memo` and keep
+      props stable (`useCallback`, `useMemo`); virtualise long lists (TanStack Virtual,
+      react-window); use `useDeferredValue`/`useTransition` to keep typing responsive. The
+      React Compiler can add memoisation automatically.
+    rubric:
+      - point: Colocate state
+        keywords: [colocate, move state, state down]
+      - point: memo with stable props
+        keywords: [memo, usecallback, stable]
+      - point: Virtualisation / transitions; profile first
+        keywords: [virtuali, window, usedeferredvalue, transition, profil]
+    explanation: One giant context re-renders every consumer on any change.
+    references:
+      - title: React — memo
+        url: https://react.dev/reference/react/memo
+
+  - id: react-007
+    type: matching
+    difficulty: 3
+    prompt: Match each hook to its purpose.
+    writtenPrompt: Explain useRef, useMemo, useCallback, useReducer and useContext.
+    pairs:
+      - { left: useRef, right: Hold a mutable value or DOM node that doesn't trigger renders }
+      - { left: useMemo, right: Cache a computed value between renders }
+      - { left: useCallback, right: Keep the same function identity between renders }
+      - { left: useReducer, right: Manage complex state transitions with actions }
+      - { left: useContext, right: Read a value provided higher up the tree }
+    modelAnswer: |
+      Refs are escape hatches (focus an input, store a timer ID). useMemo and useCallback are
+      performance tools to avoid recomputation or keep props stable for memoised children.
+      useReducer centralises state logic. useContext avoids prop drilling but re-renders all
+      consumers when the value changes.
+    rubric:
+      - point: useRef mutable without render
+        keywords: [ref, mutable, dom, no render]
+      - point: useMemo/useCallback for caching/identity
+        keywords: [usememo, usecallback, identity, cache]
+      - point: useReducer and useContext
+        keywords: [reducer, action, context, prop drilling]
+    explanation: Don't sprinkle useMemo everywhere; measure first.
+    references:
+      - title: React — Built-in hooks
+        url: https://react.dev/reference/react/hooks
+
+  - id: react-008
+    type: single_choice
+    difficulty: 4
+    prompt: What do **React Server Components** let you do?
+    writtenPrompt: What are React Server Components and how do they differ from server-side rendering?
+    options:
+      - { text: 'Render components on the server that send no JavaScript to the client', correct: true }
+      - { text: 'Run every component on the server, so the browser never runs any React' }
+      - { text: 'Replace the database with components that store their own data' }
+      - { text: 'Make useState persist on the server between users automatically' }
+    modelAnswer: |
+      Server Components run only on the server (they can read databases and files directly),
+      and their output is streamed to the client without their code. Interactive parts are
+      Client Components (`'use client'`) that hydrate. SSR renders HTML for first load but
+      still ships and hydrates all component code. RSC cuts bundle size and moves data fetching
+      next to the data.
+    rubric:
+      - point: Run only on server, no client JS
+        keywords: [server only, no javascript, bundle]
+      - point: Client components for interactivity ('use client')
+        keywords: [use client, client component, hydrat]
+      - point: Difference from SSR
+        keywords: [ssr, html, first load]
+    explanation: Next.js App Router is the main framework built on them.
+    references:
+      - title: React — Server Components
+        url: https://react.dev/reference/rsc/server-components
+
+  - id: react-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How do you decide where state should live in a React app: local state, lifted state,
+      context, a client store (Zustand, Redux) or a server-state cache (TanStack Query)?
+    modelAnswer: |
+      Start local and lift only as far as the nearest common parent of the components that need
+      it. Separate server state (data owned by the backend: cached, refetched, invalidated, best
+      handled by TanStack Query/SWR) from client state (UI state like open panels, form
+      drafts). Use context for rarely-changing, widely-needed values (theme, current user),
+      not for fast-changing state. Reach for a client store when many distant components share
+      frequently updated client state and need selective subscriptions. URL state for anything
+      that should survive a reload or be shareable.
+    rubric:
+      - point: Start local, lift to nearest common parent
+        keywords: [local, lift, common parent]
+      - point: Server state vs client state
+        keywords: [server state, tanstack, swr, cache]
+      - point: Context for rarely changing values
+        keywords: [context, theme, rarely]
+      - point: Store for shared frequent updates; URL state
+        keywords: [zustand, redux, store, url]
+    explanation: Putting server data into Redux by hand is the most common over-engineering.
+    references:
+      - title: React — Choosing the state structure
+        url: https://react.dev/learn/choosing-the-state-structure
+
+  - id: react-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain how React's reconciliation and concurrent rendering work: what happens between
+      `setState` and the DOM updating, and how `useTransition` keeps the UI responsive?
+    modelAnswer: |
+      `setState` schedules an update with a priority (lane). React renders by calling
+      components to produce a new element tree, and reconciles it against the current fiber
+      tree: same type at the same position (and key) is updated, different type is replaced.
+      Rendering is interruptible: React works in small units and yields to the browser, so
+      urgent updates (typing) can interrupt non-urgent ones. When a render completes, the commit
+      phase applies DOM mutations synchronously and runs layout effects, then effects.
+      `useTransition` marks an update as non-urgent: React keeps showing the old UI (with
+      `isPending`) and can abandon the background render if new input arrives.
+    rubric:
+      - point: Render phase builds and diffs a tree (fiber, keys, types)
+        keywords: [fiber, reconcil, diff, type, key]
+      - point: Interruptible rendering with priorities
+        keywords: [interrupt, priority, lane, yield]
+      - point: Commit phase applies DOM changes, then effects
+        keywords: [commit, dom, effect]
+      - point: useTransition marks non-urgent updates
+        keywords: [usetransition, non-urgent, ispending, starttransition]
+    explanation: Render must be pure precisely because React may run it more than once.
+    references:
+      - title: React — useTransition
+        url: https://react.dev/reference/react/useTransition

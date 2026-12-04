@@ -1,0 +1,284 @@
+topic: web-security
+questions:
+  - id: web-security-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the most effective defence against **SQL injection**?
+    writtenPrompt: What is SQL injection and how do you prevent it?
+    options:
+      - { text: 'Parameterised queries, so input is never parsed as SQL', correct: true }
+      - { text: 'Escaping single quotes in user input with a regex' }
+      - { text: 'Hiding database error messages from all of the users' }
+      - { text: 'Only accepting POST requests rather than GET requests' }
+    modelAnswer: |
+      Injection happens when input is concatenated into a query and interpreted as code. Use
+      prepared statements or parameterised queries (or an ORM's safe API) so values are sent
+      separately from SQL. Add least-privilege database users and input validation as
+      defence in depth; hand-rolled escaping misses edge cases.
+    rubric:
+      - point: Concatenated input interpreted as SQL
+        keywords: [concatenat, interpret, string building]
+      - point: Parameterised queries / prepared statements
+        keywords: [parameteri, prepared, bind]
+      - point: Least privilege and validation as extra layers
+        keywords: [least privilege, validat, defence in depth]
+    explanation: Identifiers like column names can't be parameterised; use allow-lists for those.
+    references:
+      - title: OWASP — SQL injection prevention cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+
+  - id: web-security-002
+    type: matching
+    difficulty: 2
+    prompt: Match each attack to its main defence.
+    writtenPrompt: Explain XSS, CSRF, clickjacking and SSRF, and how to defend against each.
+    pairs:
+      - { left: Cross-site scripting (XSS), right: Context-aware output encoding and a CSP }
+      - { left: Cross-site request forgery (CSRF), right: SameSite cookies and anti-CSRF tokens }
+      - { left: Clickjacking, right: frame-ancestors in CSP or X-Frame-Options }
+      - { left: Server-side request forgery (SSRF), right: Allow-list outbound destinations from the server }
+    modelAnswer: |
+      XSS injects script into your page; encode output for its context and add a strict CSP.
+      CSRF makes a victim's browser send an authenticated request; SameSite cookies and tokens
+      stop it. Clickjacking frames your page invisibly; forbid framing. SSRF tricks your server
+      into fetching internal URLs (cloud metadata); validate and allow-list destinations and
+      block internal ranges.
+    rubric:
+      - point: XSS and its defences
+        keywords: [xss, encod, csp, escape]
+      - point: CSRF defences
+        keywords: [csrf, samesite, token]
+      - point: Clickjacking and SSRF defences
+        keywords: [frame-ancestors, x-frame, ssrf, allow-list, metadata]
+    explanation: SSRF against cloud metadata endpoints caused the Capital One breach.
+    references:
+      - title: OWASP — Top 10
+        url: https://owasp.org/www-project-top-ten/
+
+  - id: web-security-003
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This React component renders a user's bio. Which line opens an XSS hole?
+    writtenPrompt: When can XSS still happen in a React app?
+    code:
+      language: jsx
+      source: |
+        function Profile({ user }) {
+          return (
+            <section>
+              <h2>{user.name}</h2>
+              <div dangerouslySetInnerHTML={{ __html: user.bio }} />
+              <a href={user.website}>Website</a>
+            </section>
+          );
+        }
+    bugLines: [5]
+    fix:
+      options:
+        - { text: 'Render the bio as text, or sanitise it with DOMPurify first', correct: true }
+        - { text: 'Wrap the bio in a <pre> tag so it is shown as code' }
+        - { text: 'Trim whitespace from user.bio before rendering it' }
+        - { text: 'Store the bio in localStorage instead of props' }
+    modelAnswer: |
+      React escapes `{}` text, but `dangerouslySetInnerHTML` inserts raw HTML, so a bio with
+      `<img onerror=...>` runs script. Render it as text or sanitise with DOMPurify. Line 6 is a
+      second risk: a `javascript:` URL in `user.website`, so validate URL schemes (only
+      http/https).
+    rubric:
+      - point: dangerouslySetInnerHTML bypasses escaping
+        keywords: [dangerouslysetinnerhtml, raw html, bypass]
+      - point: Sanitise or render as text
+        keywords: [dompurify, sanitiz, sanitis, text]
+      - point: javascript URLs in href
+        keywords: ['javascript:', href, scheme]
+    explanation: Frameworks make XSS rare, not impossible.
+    references:
+      - title: OWASP — Cross-site scripting prevention cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+
+  - id: web-security-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: CORS protects your API from being called by attackers' servers or scripts
+      like curl.
+    writtenPrompt: What does CORS actually protect, and what doesn't it protect?
+    answer: false
+    modelAnswer: |
+      False. CORS is a browser mechanism that relaxes the same-origin policy: it decides
+      whether JavaScript on another origin may read your responses. Non-browser clients ignore
+      it entirely. Your API still needs authentication and authorisation. Avoid
+      `Access-Control-Allow-Origin: *` with credentials and don't reflect arbitrary origins.
+    rubric:
+      - point: CORS is enforced by browsers only
+        keywords: [browser, same-origin]
+      - point: Doesn't stop curl/servers; need auth
+        keywords: [curl, server, authenticat, not a security]
+      - point: Don't reflect origins with credentials
+        keywords: [reflect, wildcard, credentials]
+    explanation: CORS errors are the browser protecting users, not your server.
+    references:
+      - title: MDN — CORS
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
+
+  - id: web-security-005
+    type: single_choice
+    difficulty: 3
+    prompt: What does a strict **Content Security Policy** with nonces mainly protect against?
+    writtenPrompt: What is a Content Security Policy and how does a nonce-based policy work?
+    options:
+      - { text: 'Injected scripts running, even if an XSS bug exists', correct: true }
+      - { text: 'SQL injection in the backend database queries' }
+      - { text: 'Brute-force attacks against the login form' }
+      - { text: 'Denial-of-service floods from many IP addresses' }
+    modelAnswer: |
+      CSP tells the browser which resources may load and run. With `script-src 'nonce-RANDOM'
+      'strict-dynamic'`, only scripts carrying the per-response nonce run, so injected markup
+      can't execute script. It's defence in depth: encoding still prevents the XSS; CSP limits
+      the damage. Roll it out in report-only mode first.
+    rubric:
+      - point: Restricts which scripts run
+        keywords: [script-src, which scripts, restrict]
+      - point: Per-response nonce (strict-dynamic)
+        keywords: [nonce, strict-dynamic, random]
+      - point: Defence in depth; report-only rollout
+        keywords: [defence in depth, report-only, layer]
+    explanation: Allow-list CSPs of domains are frequently bypassable; nonce-based ones aren't.
+    references:
+      - title: web.dev — Mitigate XSS with a strict CSP
+        url: https://web.dev/articles/strict-csp
+
+  - id: web-security-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices help secure file uploads? Select all that apply.
+    writtenPrompt: How do you handle user file uploads securely?
+    options:
+      - { text: 'Check type by content, not by extension, and limit size', correct: true }
+      - { text: 'Store uploads outside the web root or in object storage', correct: true }
+      - { text: 'Serve them from a separate domain with safe content headers', correct: true }
+      - { text: 'Keep the user-supplied file name as the storage path' }
+      - { text: 'Execute uploaded scripts to check that they are safe' }
+    modelAnswer: |
+      Validate type by magic bytes and size, rename files to random IDs (no path traversal),
+      store them outside the executable web root (S3 with private ACL), serve via signed URLs
+      from a separate origin with `Content-Disposition` and `X-Content-Type-Options: nosniff`,
+      re-encode images to strip payloads and metadata, and scan for malware.
+    rubric:
+      - point: Validate content type and size
+        keywords: [magic bytes, content type, size, validat]
+      - point: Random names; outside web root / object storage
+        keywords: [random, rename, path traversal, object storage, web root]
+      - point: Separate origin, safe headers, re-encode, scan
+        keywords: [separate domain, nosniff, content-disposition, re-encod, scan]
+    explanation: An uploaded SVG is an HTML document that can contain script.
+    references:
+      - title: OWASP — File upload cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+
+  - id: web-security-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An endpoint fetches a URL the user provides to generate a link preview. What is the main
+      risk?
+    writtenPrompt: What is SSRF and how do you defend a URL-fetching feature against it?
+    options:
+      - { text: 'SSRF: the server can be made to fetch internal or cloud metadata URLs', correct: true }
+      - { text: 'XSS, because the preview text is shown in the user’s own browser' }
+      - { text: 'CSRF, because the request uses the user’s session cookie' }
+      - { text: 'Clickjacking, because the preview could be shown inside a frame' }
+    modelAnswer: |
+      The server becomes a proxy into your network: `http://169.254.169.254/` (cloud
+      credentials), internal admin panels, localhost services. Resolve the hostname and block
+      private, loopback and link-local ranges (checking again after redirects and against DNS
+      rebinding), allow only http/https, use IMDSv2, and run fetchers in an isolated network
+      segment with an egress proxy.
+    rubric:
+      - point: SSRF into internal network/metadata
+        keywords: [ssrf, internal, metadata, 169.254]
+      - point: Block private ranges after resolution; redirects, rebinding
+        keywords: [private range, resolve, redirect, rebinding]
+      - point: Isolation / egress proxy / IMDSv2
+        keywords: [isolat, egress, imdsv2]
+    explanation: SSRF moved into the OWASP Top 10 in 2021 for good reason.
+    references:
+      - title: OWASP — SSRF prevention cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+
+  - id: web-security-008
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      The `Strict-____-Security` response header tells browsers to only ever connect to the site
+      over HTTPS.
+    accepted: [transport]
+    modelAnswer: |
+      Strict-Transport-Security (HSTS), e.g. `max-age=31536000; includeSubDomains; preload`.
+      It stops SSL-stripping downgrade attacks after the first visit; the preload list protects
+      even the first visit.
+    rubric:
+      - point: HSTS / Strict-Transport-Security
+        keywords: [transport, hsts]
+      - point: Prevents downgrade; preload
+        keywords: [downgrade, strip, preload]
+    explanation: Make sure every subdomain supports HTTPS before adding includeSubDomains.
+    references:
+      - title: MDN — Strict-Transport-Security
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security
+
+  - id: web-security-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A pen test found that your password reset flow lets attackers take over accounts. What
+      does a secure password reset flow look like?
+    modelAnswer: |
+      Respond the same whether or not the email exists (no account enumeration). Generate a
+      long random single-use token, store only its hash with a short expiry (15–60 min), and
+      send a link to the registered email. Build the link from a configured base URL, never
+      from the Host header (host header injection). On use: verify, invalidate the token, let
+      the user set a new password, invalidate existing sessions, and notify the user. Rate-limit
+      requests, don't log tokens, and require MFA re-verification where enabled.
+    rubric:
+      - point: No enumeration; rate limits
+        keywords: [enumerat, same response, rate limit]
+      - point: Random single-use token, hashed, short expiry
+        keywords: [random, single-use, hash, expir]
+      - point: Configured base URL (host header injection)
+        keywords: [host header, base url]
+      - point: Invalidate sessions, notify user, MFA
+        keywords: [session, notify, mfa]
+    explanation: Reset flows are a favourite target because they bypass the password.
+    references:
+      - title: OWASP — Forgot password cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+
+  - id: web-security-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your web app loads a third-party analytics script from a CDN on every page, including
+      checkout. What is the risk, and how do you reduce it?
+    modelAnswer: |
+      A third-party script runs with full access to your page: if the vendor or its CDN is
+      compromised (Magecart-style skimming), it can read card fields and session data. Reduce
+      exposure: don't load third parties on sensitive pages (or isolate payment fields in the
+      provider's iframe), self-host pinned versions with Subresource Integrity hashes, restrict
+      what can load and where data can be sent with a strict CSP (`script-src`, `connect-src`),
+      use sandboxed iframes or server-side tagging, review and inventory vendors, and monitor
+      for script changes. PCI DSS 4.0 requires inventory and integrity checks of payment-page
+      scripts.
+    rubric:
+      - point: Full page access; supply-chain compromise (Magecart)
+        keywords: [full access, compromis, magecart, skim, supply chain]
+      - point: Keep off sensitive pages / payment iframes
+        keywords: [checkout, payment iframe, sensitive page, isolat]
+      - point: SRI, self-hosting, CSP restrictions
+        keywords: [sri, integrity, self-host, csp, connect-src]
+      - point: Inventory, monitoring, PCI requirements
+        keywords: [inventory, monitor, pci]
+    explanation: The British Airways breach came from a modified third-party script.
+    references:
+      - title: MDN — Subresource Integrity
+        url: https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity

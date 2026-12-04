@@ -1,0 +1,272 @@
+topic: web-performance
+questions:
+  - id: web-performance-001
+    type: matching
+    difficulty: 1
+    prompt: Match each Core Web Vital to what it measures.
+    writtenPrompt: What are the Core Web Vitals, and what does each one measure?
+    pairs:
+      - { left: LCP (Largest Contentful Paint), right: How quickly the main content appears }
+      - { left: INP (Interaction to Next Paint), right: How quickly the page responds to input }
+      - { left: CLS (Cumulative Layout Shift), right: How much the layout jumps unexpectedly }
+    modelAnswer: |
+      LCP measures loading (good ≤ 2.5 s), INP measures responsiveness across all interactions
+      (good ≤ 200 ms; it replaced FID in 2024), CLS measures visual stability (good ≤ 0.1). They
+      are judged at the 75th percentile of real-user data.
+    rubric:
+      - point: LCP loading
+        keywords: [lcp, largest, loading]
+      - point: INP responsiveness
+        keywords: [inp, interaction, responsive]
+      - point: CLS stability; thresholds at p75
+        keywords: [cls, layout shift, 75th, threshold]
+    explanation: Field data from real users is what Google uses for ranking.
+    references:
+      - title: web.dev — Web Vitals
+        url: https://web.dev/articles/vitals
+
+  - id: web-performance-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Images without width and height attributes push text down as they load. Which metric gets
+      worse, and what fixes it?
+    writtenPrompt: What causes layout shift and how do you prevent it?
+    options:
+      - { text: 'CLS; reserve space with width/height or aspect-ratio', correct: true }
+      - { text: 'LCP; convert all of the images into the GIF format' }
+      - { text: 'INP; load the images with JavaScript after a delay' }
+      - { text: 'TTFB; move the images onto a faster web server' }
+    modelAnswer: |
+      Content without reserved space shifts the layout when it loads, raising CLS. Set
+      `width`/`height` attributes (browsers derive the aspect ratio) or CSS `aspect-ratio`;
+      reserve space for ads and embeds; avoid inserting content above existing content; use
+      `font-display` and size-matched fallback fonts.
+    rubric:
+      - point: CLS from unreserved space
+        keywords: [cls, layout shift, reserve]
+      - point: width/height or aspect-ratio
+        keywords: [width, height, aspect-ratio]
+      - point: Ads/embeds/fonts
+        keywords: [ad, embed, font]
+    explanation: Late-loading banners above the content are the worst offenders.
+    references:
+      - title: web.dev — Optimize CLS
+        url: https://web.dev/articles/optimize-cls
+
+  - id: web-performance-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The LCP element is a hero image discovered late because CSS sets it as a background. What
+      helps most?
+    writtenPrompt: How do you improve Largest Contentful Paint?
+    options:
+      - { text: 'Use an <img> with fetchpriority="high", or preload it', correct: true }
+      - { text: 'Add loading="lazy" to the hero image so it is deferred' }
+      - { text: 'Load the image only after the JavaScript bundle runs' }
+      - { text: 'Increase its resolution so that it looks sharper on screen' }
+    modelAnswer: |
+      Make the LCP resource discoverable early and prioritised: a real `<img>` in the HTML with
+      `fetchpriority="high"` (or `<link rel="preload">`), never lazy-loaded. Then reduce its
+      size (modern formats, responsive `srcset`), serve from a CDN, cut server response time and
+      render-blocking CSS/JS.
+    rubric:
+      - point: Early discovery / preload / fetchpriority
+        keywords: [preload, fetchpriority, discover, early]
+      - point: Don't lazy-load the LCP image
+        keywords: [lazy]
+      - point: Smaller images, CDN, TTFB, render-blocking resources
+        keywords: [avif, webp, srcset, cdn, ttfb, render-blocking]
+    explanation: Lazy-loading the hero image is a common, self-inflicted LCP regression.
+    references:
+      - title: web.dev — Optimize LCP
+        url: https://web.dev/articles/optimize-lcp
+
+  - id: web-performance-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a `<script>` tag without `async` or `defer` in the `<head>` blocks HTML
+      parsing until it has downloaded and run.
+    writtenPrompt: What is the difference between normal, async and defer scripts?
+    answer: true
+    modelAnswer: |
+      True. Classic scripts block the parser. `defer` downloads in parallel and runs after
+      parsing, in order. `async` downloads in parallel and runs as soon as it arrives, in any
+      order (fine for independent analytics). Module scripts are deferred by default.
+    rubric:
+      - point: Classic scripts block parsing
+        keywords: [block, parser, parsing]
+      - point: defer runs after parse in order
+        keywords: [defer, in order, after pars]
+      - point: async runs when ready; modules deferred
+        keywords: [async, any order, module]
+    explanation: Render-blocking resources directly delay first paint.
+    references:
+      - title: MDN — The script element
+        url: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script
+
+  - id: web-performance-005
+    type: multi_choice
+    difficulty: 3
+    prompt: A single-page app ships a 3 MB JavaScript bundle. Which help reduce it? Select all that apply.
+    writtenPrompt: How do you reduce the JavaScript bundle size of a web app?
+    options:
+      - { text: 'Code splitting by route with dynamic import()', correct: true }
+      - { text: 'Analysing the bundle and replacing heavy dependencies', correct: true }
+      - { text: 'Tree shaking with ES modules and side-effect-free packages', correct: true }
+      - { text: 'Turning off minification so that the code is easier to debug' }
+      - { text: 'Inlining every image as base64 into the JavaScript bundle' }
+    modelAnswer: |
+      Measure with a bundle analyser, then split by route and lazy-load heavy features,
+      replace big libraries (moment → date-fns or Intl), make sure tree shaking works (ESM,
+      `sideEffects: false`), minify and compress (Brotli), and target modern browsers to drop
+      polyfills. Set a performance budget in CI so it doesn't creep back.
+    rubric:
+      - point: Code splitting / lazy loading
+        keywords: [code split, dynamic import, lazy]
+      - point: Analyse and replace dependencies
+        keywords: [analy, dependenc, replace]
+      - point: Tree shaking, minify, compress, budgets
+        keywords: [tree shak, minif, brotli, budget]
+    explanation: "JavaScript is the most expensive byte: it must be parsed and executed, not just downloaded."
+    references:
+      - title: web.dev — Reduce JavaScript payloads with code splitting
+        url: https://web.dev/articles/reduce-javascript-payloads-with-code-splitting
+
+  - id: web-performance-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Clicking "Add to cart" takes 600 ms before anything changes on screen. A profile shows a
+      long task running analytics and re-rendering the whole page. How do you improve INP?
+    writtenPrompt: How do you improve Interaction to Next Paint?
+    options:
+      - { text: 'Update the UI first, then yield and defer the non-urgent work', correct: true }
+      - { text: 'Add a loading spinner that appears after the 600 ms have passed' }
+      - { text: 'Preload more images so that the main thread has less to do later' }
+      - { text: 'Move the button higher on the page so that users click it sooner' }
+    modelAnswer: |
+      INP measures input delay, processing time and the time to the next paint. Keep handlers
+      short: render the visual feedback immediately, yield to the main thread
+      (`scheduler.yield()`, `setTimeout`), and run analytics and other non-urgent work later or
+      in a worker. Reduce re-render scope and break up long tasks over 50 ms.
+    rubric:
+      - point: Long tasks block the next paint
+        keywords: [long task, main thread, block]
+      - point: Feedback first, yield, defer work
+        keywords: [yield, defer, feedback first, scheduler]
+      - point: Smaller re-renders / workers
+        keywords: [re-render, worker, break up]
+    explanation: Third-party scripts are often the biggest INP problem.
+    references:
+      - title: web.dev — Optimize INP
+        url: https://web.dev/articles/optimize-inp
+
+  - id: web-performance-007
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Images and iframes below the fold can be deferred natively by adding the attribute
+      `loading="____"`.
+    accepted: [lazy]
+    modelAnswer: |
+      `loading="lazy"` defers fetching until the element is near the viewport, saving bandwidth
+      and speeding up initial load. Never apply it to the LCP image or other above-the-fold
+      content.
+    rubric:
+      - point: lazy
+        keywords: [lazy]
+      - point: Not for above-the-fold / LCP
+        keywords: [above the fold, lcp]
+    explanation: Native lazy loading replaced most IntersectionObserver hacks.
+    references:
+      - title: MDN — Lazy loading
+        url: https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Lazy_loading
+
+  - id: web-performance-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Lighthouse scores your site 98, but real-user data shows a poor LCP at the 75th
+      percentile. What explains the gap?
+    writtenPrompt: What is the difference between lab and field performance data?
+    options:
+      - { text: 'Lab tests one device and network; real users vary much more', correct: true }
+      - { text: 'Lighthouse is always right, so the field data must be broken' }
+      - { text: 'Field data only measures desktop users with fast connections' }
+      - { text: 'The lab score includes caching, while field data never does' }
+    modelAnswer: |
+      Lighthouse is a single synthetic run on a simulated device and network. Real users have
+      slow phones, poor networks, cold caches, logged-in pages, consent banners and third-party
+      scripts that the lab run may not hit. Use field data (CrUX, a RUM library like
+      web-vitals) to find what is slow, segmented by device and page type, and lab tools to
+      debug it.
+    rubric:
+      - point: Lab = one synthetic setup
+        keywords: [lab, synthetic, simulated, single]
+      - point: Field = real devices, networks, states
+        keywords: [field, real user, rum, crux]
+      - point: Use field to find, lab to debug; segment
+        keywords: [segment, debug, device]
+    explanation: Optimise for the p75 user, not your laptop.
+    references:
+      - title: web.dev — Lab and field data
+        url: https://web.dev/articles/lab-and-field-data-differences
+
+  - id: web-performance-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Compare client-side rendering, server-side rendering, static generation and streaming SSR
+      in terms of performance trade-offs.
+    modelAnswer: |
+      CSR ships an empty shell plus JavaScript: slow first content (especially on weak
+      devices), fast subsequent navigation, simple hosting. SSR renders HTML per request: fast
+      first content and good SEO, but server cost and TTFB, and hydration still costs JS time
+      before the page is interactive. Static generation pre-renders at build time and serves
+      from a CDN: fastest, but only for content that doesn't change per request (ISR refreshes
+      it periodically). Streaming SSR sends HTML in chunks as data resolves, improving TTFB and
+      LCP. Islands/partial hydration and server components reduce how much must hydrate.
+    rubric:
+      - point: CSR trade-offs
+        keywords: [csr, client-side, empty shell, javascript]
+      - point: SSR and hydration cost
+        keywords: [ssr, server-side, hydrat, ttfb]
+      - point: Static generation / ISR / CDN
+        keywords: [static, ssg, isr, cdn, build time]
+      - point: Streaming and islands/partial hydration
+        keywords: [stream, island, partial hydration, server component]
+    explanation: Most real sites mix these per page.
+    references:
+      - title: web.dev — Rendering on the web
+        url: https://web.dev/articles/rendering-on-the-web
+
+  - id: web-performance-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your e-commerce site's conversion drops on mobile and you suspect performance. How would
+      you build the case, prioritise fixes and stop regressions?
+    modelAnswer: |
+      Connect performance to business: collect RUM data (Web Vitals plus timing) joined with
+      conversion, and show conversion by LCP/INP bucket for mobile. Find the worst pages and
+      devices at p75, then diagnose with lab traces: server time, render-blocking assets, image
+      weight, JS cost, third parties. Prioritise by impact × effort (often: image optimisation,
+      removing or deferring third-party scripts, code splitting, CDN caching of HTML). Prove
+      impact with an A/B test where possible. Prevent regressions with performance budgets in
+      CI (Lighthouse CI, bundle size limits) and RUM alerting, and make an owner accountable.
+    rubric:
+      - point: Tie performance to conversion with RUM
+        keywords: [rum, conversion, business, field]
+      - point: Diagnose worst pages/devices with traces
+        keywords: [p75, diagnos, trace, worst]
+      - point: Prioritise high-impact fixes (images, third parties, JS)
+        keywords: [prioriti, image, third-party, javascript, impact]
+      - point: Budgets in CI and alerting
+        keywords: [budget, lighthouse ci, regression, alert]
+    explanation: Data linking speed to revenue is what gets performance work funded.
+    references:
+      - title: web.dev — Case studies
+        url: https://web.dev/case-studies
