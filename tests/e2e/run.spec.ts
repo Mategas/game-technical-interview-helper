@@ -231,6 +231,45 @@ test.describe('Runs', () => {
     await page.goto('./');
   });
 
+  test('a pack-only run hides the class picker and offers only the pack topics as spells', async ({
+    page,
+  }) => {
+    const pack = makePack('pack-only', 6);
+    await importPack(page, pack);
+    await page
+      .getByRole('list', { name: 'Saved packs' })
+      .getByRole('button', { name: '▶ Play as a run' })
+      .click();
+    await expect(page.getByLabel('Questions from', { exact: true })).toHaveValue(pack.meta.id);
+
+    const hero = page.getByRole('group', { name: 'Choose your hero' });
+    const spells = page.locator('.spell-option');
+    await expect(hero).toBeHidden();
+    await expect(spells).toHaveCount(2);
+    await expect(spells.filter({ hasText: /0 questions/ })).toHaveCount(0);
+
+    // The class is only a look here: picking one keeps the spells.
+    await page.getByRole('button', { name: 'Change' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Hero look' })
+      .getByRole('radio', { name: 'Site Reliability Engineer' })
+      .click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('.hero-look')).toContainText('Site Reliability Engineer');
+    await expect(spells).toHaveCount(2);
+
+    // Mixing in bank questions brings the class back, with its topics' spells.
+    await page.getByLabel(/Mix in questions from the bank/).check();
+    await expect(hero).toBeVisible();
+    await expect(page.locator('.hero-sheet__name')).toHaveText('Site Reliability Engineer');
+    expect(await spells.count()).toBeGreaterThan(2);
+
+    await page.getByLabel(/Mix in questions from the bank/).uncheck();
+    await expect(hero).toBeHidden();
+    await expect(spells).toHaveCount(2);
+    await expect(page.getByRole('button', { name: '▶ Start the on-site' })).toBeEnabled();
+  });
+
   test('quick battle in Choice mode: right answers win the encounter', async ({ page }) => {
     await startPackRun(page, makePack('quick', 6), { mode: 'Choice', length: 'Quick battle' });
     await expect(page.getByTestId('foe-hp')).toBeVisible();

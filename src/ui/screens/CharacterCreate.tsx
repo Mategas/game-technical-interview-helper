@@ -103,7 +103,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
       classId: cls.id,
       secondaryId: '',
       seniority: 'mid',
-      spells: defaultSpells(index, cls.id, pack),
+      spells: defaultSpells(index, cls.id, pack, false),
       mode: 'choice',
       pacing: 'interview',
       length: AVAILABLE_LENGTHS[0]!,
@@ -119,7 +119,9 @@ function CreateForm({ index }: { index: ContentIndex }) {
 
   const pack: Pack | null = entries.find((e) => e.pack.meta.id === f.packId)?.pack ?? null;
   const cls = index.classes.find((c) => c.id === f.classId)!;
-  const secondary = index.classes.find((c) => c.id === f.secondaryId);
+  /** Only the pack's questions: the class and companion would change nothing asked. */
+  const packOnly = !!pack && !f.mixBank;
+  const secondary = packOnly ? undefined : index.classes.find((c) => c.id === f.secondaryId);
   const guilds = index.guilds.filter((g) => g.id !== 'core');
 
   const spellOptions = useMemo((): SpellOption[] => {
@@ -137,7 +139,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
     };
     const ids = [
       ...(pack?.meta.topics.map((t) => t.id) ?? []),
-      ...classTopicIds(cls, index),
+      ...(packOnly ? [] : classTopicIds(cls, index)),
       ...(secondary ? Object.keys(secondary.topics) : []),
     ];
     const out: SpellOption[] = [];
@@ -159,7 +161,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
       }
     }
     return out;
-  }, [index, cls, secondary, pack, f.mixBank]);
+  }, [index, cls, secondary, pack, f.mixBank, packOnly]);
 
   const poolSize = useMemo(() => {
     const bankTopics = new Set([
@@ -175,12 +177,14 @@ function CreateForm({ index }: { index: ContentIndex }) {
     set({
       classId,
       secondaryId: f.secondaryId === classId ? '' : f.secondaryId,
-      spells: defaultSpells(index, classId, pack),
+      spells: defaultSpells(index, classId, pack, f.mixBank),
     });
   const pickPack = (packId: string) => {
     const p = entries.find((e) => e.pack.meta.id === packId)?.pack ?? null;
-    set({ packId, spells: defaultSpells(index, f.classId, p) });
+    set({ packId, spells: defaultSpells(index, f.classId, p, f.mixBank) });
   };
+  const pickMixBank = (mixBank: boolean) =>
+    set({ mixBank, spells: defaultSpells(index, f.classId, pack, mixBank) });
   const toggleSpell = (id: string) =>
     setF((p) =>
       p.spells.includes(id)
@@ -199,7 +203,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
     const config: RunConfig = {
       seed: seedFrom(f.seed),
       classId: f.classId,
-      secondaryClassId: f.secondaryId || undefined,
+      secondaryClassId: (!packOnly && f.secondaryId) || undefined,
       seniority: f.seniority,
       mode: f.mode,
       pacing: f.pacing,
@@ -219,8 +223,9 @@ function CreateForm({ index }: { index: ContentIndex }) {
       <div>
         <h1 className="screen__title">New run</h1>
         <p className="muted">
-          Pick your hero: the class sets which topics you are asked about. Your spells decide which
-          of them come up most, and help you when you are stuck.
+          {packOnly
+            ? 'Your pack sets the questions. Your spells, one per pack topic, decide which topics come up most, and help you when you are stuck.'
+            : 'Pick your hero: the class sets which topics you are asked about. Your spells decide which of them come up most, and help you when you are stuck.'}
         </p>
       </div>
 
@@ -251,10 +256,17 @@ function CreateForm({ index }: { index: ContentIndex }) {
               <input
                 type="checkbox"
                 checked={f.mixBank}
-                onChange={(e) => set({ mixBank: e.target.checked })}
+                onChange={(e) => pickMixBank(e.target.checked)}
               />
-              Mix in questions from the bank for your class (less often than the pack&apos;s own)
+              Mix in questions from the bank for a class (less often than the pack&apos;s own)
             </label>
+          )}
+          {packOnly && (
+            <p className="small dim">
+              Only this pack&apos;s questions come up, so your class only changes how your hero
+              looks. Tick the box to choose a class and companion whose bank questions join the
+              pack&apos;s.
+            </p>
           )}
         </div>
       )}
@@ -271,112 +283,125 @@ function CreateForm({ index }: { index: ContentIndex }) {
         </details>
       ) : null}
 
-      <fieldset className="field">
-        <legend>Choose your hero</legend>
-        <div className="row hero-select__mode">
-          <div className="chips" role="group" aria-label="What a click picks">
-            <button
-              className="chip"
-              aria-pressed={picking === 'hero'}
-              onClick={() => setPicking('hero')}
-            >
-              Hero
-            </button>
-            <button
-              className="chip"
-              aria-pressed={picking === 'companion'}
-              onClick={() => setPicking('companion')}
-            >
-              ＋ Companion (multiclass)
-            </button>
-          </div>
-          <span className="small dim">
-            {picking === 'hero'
-              ? 'Your class sets the topics you are asked about.'
-              : "A companion's topics come up 30% as often. Click it again to dismiss it."}
-          </span>
-        </div>
-        <div className={`hero-select hero-select--${picking}`}>
-          <div className="hero-select__guilds">
-            {guilds.map((g) => (
-              <div key={g.id} className="hero-guild">
-                <div className="hero-guild__name">{g.name}</div>
-                <div className="hero-guild__classes" role="radiogroup" aria-label={g.name}>
-                  {index.classes
-                    .filter((c) => c.guild === g.id)
-                    .map((c) => {
-                      const ready = index.classReadiness[c.id];
-                      const isHero = f.classId === c.id;
-                      const isCompanion = f.secondaryId === c.id;
-                      return (
-                        <button
-                          key={c.id}
-                          role="radio"
-                          aria-checked={picking === 'hero' ? isHero : isCompanion}
-                          aria-label={c.name}
-                          className={`hero-card ${isHero ? 'hero-card--hero' : ''} ${isCompanion ? 'hero-card--companion' : ''}`}
-                          title={c.blurb}
-                          disabled={picking === 'companion' && isHero}
-                          onClick={() =>
-                            picking === 'hero'
-                              ? pickClass(c.id)
-                              : set({ secondaryId: isCompanion ? '' : c.id })
-                          }
-                        >
-                          <PixelSprite sprite={heroSprite(c.id)} scale={3} />
-                          <span className="hero-card__name">{c.name}</span>
-                          <span className="hero-card__meta">
-                            {isCompanion
-                              ? 'companion'
-                              : ready?.earlyAccess
-                                ? 'early access'
-                                : `${ready?.questionCount ?? 0} q`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            ))}
-          </div>
+      {packOnly && (
+        <HeroLook
+          index={index}
+          classId={f.classId}
+          onPick={(classId) => set({ classId, secondaryId: '' })}
+        />
+      )}
 
-          <aside className="hero-sheet" aria-label="Your hero">
-            <div className="hero-sheet__stage">
-              <PixelSprite sprite={heroSprite(cls.id)} scale={6} className="hero-sheet__hero" />
-              {secondary && (
-                <PixelSprite
-                  sprite={heroSprite(secondary.id)}
-                  scale={3}
-                  className="hero-sheet__companion"
-                />
-              )}
-            </div>
-            <div className="hero-sheet__name">{cls.name}</div>
-            {secondary && (
-              <div className="small hero-sheet__companion-name">
-                + {secondary.name} companion (multiclass)
-              </div>
-            )}
-            <p className="small muted">{cls.blurb}</p>
-            <div className="small dim">
-              {index.classReadiness[cls.id]?.questionCount ?? 0} questions in the bank
-            </div>
-            {secondary ? (
+      {!packOnly && (
+        <fieldset className="field">
+          <legend>Choose your hero</legend>
+          <div className="row hero-select__mode">
+            <div className="chips" role="group" aria-label="What a click picks">
               <button
-                className="btn btn--ghost btn--small"
-                onClick={() => set({ secondaryId: '' })}
+                className="chip"
+                aria-pressed={picking === 'hero'}
+                onClick={() => setPicking('hero')}
               >
-                ✕ Dismiss the {secondary.name}
+                Hero
               </button>
-            ) : (
-              <button className="btn btn--ghost btn--small" onClick={() => setPicking('companion')}>
-                ＋ Add a companion
+              <button
+                className="chip"
+                aria-pressed={picking === 'companion'}
+                onClick={() => setPicking('companion')}
+              >
+                ＋ Companion (multiclass)
               </button>
-            )}
-          </aside>
-        </div>
-      </fieldset>
-      {index.classReadiness[cls.id]?.earlyAccess && !pack && (
+            </div>
+            <span className="small dim">
+              {picking === 'hero'
+                ? 'Your class sets the topics you are asked about.'
+                : "A companion's topics come up 30% as often. Click it again to dismiss it."}
+            </span>
+          </div>
+          <div className={`hero-select hero-select--${picking}`}>
+            <div className="hero-select__guilds">
+              {guilds.map((g) => (
+                <div key={g.id} className="hero-guild">
+                  <div className="hero-guild__name">{g.name}</div>
+                  <div className="hero-guild__classes" role="radiogroup" aria-label={g.name}>
+                    {index.classes
+                      .filter((c) => c.guild === g.id)
+                      .map((c) => {
+                        const ready = index.classReadiness[c.id];
+                        const isHero = f.classId === c.id;
+                        const isCompanion = f.secondaryId === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            role="radio"
+                            aria-checked={picking === 'hero' ? isHero : isCompanion}
+                            aria-label={c.name}
+                            className={`hero-card ${isHero ? 'hero-card--hero' : ''} ${isCompanion ? 'hero-card--companion' : ''}`}
+                            title={c.blurb}
+                            disabled={picking === 'companion' && isHero}
+                            onClick={() =>
+                              picking === 'hero'
+                                ? pickClass(c.id)
+                                : set({ secondaryId: isCompanion ? '' : c.id })
+                            }
+                          >
+                            <PixelSprite sprite={heroSprite(c.id)} scale={3} />
+                            <span className="hero-card__name">{c.name}</span>
+                            <span className="hero-card__meta">
+                              {isCompanion
+                                ? 'companion'
+                                : ready?.earlyAccess
+                                  ? 'early access'
+                                  : `${ready?.questionCount ?? 0} q`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <aside className="hero-sheet" aria-label="Your hero">
+              <div className="hero-sheet__stage">
+                <PixelSprite sprite={heroSprite(cls.id)} scale={6} className="hero-sheet__hero" />
+                {secondary && (
+                  <PixelSprite
+                    sprite={heroSprite(secondary.id)}
+                    scale={3}
+                    className="hero-sheet__companion"
+                  />
+                )}
+              </div>
+              <div className="hero-sheet__name">{cls.name}</div>
+              {secondary && (
+                <div className="small hero-sheet__companion-name">
+                  + {secondary.name} companion (multiclass)
+                </div>
+              )}
+              <p className="small muted">{cls.blurb}</p>
+              <div className="small dim">
+                {index.classReadiness[cls.id]?.questionCount ?? 0} questions in the bank
+              </div>
+              {secondary ? (
+                <button
+                  className="btn btn--ghost btn--small"
+                  onClick={() => set({ secondaryId: '' })}
+                >
+                  ✕ Dismiss the {secondary.name}
+                </button>
+              ) : (
+                <button
+                  className="btn btn--ghost btn--small"
+                  onClick={() => setPicking('companion')}
+                >
+                  ＋ Add a companion
+                </button>
+              )}
+            </aside>
+          </div>
+        </fieldset>
+      )}
+      {index.classReadiness[cls.id]?.earlyAccess && !packOnly && (
         <p className="small warn">
           {cls.name} is in early access: the bank only has{' '}
           {index.classReadiness[cls.id]?.questionCount ?? 0} questions for it so far.
@@ -588,6 +613,53 @@ function CreateForm({ index }: { index: ContentIndex }) {
   );
 }
 
+/** In a pack-only run the class is only a look: a small picker for the hero's sprite. */
+function HeroLook({
+  index,
+  classId,
+  onPick,
+}: {
+  index: ContentIndex;
+  classId: string;
+  onPick: (classId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const cls = index.classes.find((c) => c.id === classId);
+  return (
+    <div className="field hero-look">
+      <div className="row">
+        <span className="small muted">Hero look</span>
+        <PixelSprite sprite={heroSprite(classId)} scale={2} />
+        <span className="small">{cls?.name}</span>
+        <button
+          className="btn btn--ghost btn--small"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? 'Done' : 'Change'}
+        </button>
+      </div>
+      {open && (
+        <div className="hero-look__options" role="radiogroup" aria-label="Hero look">
+          {index.classes.map((c) => (
+            <button
+              key={c.id}
+              role="radio"
+              aria-checked={c.id === classId}
+              aria-label={c.name}
+              title={c.name}
+              className="hero-look__option"
+              onClick={() => onPick(c.id)}
+            >
+              <PixelSprite sprite={heroSprite(c.id)} scale={2} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A typed seed (a number, or any word), or a random one. */
 function seedFrom(text: string): number {
   const t = text.trim();
@@ -595,10 +667,18 @@ function seedFrom(text: string): number {
   return /^\d+$/.test(t) ? Number(t) >>> 0 : hashString(t);
 }
 
-/** The class's starter spells; in a pack run the pack's topics come first. */
-function defaultSpells(index: ContentIndex, classId: string, pack?: Pack | null): string[] {
+/**
+ * The class's starter spells; in a pack run the pack's topics come first, and a pack-only run
+ * (no bank questions) offers only the pack's topics.
+ */
+function defaultSpells(
+  index: ContentIndex,
+  classId: string,
+  pack: Pack | null | undefined,
+  mixBank: boolean,
+): string[] {
   const cls = index.classes.find((c) => c.id === classId);
-  const starters = cls?.starterSpells ?? [];
+  const starters = pack && !mixBank ? [] : (cls?.starterSpells ?? []);
   const fromPack = pack?.meta.topics.map((t) => t.id) ?? [];
   return [...new Set([...fromPack.slice(0, MIN_SPELLS), ...starters])].slice(0, MIN_SPELLS);
 }
