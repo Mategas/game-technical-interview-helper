@@ -71,7 +71,7 @@ const SENIORITY_NAMES: Record<Seniority, string> = {
 };
 const COUNTS = [10, 20, 30];
 
-/** Above this, files are better attached in the AI tool than pasted into the prompt. */
+/** Above this, files are better attached in the AI chat than pasted into the prompt. */
 const INLINE_TOKEN_LIMIT = 25_000;
 /** Without a known context size, warn above this. */
 const DEFAULT_CONTEXT_WARN = 150_000;
@@ -439,8 +439,9 @@ function ProjectFields({
           </button>
         </div>
         <div className="small dim">
-          Read in this browser. Dependencies, build output, binaries, lockfiles and credential files
-          are left out, and anything that looks like a password or key is redacted.
+          Read in this browser: nothing is sent until you make the pack, and then only the files you
+          select. Dependencies, build output, binaries, lockfiles and credential files are left out,
+          and anything that looks like a password or key is redacted.
         </div>
         <input
           ref={folderRef}
@@ -599,6 +600,11 @@ function MakePack({
   const config = useAiLink((s) => s.config);
   const go = useUi((s) => s.go);
   const [tab, setTab] = useState<'ai' | 'copy'>(config ? 'ai' : 'copy');
+  const [allowed, setAllowed] = useState(false);
+  // A take-home goes to an outside service, unless it's the AI tab with a model on this computer.
+  const local = Boolean(config && providerInfo(config.kind).local);
+  const mustConfirm = options.source.kind === 'project' && !(tab === 'ai' && local);
+  const blocked = mustConfirm && !allowed;
 
   return (
     <div className="stack">
@@ -620,7 +626,37 @@ function MakePack({
           ⎘ With any AI chat (copy a prompt)
         </button>
       </div>
-      {tab === 'ai' ? (
+      {mustConfirm && (
+        <div className="callout callout--warn stack take-home-warning">
+          <strong>Check you&apos;re allowed to share this take-home</strong>
+          <span className="small">
+            To write the questions, your brief, notes and the selected files are sent to a third
+            party:{' '}
+            {tab === 'ai'
+              ? config?.kind === 'openrouter'
+                ? 'OpenRouter and the company that runs the model you picked'
+                : config
+                  ? providerInfo(config.kind).name
+                  : 'the AI provider you connect'
+              : 'the AI chat you paste the prompt into'}
+            . Depending on the service and your plan, it may keep what you send, staff may read it,
+            and it may be used to train AI models. Take-homes are often confidential or covered by
+            an NDA, so check the company&apos;s terms, or ask them, before you send it. A local
+            model (Ollama or LM Studio, in AI Link) keeps everything on your computer.
+          </span>
+          <label className="row small">
+            <input
+              type="checkbox"
+              checked={allowed}
+              onChange={(e) => setAllowed(e.target.checked)}
+            />
+            I&apos;ve checked that I&apos;m allowed to share this take-home with an AI service
+          </label>
+        </div>
+      )}
+      {blocked ? (
+        <p className="small dim">Confirm the box above to make the pack.</p>
+      ) : tab === 'ai' ? (
         config ? (
           <GenerateWithAi options={options} onSaved={onSaved} />
         ) : (
@@ -864,7 +900,7 @@ function CopyPrompt({
               {!inline && (
                 <div className="row">
                   <span className="muted">
-                    Attach your project in the AI tool instead, for example as one file:
+                    Attach your project in the AI chat instead, for example as one file:
                   </span>
                   <button
                     className="btn btn--small"
@@ -884,7 +920,7 @@ function CopyPrompt({
           )}
           {options.source.kind === 'project' && !hasFiles && (
             <p className="small muted">
-              Attach your solution (files or a zip) to the message in your AI tool.
+              Attach your solution (files or a zip) to the message in your AI chat.
             </p>
           )}
         </li>

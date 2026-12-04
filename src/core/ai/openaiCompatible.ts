@@ -132,7 +132,9 @@ export function openaiCompatibleProvider(opts: Options): AiProvider {
           const or = m as unknown as OpenRouterModel;
           const input = Number(or.pricing?.prompt);
           const output = Number(or.pricing?.completion);
-          const priced = Number.isFinite(input) && Number.isFinite(output) && or.pricing;
+          // Routers such as openrouter/auto report -1: the price depends on the model picked.
+          const priced =
+            Number.isFinite(input) && Number.isFinite(output) && input >= 0 && output >= 0;
           out.push({
             id: m.id,
             name: or.name,

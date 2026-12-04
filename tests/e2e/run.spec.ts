@@ -79,6 +79,10 @@ async function startPackRun(page: Page, pack: ReturnType<typeof makePack>, o: Ru
     .getByRole('radio', { name: new RegExp(o.pacing ?? 'Study') })
     .click();
   await page.getByLabel('Seed (optional)').fill(o.seed ?? 'e2e');
+  // No AI is linked in these tests, so the player is told before starting.
+  await expect(page.getByRole('note', { name: 'No AI connected' })).toContainText(
+    "won't be graded by an AI",
+  );
   await page.getByRole('button', { name: '▶ Start the on-site' }).click();
 }
 

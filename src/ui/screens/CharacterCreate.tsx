@@ -19,6 +19,7 @@ import { useProgressData } from '../progress/hooks';
 import type { Pacing, RunConfig, RunLength } from '@/core/run/types';
 import { Glossary } from '../import/ImportReview';
 import { PixelSprite } from '../common/PixelSprite';
+import { NoAiNotice } from '../common/NoAiNotice';
 import { heroSprite } from '@/game/art/pixelArt';
 
 /** Run lengths offered in character creation. */
@@ -565,6 +566,7 @@ function CreateForm({ index }: { index: ContentIndex }) {
           {needed}, so questions may repeat (the ones you missed come back first).
         </p>
       )}
+      <NoAiNotice />
       {error && <div className="callout callout--bad">{error}</div>}
 
       <div className="row">

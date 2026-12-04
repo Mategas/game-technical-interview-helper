@@ -26,7 +26,7 @@ export function summaryLine(md: string, max = 110): string {
 }
 
 /**
- * Paste or upload a pack (or an AI tool's raw answer), check it, and review it before saving.
+ * Paste or upload a pack (or an AI chat's raw answer), check it, and review it before saving.
  */
 export function PackImporter({
   source = 'custom',
@@ -64,7 +64,7 @@ export function PackImporter({
         rows={8}
         spellCheck={false}
         placeholder={
-          placeholder ?? 'Paste a pack (.json) or the whole answer from your AI tool here.'
+          placeholder ?? 'Paste a pack (.json) or the whole answer from your AI chat here.'
         }
         value={text}
         onChange={(e) => {

@@ -71,6 +71,10 @@ test.describe('Library and copy-paste custom packs (no AI)', () => {
       'aria-selected',
       'true',
     );
+    // Nothing to copy until the player confirms they may share the take-home.
+    await expect(page.getByText(/Check you.re allowed to share this take-home/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy the prompt' })).toBeHidden();
+    await page.getByLabel(/allowed to share this take-home/).check();
     await expect(page.getByLabel('Put my selected files into the prompt')).toBeChecked();
     await expect(page.getByRole('button', { name: 'Copy the prompt' })).toBeVisible();
   });

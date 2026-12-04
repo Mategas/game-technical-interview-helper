@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { useAiLink, getAiProvider } from '@/store/aiLink';
 import { useUi } from '@/store/ui';
@@ -19,6 +19,7 @@ import {
   type ProviderKind,
 } from '@/core/ai/types';
 import { estimateCost, formatUsd, modelPrice } from '@/core/ai/cost';
+import { filterModels, type ModelSort } from '@/core/ai/modelList';
 import {
   finishOpenRouterConnect,
   openRouterAuthUrl,
@@ -130,6 +131,8 @@ export function AiLink() {
 function Connected({ onChange }: { onChange: () => void }) {
   const config = useAiLink((s) => s.config)!;
   const models = useAiLink((s) => s.models);
+  const modelsStatus = useAiLink((s) => s.modelsStatus);
+  const loadModels = useAiLink((s) => s.loadModels);
   const remember = useAiLink((s) => s.remember);
   const setModel = useAiLink((s) => s.setModel);
   const setRemember = useAiLink((s) => s.setRemember);
@@ -187,7 +190,9 @@ function Connected({ onChange }: { onChange: () => void }) {
           label="Grading & follow-ups"
           value={config.models.grading}
           models={models}
+          status={modelsStatus}
           onChange={(m) => setModel('grading', m)}
+          onRetry={() => void loadModels()}
         />
         <ModelPicker
           key={`p-${config.models.generation}`}
@@ -195,7 +200,9 @@ function Connected({ onChange }: { onChange: () => void }) {
           label="Generating custom runs"
           value={config.models.generation}
           models={models}
+          status={modelsStatus}
           onChange={(m) => setModel('generation', m)}
+          onRetry={() => void loadModels()}
         />
       </div>
       <CostExamples
@@ -237,48 +244,200 @@ function priceLabel(m: ModelInfo | undefined): string {
   return `$${fmt(m.price.input)} / $${fmt(m.price.output)} per M tokens`;
 }
 
+function contextLabel(tokens: number | undefined): string {
+  if (!tokens) return '';
+  return tokens >= 1_000_000
+    ? `${+(tokens / 1_000_000).toFixed(1)}M context`
+    : `${Math.round(tokens / 1000)}k context`;
+}
+
 function ModelPicker({
   task,
   label,
   value,
   models,
+  status,
   onChange,
+  onRetry,
 }: {
   task: AiTask;
   label: string;
   value: string;
   models: ModelInfo[];
+  status: 'idle' | 'loading' | 'error';
   onChange: (m: string) => void;
+  onRetry: () => void;
 }) {
   const [text, setText] = useState(value);
-  const listId = `models-${task}`;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [sort, setSort] = useState<ModelSort>('provider');
+  const root = useRef<HTMLDivElement>(null);
   const info = priceOf(value, models);
-  const unknown = models.length > 0 && !models.some((m) => m.id === value);
+  const current = models.find((m) => m.id === value);
+  const unknown = models.length > 0 && !current;
+  const hasFree = useMemo(() => models.some((m) => m.free), [models]);
+  const hasPrices = useMemo(() => models.some((m) => m.price), [models]);
+  const shown = useMemo(
+    () => filterModels(models, query, freeOnly, sort),
+    [models, query, freeOnly, sort],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const choose = (id: string) => {
+    setOpen(false);
+    setQuery('');
+    if (id !== value) onChange(id);
+  };
+
+  // No list from this provider (yet): type the model id.
+  if (!models.length) {
+    return (
+      <div className="field">
+        <label htmlFor={`model-${task}`}>{label}</label>
+        <input
+          id={`model-${task}`}
+          type="text"
+          value={text}
+          spellCheck={false}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => text.trim() && text !== value && onChange(text.trim())}
+          onKeyDown={(e) => e.key === 'Enter' && text.trim() && onChange(text.trim())}
+        />
+        <span className="small dim">
+          {status === 'loading' ? (
+            'Loading the model list…'
+          ) : status === 'error' ? (
+            <>
+              Couldn&apos;t load the model list.{' '}
+              <button className="link-btn" onClick={onRetry}>
+                Try again
+              </button>
+            </>
+          ) : (
+            priceLabel(info) || 'type a model id'
+          )}
+        </span>
+      </div>
+    );
+  }
+
+  const typed = query.trim();
+  const offerTyped = typed && !/\s/.test(typed) && !models.some((m) => m.id === typed);
+
   return (
-    <div className="field">
-      <label htmlFor={`model-${task}`}>{label}</label>
-      <input
-        id={`model-${task}`}
-        type="text"
-        list={listId}
-        value={text}
-        spellCheck={false}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text.trim() && text !== value && onChange(text.trim())}
-        onKeyDown={(e) => e.key === 'Enter' && text.trim() && onChange(text.trim())}
-      />
-      <datalist id={listId}>
-        {models.map((m) => (
-          <option key={m.id} value={m.id}>
-            {[m.name, priceLabel(m)].filter(Boolean).join(' · ')}
-          </option>
-        ))}
-      </datalist>
+    <div className="field model-picker" ref={root}>
+      <span className="model-picker__label" id={`model-${task}-label`}>
+        {label}
+      </span>
+      <button
+        type="button"
+        className="model-picker__current"
+        aria-expanded={open}
+        aria-labelledby={`model-${task}-label model-${task}-value`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span id={`model-${task}-value`} className="model-picker__name">
+          {current?.name ?? value}
+        </span>
+        <span className="small dim model-picker__id">{current?.name ? value : ''}</span>
+        <span aria-hidden="true" className="model-picker__caret">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
       <span className="small dim">
-        {priceLabel(info) ||
-          (models.length ? `${models.length} models available` : 'type a model id')}
+        {[priceLabel(info), contextLabel(current?.contextTokens)].filter(Boolean).join(' · ') ||
+          `${models.length} models available`}
         {unknown && <span className="warn"> · not in this key&apos;s model list</span>}
       </span>
+
+      {open && (
+        <div
+          className="model-picker__panel"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setOpen(false);
+            }
+          }}
+        >
+          <div className="model-picker__tools">
+            <input
+              type="search"
+              aria-label={`Search models for ${label.toLowerCase()}`}
+              placeholder="Search, e.g. claude, gpt, llama…"
+              spellCheck={false}
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                if (shown.length) choose(shown[0]!.id);
+                else if (offerTyped) choose(typed);
+              }}
+            />
+            {hasFree && (
+              <label className="row small">
+                <input
+                  type="checkbox"
+                  checked={freeOnly}
+                  onChange={(e) => setFreeOnly(e.target.checked)}
+                />
+                Free only
+              </label>
+            )}
+            <label className="row small">
+              Sort
+              <select value={sort} onChange={(e) => setSort(e.target.value as ModelSort)}>
+                <option value="provider">by provider</option>
+                {hasPrices && <option value="cheapest">cheapest first</option>}
+                <option value="context">largest context</option>
+              </select>
+            </label>
+          </div>
+          <ul className="model-picker__list" aria-label="Models">
+            {shown.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className="model-option"
+                  aria-pressed={m.id === value}
+                  onClick={() => choose(m.id)}
+                >
+                  <span className="model-option__name">
+                    {m.name ?? m.id}
+                    {m.free && <span className="badge badge--good">free</span>}
+                  </span>
+                  <span className="small dim">
+                    {[m.name ? m.id : '', priceLabel(m), contextLabel(m.contextTokens)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="row small dim">
+            <span>
+              {shown.length} of {models.length} models
+            </span>
+            {offerTyped && (
+              <button type="button" className="link-btn" onClick={() => choose(typed)}>
+                Use &ldquo;{typed}&rdquo; as the model id
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
