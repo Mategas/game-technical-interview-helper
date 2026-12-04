@@ -1,0 +1,291 @@
+topic: incident-response
+questions:
+  - id: incident-response-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Checkout errors jump right after a deploy. What should be your first priority?
+    writtenPrompt: During an incident, what comes first, mitigation or root cause?
+    options:
+      - { text: 'Mitigate, e.g. roll back the deploy', correct: true }
+      - { text: 'Find the exact line of code that caused the errors before acting' }
+      - { text: 'Write the postmortem document while the details are still fresh' }
+      - { text: 'Work out who wrote the bad code so they can be asked to fix it' }
+    modelAnswer: |
+      Stop the bleeding first: roll back, disable the feature flag, fail over or shed load.
+      Root cause analysis comes after users are no longer affected. A recent change is the most
+      likely cause, so rolling it back is fast and low-risk.
+    rubric:
+      - point: Mitigate first
+        keywords: [mitigat, stop the bleeding, first]
+      - point: Rollback / feature flag
+        keywords: [roll back, rollback, flag]
+      - point: Root cause later
+        keywords: [root cause, later, after]
+    explanation: '"Roll back first, debug later" saves hours of downtime.'
+    references:
+      - title: Google SRE book — Managing incidents
+        url: https://sre.google/sre-book/managing-incidents/
+
+  - id: incident-response-002
+    type: matching
+    difficulty: 2
+    prompt: Match each incident role to its responsibility.
+    writtenPrompt: What roles are used in incident response, and why separate them?
+    pairs:
+      - { left: Incident commander, right: Coordinates and makes decisions, not hands-on fixing }
+      - { left: Operations lead, right: Investigates and applies fixes }
+      - { left: Communications lead, right: Updates stakeholders and the status page }
+      - { left: Scribe, right: Keeps a timeline of actions and findings }
+    modelAnswer: |
+      Separating roles stops the person debugging from also juggling updates and decisions.
+      The incident commander keeps the big picture, assigns work and decides on mitigations;
+      comms keeps everyone informed on a cadence; the timeline feeds the postmortem.
+    rubric:
+      - point: Commander coordinates
+        keywords: [commander, coordinat, decision]
+      - point: Ops/hands-on vs comms
+        keywords: [operations, comms, communicat, stakeholder]
+      - point: Timeline / scribe
+        keywords: [timeline, scribe]
+    explanation: This is based on the Incident Command System used by emergency services.
+    references:
+      - title: PagerDuty — Incident response roles
+        url: https://response.pagerduty.com/before/different_roles/
+
+  - id: incident-response-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a blameless postmortem means nobody is held accountable for the outage.
+    writtenPrompt: What does "blameless postmortem" mean, and why does it matter?
+    answer: false
+    modelAnswer: |
+      False. Blameless means focusing on how the system and process allowed the mistake, not on
+      punishing individuals, so people share what really happened. Accountability remains: teams
+      own the action items and follow through. Asking "how did this make sense at the time?"
+      uncovers fixes like guardrails and better tooling.
+    rubric:
+      - point: Focus on systems, not individuals
+        keywords: [system, process, not individual, not blame]
+      - point: Honesty and learning
+        keywords: [honest, learn, share]
+      - point: Action items still owned
+        keywords: [action item, owner, accountab]
+    explanation: Blame drives people to hide information, which repeats incidents.
+    references:
+      - title: Google SRE book — Postmortem culture
+        url: https://sre.google/sre-book/postmortem-culture/
+
+  - id: incident-response-004
+    type: ordering
+    difficulty: 2
+    prompt: Order the phases of handling an incident.
+    writtenPrompt: Walk through the lifecycle of an incident from detection to follow-up.
+    items:
+      - Detect (alert or user report)
+      - Triage severity and declare an incident
+      - Mitigate impact
+      - Resolve and verify recovery
+      - Postmortem and follow-up actions
+    modelAnswer: |
+      Detection, then triage and declaring (assign roles, open a channel), mitigation to stop
+      user impact, full resolution and verification, then a postmortem with tracked action
+      items. Communicate throughout.
+    rubric:
+      - point: Detect and triage/declare
+        keywords: [detect, triage, declare]
+      - point: Mitigate then resolve
+        keywords: [mitigat, resolve]
+      - point: Postmortem with actions
+        keywords: [postmortem, action]
+    explanation: Declaring early is cheap; declaring late is expensive.
+    references:
+      - title: Atlassian — Incident management handbook
+        url: https://www.atlassian.com/incident-management/handbook
+
+  - id: incident-response-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An incident has lasted an hour. Executives keep messaging the engineers fixing it. What
+      should the incident commander do?
+    writtenPrompt: How do you handle stakeholder communication during a long incident?
+    options:
+      - { text: 'Post regular updates on a set cadence', correct: true }
+      - { text: 'Ask the executives to stop sending messages until it is fully fixed' }
+      - { text: 'Have each engineer answer each executive directly as they ask' }
+      - { text: 'Say nothing until the root cause has been completely confirmed' }
+    modelAnswer: |
+      Give a single source of updates (incident channel, status page) every 15–30 minutes:
+      impact, what's being done, next update time. That protects responders' focus and builds
+      trust. "We don't know yet" is a valid update.
+    rubric:
+      - point: Regular cadence of updates
+        keywords: [cadence, regular, every]
+      - point: Single channel / comms lead
+        keywords: [single, channel, comms lead, status page]
+      - point: Protect responders' focus
+        keywords: [focus, protect, interrupt]
+    explanation: Silence makes stakeholders anxious and interrupt more.
+    references:
+      - title: PagerDuty — Stakeholder communication
+        url: https://response.pagerduty.com/during/external_communication_guidelines/
+
+  - id: incident-response-006
+    type: multi_choice
+    difficulty: 3
+    prompt: What makes a postmortem action item effective? Select all that apply.
+    writtenPrompt: How do you write useful postmortem action items?
+    options:
+      - { text: 'A clear owner and due date', correct: true }
+      - { text: 'It prevents or detects the problem class', correct: true }
+      - { text: 'Prioritised and tracked in the normal backlog', correct: true }
+      - { text: '"Be more careful" as the main fix' }
+      - { text: 'As many items as possible, however small' }
+    modelAnswer: |
+      Good actions are specific, owned, prioritised and tracked, and favour systemic fixes:
+      automation, guardrails, better alerts, tests. "Be more careful" isn't actionable. A few
+      high-impact items beat a long list nobody completes; review completion rates.
+    rubric:
+      - point: Owner, date, tracked
+        keywords: [owner, date, track]
+      - point: Systemic fixes over "be careful"
+        keywords: [systemic, guardrail, automat, careful]
+      - point: Few, prioritised
+        keywords: [priorit, few, focus]
+    explanation: Unfinished action items are how the same incident happens twice.
+    references:
+      - title: Google SRE workbook — Postmortem culture
+        url: https://sre.google/workbook/postmortem-culture/
+
+  - id: incident-response-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Mean time to ____ (MTTR) measures how long it takes to restore service after an incident
+      starts.
+    accepted: [recovery, recover, restore, resolve, repair]
+    modelAnswer: |
+      MTTR (recovery/restore). With MTTD (detect) it shows how resilient operations are. DORA
+      tracks "failed deployment recovery time". Averages can mislead with few incidents, so
+      look at the distribution and the stories behind outliers.
+    rubric:
+      - point: Recovery / restore
+        keywords: [recover, restore]
+      - point: MTTD and DORA; caveats
+        keywords: [mttd, dora, average, distribution]
+    explanation: Fast recovery often matters more than avoiding every failure.
+    references:
+      - title: DORA — Software delivery performance metrics
+        url: https://dora.dev/guides/dora-metrics-four-keys/
+
+  - id: incident-response-008
+    type: scenario
+    difficulty: 4
+    prompt: |
+      At 02:10 the API error rate hits 30%. No deploy happened today. You are on call and the
+      first to respond.
+    steps:
+      - id: incident-response-008-a
+        type: single_choice
+        difficulty: 3
+        prompt: What do you do in the first five minutes?
+        writtenPrompt: What are your first actions as the first responder to a major incident?
+        options:
+          - { text: 'Declare an incident, assess impact, call for help', correct: true }
+          - { text: 'Quietly investigate alone so that nobody else is woken up' }
+          - { text: 'Restart every service in production one after another' }
+          - { text: 'Wait fifteen minutes to see whether it fixes itself first' }
+        modelAnswer: |
+          Acknowledge, declare an incident with a severity, open a channel, check dashboards for
+          scope (which endpoints, regions, customers), and page others early. You can always
+          stand down.
+        rubric:
+          - point: Declare and assess impact
+            keywords: [declare, impact, severity, scope]
+          - point: Escalate early
+            keywords: [page, escalat, help]
+        explanation: Under-declaring is the most common first-responder mistake.
+      - id: incident-response-008-b
+        type: single_choice
+        difficulty: 4
+        prompt: Dashboards show the errors are all timeouts calling a third-party payment API. What next?
+        writtenPrompt: How do you mitigate an incident caused by a failing third-party dependency?
+        options:
+          - { text: 'Degrade gracefully and check the vendor status', correct: true }
+          - { text: 'Increase the client timeout to five minutes for that API' }
+          - { text: 'Roll back the most recent deploy even though none happened' }
+          - { text: 'Retry every failed call immediately in a tight loop forever' }
+        modelAnswer: |
+          Check the vendor's status page and open a ticket. Mitigate on your side: circuit-break
+          to fail fast, queue payments for later, switch to a backup provider if you have one,
+          or show a clear message. Make sure retries have backoff so you don't amplify the
+          problem.
+        rubric:
+          - point: Check vendor status / contact
+            keywords: [vendor, status page, ticket]
+          - point: Circuit breaker / degrade / fallback provider
+            keywords: [circuit, degrade, queue, fallback, backup provider]
+          - point: Avoid retry storms
+            keywords: [backoff, retry storm, amplif]
+        explanation: External dependencies need designed failure modes before incidents.
+    explanation: Not every incident is caused by your own change.
+    references:
+      - title: Google SRE book — Emergency response
+        url: https://sre.google/sre-book/emergency-response/
+
+  - id: incident-response-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How would you design a sustainable on-call rotation for a team of six engineers?
+    modelAnswer: |
+      A weekly rotation with primary and secondary, handoffs with notes, and follow-the-sun if
+      the team spans time zones. Keep paging volume low (a target of at most a couple of pages
+      per shift) by fixing noisy alerts; every page has a runbook. Compensate on-call time
+      (pay or time off) and give recovery time after rough nights. Shadow and reverse-shadow
+      shifts to onboard; escalation paths to experts and managers. Review load and pages each
+      week; on-call work (toil reduction) gets real capacity in planning.
+    rubric:
+      - point: Rotation structure, primary/secondary, handoff
+        keywords: [rotation, primary, secondary, handoff]
+      - point: Low page volume, runbooks
+        keywords: [page, noise, runbook]
+      - point: Compensation and recovery
+        keywords: [compensat, time off, recovery, burnout]
+      - point: Onboarding, escalation, review
+        keywords: [shadow, escalat, review, toil]
+    explanation: Burned-out on-callers make worse decisions in incidents.
+    references:
+      - title: Google SRE book — Being on-call
+        url: https://sre.google/sre-book/being-on-call/
+
+  - id: incident-response-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your company had five severe incidents in a quarter, each with a different technical cause.
+      Leadership asks you to make incidents rarer and shorter. What do you do?
+    modelAnswer: |
+      Look across postmortems for patterns rather than individual causes: changes without
+      safe rollout, missing alerts, slow detection, unclear ownership, dependencies without
+      fallbacks, action items not completed. Measure MTTD, MTTR and change failure rate.
+      Invest by theme: progressive delivery with automated rollback, SLO-based alerting,
+      dependency resilience (timeouts, circuit breakers), incident process training and game
+      days, chaos experiments to find weaknesses. Track action-item completion at the leadership
+      level and reserve capacity for reliability work, tied to error budgets. Report trends, not
+      just counts.
+    rubric:
+      - point: Cross-incident pattern analysis
+        keywords: [pattern, across, theme, contributing]
+      - point: Metrics (MTTD/MTTR/change failure)
+        keywords: [mttd, mttr, change failure]
+      - point: Systemic investments (progressive delivery, alerting, resilience)
+        keywords: [progressive, rollback, slo, circuit, resilien]
+      - point: Practice and follow-through (game days, action tracking, capacity)
+        keywords: [game day, chaos, action item, capacity, error budget]
+    explanation: Different root causes often share the same contributing factors.
+    references:
+      - title: Learning from Incidents
+        url: https://www.learningfromincidents.io/

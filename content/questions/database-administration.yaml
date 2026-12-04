@@ -1,0 +1,272 @@
+topic: database-administration
+questions:
+  - id: database-administration-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the only real proof that your database backups work?
+    writtenPrompt: How do you make sure database backups are actually usable?
+    options:
+      - { text: 'Regularly restoring them and checking the data', correct: true }
+      - { text: 'The backup job reports success to the monitoring system every night' }
+      - { text: 'The backup files are large enough' }
+      - { text: 'Backups are stored in the same data centre' }
+    modelAnswer: |
+      Backups are only as good as tested restores. Automate restores to a scratch environment,
+      validate data and measure restore time against the RTO. Keep copies off-site and
+      immutable (ransomware), and combine full backups with WAL/binlog archiving for
+      point-in-time recovery.
+    rubric:
+      - point: Test restores regularly
+        keywords: [restore, test]
+      - point: Measure against RTO; validate data
+        keywords: [rto, validat, measure]
+      - point: Off-site, immutable, PITR
+        keywords: [off-site, immutable, point-in-time, pitr, wal]
+    explanation: Many companies discover broken backups during a disaster.
+    references:
+      - title: PostgreSQL — Backup and restore
+        url: https://www.postgresql.org/docs/current/backup.html
+
+  - id: database-administration-002
+    type: matching
+    difficulty: 2
+    prompt: Match each replication mode to its trade-off.
+    writtenPrompt: Compare synchronous, asynchronous and semi-synchronous replication.
+    pairs:
+      - { left: Asynchronous, right: Fast commits but recent writes can be lost on failover }
+      - { left: Synchronous, right: No committed data lost, but commits wait for a replica }
+      - { left: Semi-synchronous, right: Waits for one replica to receive, not apply, the change }
+      - { left: Read replica, right: Scales reads but may return stale data }
+    modelAnswer: |
+      Async replication lags; failover can lose the last writes (RPO > 0). Synchronous
+      replication protects data but adds latency and blocks if replicas fail (use quorum).
+      Read replicas offload reads but need handling of replication lag in the app.
+    rubric:
+      - point: Async risk of data loss
+        keywords: [async, lag, lost, rpo]
+      - point: Sync latency/availability cost
+        keywords: [synchronous, latency, wait, quorum]
+      - point: Read replicas and staleness
+        keywords: [read replica, stale, lag]
+    explanation: Read-your-writes problems come from reading replicas right after a write.
+    references:
+      - title: PostgreSQL — High availability and replication
+        url: https://www.postgresql.org/docs/current/high-availability.html
+
+  - id: database-administration-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Adding a column with `ALTER TABLE orders ADD COLUMN ... DEFAULT ...` on a 500 GB table
+      locked writes for 20 minutes on an old database version. What is the safer general
+      approach to schema changes?
+    writtenPrompt: How do you run schema migrations on large production tables without downtime?
+    options:
+      - { text: 'Small online steps with lock timeouts', correct: true }
+      - { text: 'Run every migration at midnight and hope nobody is using the app then' }
+      - { text: 'Avoid schema changes entirely and store all new data in JSON blobs' }
+      - { text: 'Take a full database outage every time the schema needs a change' }
+    modelAnswer: |
+      Know which operations lock or rewrite tables on your engine and version. Set
+      lock_timeout so migrations fail rather than queue behind long transactions. Use online
+      tools (gh-ost, pt-online-schema-change, pg_repack), create indexes concurrently, and do
+      expand-and-contract migrations with backfills in batches.
+    rubric:
+      - point: Know locking behaviour per operation
+        keywords: [lock, rewrite, version]
+      - point: lock_timeout; concurrent indexes; online tools
+        keywords: [lock_timeout, concurrently, gh-ost, pt-online, pg_repack]
+      - point: Expand-contract and batched backfills
+        keywords: [expand, contract, batch, backfill]
+    explanation: A migration waiting for a lock blocks every query queued behind it.
+    references:
+      - title: PostgreSQL — ALTER TABLE
+        url: https://www.postgresql.org/docs/current/sql-altertable.html
+
+  - id: database-administration-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: opening a new database connection for every web request is fine because
+      connections are cheap.
+    writtenPrompt: Why do applications use connection pooling, and what are the pitfalls?
+    answer: false
+    modelAnswer: |
+      False. Connections cost a TLS handshake, authentication and server memory (a whole
+      process per connection in PostgreSQL). Use a pool in the app, and for many app instances
+      a pooler like PgBouncer (transaction pooling) or RDS Proxy. Size pools so the total stays
+      under the database's limit; more connections often reduce throughput.
+    rubric:
+      - point: Connections are expensive
+        keywords: [expensive, handshake, memory, process]
+      - point: App pools and external poolers
+        keywords: [pool, pgbouncer, proxy]
+      - point: Sizing total connections
+        keywords: [size, max_connections, total, limit]
+    explanation: Autoscaling app servers can exhaust database connections during spikes.
+    references:
+      - title: PgBouncer
+        url: https://www.pgbouncer.org/
+
+  - id: database-administration-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A PostgreSQL table with frequent updates keeps growing on disk and queries slow down,
+      although the row count is stable. What is the likely issue?
+    writtenPrompt: What is table bloat in PostgreSQL, and how do you manage vacuum?
+    options:
+      - { text: 'Dead rows piling up; tune autovacuum', correct: true }
+      - { text: 'The indexes are corrupted and must be dropped and rebuilt every day' }
+      - { text: 'PostgreSQL never reuses disk space, so the table must be recreated' }
+      - { text: 'The rows are too wide, so the columns should be split into tables' }
+    modelAnswer: |
+      MVCC leaves old row versions behind; VACUUM marks them reusable. If autovacuum can't keep
+      up (default thresholds too lax for big hot tables, or long-running transactions holding
+      back cleanup), tables and indexes bloat. Tune per-table autovacuum settings, kill
+      idle-in-transaction sessions, monitor dead tuples, and use pg_repack for severe bloat.
+    rubric:
+      - point: MVCC dead tuples
+        keywords: [mvcc, dead, tuple, row version]
+      - point: Autovacuum tuning
+        keywords: [autovacuum, vacuum, tune]
+      - point: Long transactions block cleanup; pg_repack
+        keywords: [long-running, idle in transaction, pg_repack]
+    explanation: Transaction ID wraparound is the scary end state of neglected vacuum.
+    references:
+      - title: PostgreSQL — Routine vacuuming
+        url: https://www.postgresql.org/docs/current/routine-vacuuming.html
+
+  - id: database-administration-006
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      In PostgreSQL, `EXPLAIN ____` runs the query and shows real row counts and timings, not
+      just the planner's estimates.
+    accepted: [analyze, analyse]
+    modelAnswer: |
+      EXPLAIN ANALYZE (with BUFFERS for I/O). Compare estimated and actual rows: big gaps point
+      to stale statistics (run ANALYZE) or correlated columns (extended statistics). Look for
+      sequential scans on large tables, nested loops over many rows and sorts spilling to disk.
+    rubric:
+      - point: EXPLAIN ANALYZE
+        keywords: [analyze]
+      - point: Estimates vs actuals; statistics
+        keywords: [estimate, actual, statistic]
+    explanation: EXPLAIN ANALYZE executes the statement; wrap writes in a rolled-back transaction.
+    references:
+      - title: PostgreSQL — Using EXPLAIN
+        url: https://www.postgresql.org/docs/current/using-explain.html
+
+  - id: database-administration-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which are worth monitoring on a production database? Select all that apply.
+    writtenPrompt: What do you monitor on a production database?
+    options:
+      - { text: 'Replication lag', correct: true }
+      - { text: 'Slow queries and lock waits', correct: true }
+      - { text: 'Connection count against the limit', correct: true }
+      - { text: 'Disk space and growth rate', correct: true }
+      - { text: 'Number of tables named in uppercase' }
+    modelAnswer: |
+      Saturation and errors: CPU, memory, I/O latency, disk space and growth, connections,
+      replication lag, lock waits and deadlocks, slow queries (pg_stat_statements, slow log),
+      cache hit ratio, checkpoints, transaction ID age, and backup success. Alert on what
+      threatens availability; dashboard the rest.
+    rubric:
+      - point: Replication lag and connections
+        keywords: [replication lag, connection]
+      - point: Slow queries and locks
+        keywords: [slow quer, lock, pg_stat_statements]
+      - point: Disk growth, backups, xid age
+        keywords: [disk, growth, backup, wraparound, xid]
+    explanation: Running out of disk is one of the most avoidable database outages.
+    references:
+      - title: PostgreSQL — Monitoring database activity
+        url: https://www.postgresql.org/docs/current/monitoring.html
+
+  - id: database-administration-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      After an automatic failover, the old primary comes back and both nodes accept writes for
+      a while. What is this called and how do you prevent it?
+    writtenPrompt: What is split-brain in database failover, and how is it prevented?
+    options:
+      - { text: 'Split-brain; use quorum consensus and fencing', correct: true }
+      - { text: 'Replication lag; add more read replicas to the database cluster' }
+      - { text: 'A deadlock; set a shorter lock timeout on the primary database' }
+      - { text: 'Table bloat; run VACUUM FULL on both of the nodes straight away' }
+    modelAnswer: |
+      Split-brain lets two primaries diverge, corrupting data. Prevent it with a consensus-based
+      manager (Patroni with etcd, orchestrator, cloud-managed failover) that requires a quorum
+      and fences the old primary (STONITH, revoking its lease, or blocking traffic) before
+      promoting a new one. Clients connect via a single endpoint that follows the leader.
+    rubric:
+      - point: Split-brain definition
+        keywords: [split-brain, two primaries, diverge]
+      - point: Quorum / consensus manager
+        keywords: [quorum, consensus, patroni, etcd]
+      - point: Fencing the old primary
+        keywords: [fenc, stonith, lease]
+    explanation: Fencing is what makes automatic failover safe.
+    references:
+      - title: Patroni documentation
+        url: https://patroni.readthedocs.io/en/latest/
+
+  - id: database-administration-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A developer ran an UPDATE without a WHERE clause on a production table ten minutes ago.
+      How do you recover, and how do you prevent it in future?
+    modelAnswer: |
+      Stop further damage (pause the app writes if needed) and note the exact time. Recover
+      with point-in-time recovery: restore a copy of the database from the last base backup
+      plus WAL/binlog up to just before the statement, into a separate instance; then copy the
+      affected rows back, reconciling changes made since. Delayed replicas or flashback features
+      (Oracle, MySQL binlog tools) can speed this up. Prevention: no direct write access to
+      production for humans (changes via reviewed migrations or tools), require transactions and
+      safe-update modes, peer review for manual fixes, and regularly practised restores.
+    rubric:
+      - point: Contain and note time
+        keywords: [stop, pause, time]
+      - point: PITR to separate instance
+        keywords: [point-in-time, pitr, wal, binlog, separate]
+      - point: Merge affected rows back carefully
+        keywords: [copy back, reconcil, affected rows]
+      - point: Prevention (access, safe-updates, review)
+        keywords: [access, safe-update, review, transaction]
+    explanation: Restoring over production would also erase every good write since.
+    references:
+      - title: PostgreSQL — Continuous archiving and PITR
+        url: https://www.postgresql.org/docs/current/continuous-archiving.html
+
+  - id: database-administration-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your single PostgreSQL primary is at 85% CPU and growing 10% per month. Plan how to keep
+      it healthy for the next two years.
+    modelAnswer: |
+      First find what uses the CPU: pg_stat_statements for top queries by total time, then fix
+      the worst (indexes, query rewrites, N+1 patterns, caching). Offload reads to replicas
+      where staleness is acceptable, and move analytics to a warehouse via CDC. Use connection
+      pooling. Scale vertically as a short-term buffer. Archive or partition old data. If growth
+      continues, plan sharding by tenant or key (Citus, application-level sharding) or a
+      distributed SQL database, which is a big project, so start early. Model capacity with
+      growth forecasts and set alerts at thresholds so decisions happen before emergencies.
+    rubric:
+      - point: Find top queries and optimise
+        keywords: [pg_stat_statements, top quer, index, optimi]
+      - point: Read replicas, caching, move analytics out
+        keywords: [replica, cache, warehouse, cdc, analytics]
+      - point: Vertical scaling, partitioning, archiving
+        keywords: [vertical, partition, archiv]
+      - point: Sharding / distributed SQL with forecast
+        keywords: [shard, citus, distributed, forecast]
+    explanation: Most "we need to shard" situations start with a handful of bad queries.
+    references:
+      - title: PostgreSQL — pg_stat_statements
+        url: https://www.postgresql.org/docs/current/pgstatstatements.html

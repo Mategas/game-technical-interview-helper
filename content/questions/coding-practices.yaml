@@ -28,7 +28,7 @@ questions:
   - id: coding-practices-002
     type: matching
     difficulty: 2
-    prompt: Match each principle to what it says.
+    prompt: Match each everyday coding rule of thumb (DRY, YAGNI, KISS, SRP) to its meaning.
     writtenPrompt: Explain DRY, YAGNI, KISS and the single-responsibility principle, with a caveat for each.
     pairs:
       - { left: DRY, right: Each piece of knowledge has one authoritative place }

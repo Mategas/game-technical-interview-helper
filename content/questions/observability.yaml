@@ -1,0 +1,283 @@
+topic: observability
+questions:
+  - id: observability-001
+    type: matching
+    difficulty: 1
+    prompt: Match each telemetry signal to what it is best at.
+    writtenPrompt: Explain the difference between metrics, logs and traces.
+    pairs:
+      - { left: Metrics, right: Cheap numeric aggregates over time for dashboards and alerts }
+      - { left: Logs, right: Detailed records of individual events }
+      - { left: Traces, right: The path and timing of one request across services }
+      - { left: Profiles, right: Where CPU time and memory go inside the code }
+    modelAnswer: |
+      Metrics answer "how much / how often" cheaply and drive alerts. Logs give detail about
+      specific events. Traces connect spans across services to show where latency comes from.
+      Continuous profiling shows hot code paths. Correlate them with shared IDs (trace IDs in
+      logs, exemplars on metrics).
+    rubric:
+      - point: Metrics aggregate, cheap, alerting
+        keywords: [metric, aggregate, alert]
+      - point: Logs detailed events
+        keywords: [log, event, detail]
+      - point: Traces across services; correlation
+        keywords: [trace, span, correlat, trace id]
+    explanation: OpenTelemetry standardises all of these signals.
+    references:
+      - title: OpenTelemetry — Observability primer
+        url: https://opentelemetry.io/docs/concepts/observability-primer/
+
+  - id: observability-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A dashboard shows average latency of 80 ms, but users complain that the site is slow.
+      What should you look at instead?
+    writtenPrompt: Why are averages misleading for latency, and what should you track?
+    options:
+      - { text: 'High percentiles like p95 and p99', correct: true }
+      - { text: 'The minimum latency recorded during the day' }
+      - { text: 'Only the count of requests per minute' }
+      - { text: 'The median of the median of every server' }
+    modelAnswer: |
+      Averages hide the tail: a few very slow requests barely move the mean, yet users who hit
+      them (often the busiest ones) suffer. Track p50, p95, p99 from histograms, and note that
+      percentiles can't be averaged across servers; aggregate the histograms instead.
+    rubric:
+      - point: Average hides tail latency
+        keywords: [average, mean, tail, hide]
+      - point: Use percentiles (p95/p99)
+        keywords: [percentile, p95, p99]
+      - point: Histograms; don't average percentiles
+        keywords: [histogram, aggregate]
+    explanation: A page making 50 backend calls hits the p99 on most loads.
+    references:
+      - title: Google SRE book — Monitoring distributed systems
+        url: https://sre.google/sre-book/monitoring-distributed-systems/
+
+  - id: observability-003
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Google's four golden signals are latency, traffic, errors and ____.
+    accepted: [saturation]
+    modelAnswer: |
+      Saturation: how full the most constrained resource is (CPU, memory, queue depth,
+      connection pool). RED (rate, errors, duration) suits request-driven services; USE
+      (utilisation, saturation, errors) suits resources.
+    rubric:
+      - point: Saturation
+        keywords: [saturation]
+      - point: RED and USE methods
+        keywords: [red, use, rate, utilisation]
+    explanation: Saturation often warns you before latency gets bad.
+    references:
+      - title: Google SRE book — The four golden signals
+        url: https://sre.google/sre-book/monitoring-distributed-systems/#xref_monitoring_golden-signals
+
+  - id: observability-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: adding `user_id` as a label on a Prometheus metric is a good way to break
+      down latency per user.
+    writtenPrompt: What is metric cardinality and why does it matter?
+    answer: false
+    modelAnswer: |
+      False. Each unique label combination is a separate time series; millions of users mean
+      millions of series, which explodes memory, cost and query time. Keep labels bounded
+      (endpoint, status code, region). Put high-cardinality detail in logs or traces, or use
+      tools built for wide events.
+    rubric:
+      - point: Each label combination is a series
+        keywords: [series, label, combination]
+      - point: Cardinality explosion costs
+        keywords: [cardinality, explo, memory, cost]
+      - point: Use logs/traces/wide events instead
+        keywords: [log, trace, wide event, bounded]
+    explanation: Cardinality is the top cause of surprise monitoring bills.
+    references:
+      - title: Prometheus — Naming and labels
+        url: https://prometheus.io/docs/practices/naming/#labels
+
+  - id: observability-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      The on-call engineer gets 200 alerts a week, mostly CPU over 80%, and starts ignoring them.
+      What is the best change?
+    writtenPrompt: What makes a good alert, and how do you reduce alert fatigue?
+    options:
+      - { text: 'Alert on user-facing symptoms like SLO burn', correct: true }
+      - { text: 'Add a second on-call engineer so the alerts are split between two people' }
+      - { text: 'Lower the CPU threshold to 60% so problems are caught even earlier on' }
+      - { text: 'Send all of the alerts to a shared email inbox instead of paging anyone' }
+    modelAnswer: |
+      Page only on symptoms users feel (error rate, latency, SLO burn rate) that need human
+      action now; send causes like high CPU to dashboards or tickets. Every page should be
+      actionable with a runbook. Review alerts regularly and delete noisy ones.
+    rubric:
+      - point: Symptom-based paging
+        keywords: [symptom, user, slo, burn]
+      - point: Actionable alerts with runbooks
+        keywords: [actionable, runbook]
+      - point: Causes to dashboards/tickets; prune noise
+        keywords: [dashboard, ticket, noise, review]
+    explanation: Alert fatigue is how real incidents get missed.
+    references:
+      - title: Rob Ewaschuk — My philosophy on alerting
+        url: https://docs.google.com/document/d/199PqyG3UsyXlwieHaqbGiWVa8eMWi8zzAn0YfcApr8Q/preview
+
+  - id: observability-006
+    type: multi_choice
+    difficulty: 3
+    prompt: What does distributed tracing need to work across services? Select all that apply.
+    writtenPrompt: How does distributed tracing work, and what does it take to set it up?
+    options:
+      - { text: 'Context propagation via headers like traceparent', correct: true }
+      - { text: 'Instrumentation creating spans in each service', correct: true }
+      - { text: 'A collector or backend to assemble and store traces', correct: true }
+      - { text: 'Identical programming languages in every service' }
+      - { text: 'Logging every request body in full at every hop' }
+    modelAnswer: |
+      Each service creates spans and passes the trace context (W3C traceparent) on outgoing
+      calls and through queues. Auto-instrumentation via OpenTelemetry covers common libraries.
+      A collector exports to a backend (Jaeger, Tempo, vendors), usually with sampling (head or
+      tail-based) to control cost.
+    rubric:
+      - point: Context propagation
+        keywords: [propagat, traceparent, header, context]
+      - point: Spans via instrumentation (OpenTelemetry)
+        keywords: [span, instrument, opentelemetry]
+      - point: Collector/backend and sampling
+        keywords: [collector, backend, sampl, jaeger]
+    explanation: One uninstrumented hop breaks the trace into pieces.
+    references:
+      - title: W3C Trace Context
+        url: https://www.w3.org/TR/trace-context/
+
+  - id: observability-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Tracing every request costs too much. You mostly care about slow and failing requests.
+      Which sampling approach fits?
+    writtenPrompt: Compare head-based and tail-based trace sampling.
+    options:
+      - { text: 'Tail-based sampling', correct: true }
+      - { text: 'Head-based sampling of exactly one percent of all incoming requests' }
+      - { text: 'No sampling at all, and just pay for storing every single trace' }
+      - { text: 'Sampling only on Mondays so there is a weekly snapshot to look at' }
+    modelAnswer: |
+      Head-based sampling decides at the start (cheap but random, so rare errors are often
+      dropped). Tail-based sampling buffers spans until the trace finishes and keeps the
+      interesting ones (errors, high latency) plus a baseline, at the cost of collector memory
+      and complexity.
+    rubric:
+      - point: Head-based decides up front, random
+        keywords: [head, up front, random]
+      - point: Tail-based keeps errors/slow traces
+        keywords: [tail, error, slow, keep]
+      - point: Trade-offs (buffering cost)
+        keywords: [buffer, memory, collector, cost]
+    explanation: The OpenTelemetry Collector has a tail-sampling processor.
+    references:
+      - title: OpenTelemetry — Sampling
+        url: https://opentelemetry.io/docs/concepts/sampling/
+
+  - id: observability-008
+    type: spot_the_bug
+    difficulty: 4
+    prompt: |
+      This alert pages at 3am for one failed request on a quiet service. Which line is the
+      problem?
+    writtenPrompt: How do you write a Prometheus error-rate alert that doesn't flap on low traffic?
+    code:
+      language: yaml
+      source: |
+        - alert: HighErrorRate
+          expr: |
+            sum(rate(http_requests_total{status=~"5.."}[1m]))
+              / sum(rate(http_requests_total[1m])) > 0.05
+          for: 0m
+          labels: { severity: page }
+    bugLines: [3, 4, 5]
+    fix:
+      options:
+        - { text: 'Longer window, a for duration and a traffic minimum', correct: true }
+        - { text: 'Change the threshold from 0.05 down to 0.01 to catch more errors' }
+        - { text: 'Use the avg() function in place of sum() for both of the rates' }
+        - { text: 'Raise the severity label from page up to critical for clarity' }
+    modelAnswer: |
+      A 1-minute window with no `for` means a single error among a handful of requests
+      crosses 5% instantly. Use a longer window (5m+), `for: 5m` so it must persist, require a
+      minimum request rate, or better, alert on multi-window SLO burn rates, which adapt to
+      traffic and error budget.
+    rubric:
+      - point: Short window, low traffic, no for
+        keywords: [window, low traffic, for]
+      - point: Longer window + for + minimum traffic
+        keywords: [longer, minimum, persist]
+      - point: Burn-rate alerting
+        keywords: [burn rate, slo, error budget]
+    explanation: Low-traffic services need special care in ratio alerts.
+    references:
+      - title: Google SRE workbook — Alerting on SLOs
+        url: https://sre.google/workbook/alerting-on-slos/
+
+  - id: observability-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      What should a good structured log line contain, and how do you keep logging useful and
+      affordable at scale?
+    modelAnswer: |
+      Structured (JSON) fields rather than free text: timestamp, level, service, version,
+      environment, trace and span IDs, request ID, user or tenant ID where allowed, event name
+      and relevant attributes, and error type and stack trace. Avoid secrets and personal data
+      (redact). Control cost with sensible levels, sampling of high-volume success logs,
+      retention tiers (hot vs archive), dropping noise at the collector, and turning
+      frequent logs into metrics. Make them queryable with consistent field names across
+      services.
+    rubric:
+      - point: Structured fields incl. trace IDs and context
+        keywords: [structured, json, trace id, request id, context]
+      - point: No secrets / PII; redaction
+        keywords: [secret, pii, personal, redact]
+      - point: Cost control (sampling, retention, levels)
+        keywords: [sampl, retention, level, cost]
+      - point: Consistent naming / logs to metrics
+        keywords: [consistent, convention, metric]
+    explanation: Logs without trace IDs make cross-service debugging slow.
+    references:
+      - title: OpenTelemetry — Logs
+        url: https://opentelemetry.io/docs/concepts/signals/logs/
+
+  - id: observability-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You're asked to design observability for a new platform of 100 microservices. What would
+      you put in place, and how do you avoid it becoming a costly mess?
+    modelAnswer: |
+      Standardise on OpenTelemetry SDKs and a shared library or auto-instrumentation so every
+      service emits consistent RED metrics, traces and structured logs with common attributes
+      (service, version, environment, team). Route through collectors that sample, filter and
+      enrich before exporting to backends. Define SLOs per service with burn-rate alerts and
+      runbooks; dashboards from templates. Tie deploys and feature flags to telemetry as
+      annotations. Govern cost: cardinality limits, retention tiers, per-team cost reports, and
+      reviews of unused dashboards and alerts. Make ownership clear (service catalogue) and train
+      teams; measure success by MTTD/MTTR.
+    rubric:
+      - point: OpenTelemetry standard and conventions
+        keywords: [opentelemetry, convention, standard, attribute]
+      - point: Collectors for sampling/filtering
+        keywords: [collector, sampl, filter]
+      - point: SLOs with burn-rate alerts and runbooks
+        keywords: [slo, burn, runbook]
+      - point: Cost governance and ownership
+        keywords: [cardinality, retention, cost, ownership, catalog]
+    explanation: Vendor-neutral instrumentation keeps you free to change backends.
+    references:
+      - title: OpenTelemetry documentation
+        url: https://opentelemetry.io/docs/

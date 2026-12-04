@@ -1,0 +1,288 @@
+topic: linux
+questions:
+  - id: linux-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A script fails with "Permission denied" when you run `./deploy.sh`. The file shows as
+      `-rw-r--r--`. What is the fix?
+    writtenPrompt: How do Linux file permissions work, and how do you make a script executable?
+    options:
+      - { text: 'chmod +x deploy.sh', correct: true }
+      - { text: 'Run the script again with sudo to bypass the permissions check' }
+      - { text: 'chmod 777 deploy.sh so every user on the machine can change it' }
+      - { text: 'Rename the file from deploy.sh to deploy so it can be executed' }
+    modelAnswer: |
+      Permissions are read/write/execute for owner, group and others. The file lacks the execute
+      bit, so add it with `chmod +x` (or `chmod 755`). Avoid 777: it lets anyone modify it.
+      Directories need execute to be entered.
+    rubric:
+      - point: rwx for owner, group, others
+        keywords: [owner, group, others, rwx]
+      - point: Add execute bit with chmod
+        keywords: [chmod, +x, execute, 755]
+      - point: Avoid 777 / sudo as fix
+        keywords: [777, sudo, least privilege]
+    explanation: '`bash deploy.sh` also works without the execute bit.'
+    references:
+      - title: man7 — chmod(1)
+        url: https://man7.org/linux/man-pages/man1/chmod.1.html
+
+  - id: linux-002
+    type: matching
+    difficulty: 1
+    prompt: Match each command to what you'd use it for.
+    writtenPrompt: Which Linux commands do you use to inspect processes, disk, network and logs?
+    pairs:
+      - { left: 'ps / top', right: See running processes and their CPU and memory }
+      - { left: 'df -h', right: Check free space on mounted filesystems }
+      - { left: 'ss -tlnp', right: List listening TCP ports and their processes }
+      - { left: 'journalctl -u', right: Read logs for a systemd service }
+    modelAnswer: |
+      ps/top/htop for processes; df for filesystem space and du for directory sizes; ss (or
+      netstat) for sockets; journalctl for systemd logs, plus tail -f on files in /var/log.
+      lsof shows open files, and free shows memory.
+    rubric:
+      - point: Process tools
+        keywords: [ps, top, htop]
+      - point: Disk tools
+        keywords: [df, du]
+      - point: Network and logs
+        keywords: [ss, netstat, journalctl, lsof]
+    explanation: Knowing the basic toolkit makes on-call much less stressful.
+    references:
+      - title: Brendan Gregg — Linux performance analysis in 60 seconds
+        url: https://www.brendangregg.com/Articles/Netflix_Linux_Perf_Analysis_60s.pdf
+
+  - id: linux-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      `df -h` shows the disk 100% full, but `du` on all directories adds up to much less. What
+      is a likely cause?
+    writtenPrompt: Why can df and du disagree about disk usage?
+    options:
+      - { text: 'A process holds a deleted file open', correct: true }
+      - { text: 'The du command can only count files that are smaller than one gigabyte' }
+      - { text: 'The df command is showing the size of the RAM, not the disk space' }
+      - { text: 'Disk usage is only updated once a day by a scheduled cron job' }
+    modelAnswer: |
+      A deleted file isn't freed while a process still has it open, so df counts it but du can't
+      see it. Typical case: a log file deleted while the app keeps writing. Find it with
+      `lsof +L1` and restart the process (or truncate via /proc/<pid>/fd). Use logrotate with
+      copytruncate or signals so apps reopen logs.
+    rubric:
+      - point: Deleted but open files still use space
+        keywords: [deleted, open, file descriptor]
+      - point: lsof to find them
+        keywords: [lsof, /proc]
+      - point: Restart or proper log rotation
+        keywords: [restart, logrotate, truncate]
+    explanation: Inode exhaustion is another way to get "no space left" with free blocks.
+    references:
+      - title: man7 — lsof(8)
+        url: https://man7.org/linux/man-pages/man8/lsof.8.html
+
+  - id: linux-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: `kill <pid>` sends SIGKILL by default, so the process cannot clean up.
+    writtenPrompt: What is the difference between SIGTERM and SIGKILL?
+    answer: false
+    modelAnswer: |
+      False. `kill` sends SIGTERM by default, which a process can catch to shut down gracefully
+      (finish requests, flush data). SIGKILL (`kill -9`) can't be caught. Send SIGTERM first,
+      wait, then SIGKILL; Docker and Kubernetes do exactly that with a grace period.
+    rubric:
+      - point: Default is SIGTERM
+        keywords: [sigterm, default]
+      - point: SIGTERM catchable, SIGKILL not
+        keywords: [catch, graceful, sigkill]
+      - point: Grace period pattern
+        keywords: [grace, kubernetes, docker, wait]
+    explanation: Apps that ignore SIGTERM get killed after the grace period and drop requests.
+    references:
+      - title: man7 — signal(7)
+        url: https://man7.org/linux/man-pages/man7/signal.7.html
+
+  - id: linux-005
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      On most modern distributions, ____ is the init system that starts and supervises services
+      as PID 1 (managed with `systemctl`).
+    accepted: [systemd]
+    modelAnswer: |
+      systemd: unit files declare how to start a service, its dependencies, restart policy and
+      resource limits. `systemctl enable --now`, `systemctl status` and `journalctl -u` are the
+      daily commands.
+    rubric:
+      - point: systemd
+        keywords: [systemd]
+      - point: Unit files and restart policies
+        keywords: [unit, restart, systemctl]
+    explanation: Restart=on-failure gives basic self-healing for daemons.
+    references:
+      - title: systemd.service documentation
+        url: https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html
+
+  - id: linux-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A server's load average is 40 on an 8-core machine, but CPU usage is only 15%. What is the
+      most likely explanation?
+    writtenPrompt: What does Linux load average measure, and how can it be high with low CPU?
+    options:
+      - { text: 'Many tasks are waiting on I/O', correct: true }
+      - { text: 'The CPU is overheating and throttling itself to a lower speed' }
+      - { text: 'Load average only counts the network packets waiting to be sent' }
+      - { text: 'The kernel is reporting the load of all the cores multiplied by 5' }
+    modelAnswer: |
+      Linux load average counts runnable tasks plus tasks in uninterruptible sleep (state D),
+      usually waiting on disk or NFS. High load with low CPU points to I/O: check `vmstat`
+      (wa, b columns), `iostat -x` (await, utilisation) and `ps` for processes in D state.
+    rubric:
+      - point: Includes uninterruptible (D state) tasks
+        keywords: [uninterruptible, d state, i/o wait]
+      - point: Points to I/O bottleneck
+        keywords: [disk, i/o, nfs]
+      - point: vmstat / iostat to confirm
+        keywords: [vmstat, iostat, iowait]
+    explanation: Other Unixes count only runnable tasks, which confuses people moving to Linux.
+    references:
+      - title: Brendan Gregg — Linux load averages
+        url: https://www.brendangregg.com/blog/2017-08-08/linux-load-averages.html
+
+  - id: linux-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices harden an SSH-exposed Linux server? Select all that apply.
+    writtenPrompt: How do you harden a Linux server exposed to the internet?
+    options:
+      - { text: 'Disable password login; use keys', correct: true }
+      - { text: 'Disable direct root login over SSH', correct: true }
+      - { text: 'Apply security updates automatically', correct: true }
+      - { text: 'Run every service as root for simplicity' }
+      - { text: 'Open all ports in the firewall by default' }
+    modelAnswer: |
+      Key-only SSH (or SSO/certificates) and no root login, a default-deny firewall, unattended
+      security upgrades, least-privilege service users, fail2ban or a bastion/VPN, and audit
+      logging. Better still, avoid SSH entirely with immutable images and session managers.
+    rubric:
+      - point: Key-only SSH, no root login
+        keywords: [key, password, root login]
+      - point: Patching and firewall
+        keywords: [update, patch, firewall, default deny]
+      - point: Least privilege / bastion / audit
+        keywords: [least privilege, bastion, vpn, audit, fail2ban]
+    explanation: Bots scan for open SSH with weak passwords within minutes of a server going up.
+    references:
+      - title: CIS Benchmarks
+        url: https://www.cisecurity.org/cis-benchmarks
+
+  - id: linux-008
+    type: scenario
+    difficulty: 4
+    prompt: |
+      A web server is responding slowly and you SSH in to investigate.
+    steps:
+      - id: linux-008-a
+        type: single_choice
+        difficulty: 3
+        prompt: What do you run first to get a broad view of the machine?
+        writtenPrompt: Which commands give you a quick overview of a slow Linux machine?
+        options:
+          - { text: 'uptime, vmstat 1, free -m, iostat -x, top', correct: true }
+          - { text: 'Reboot the server and see whether the problem goes away' }
+          - { text: 'Reinstall the web server package from the distro repository' }
+          - { text: 'Delete old log files until the slowness disappears again' }
+        modelAnswer: |
+          Get the USE picture (utilisation, saturation, errors) for CPU, memory, disk and
+          network before guessing, and check dmesg for OOM kills or hardware errors.
+        rubric:
+          - point: Broad overview commands
+            keywords: [vmstat, iostat, free, top, uptime]
+          - point: USE method / dmesg
+            keywords: [use method, utilisation, saturation, dmesg]
+        explanation: Rebooting destroys the evidence you need.
+      - id: linux-008-b
+        type: single_choice
+        difficulty: 4
+        prompt: vmstat shows high si/so (swap in/out) values. What does that tell you?
+        writtenPrompt: What does heavy swapping indicate, and what do you do next?
+        options:
+          - { text: 'Memory is exhausted; find what grew', correct: true }
+          - { text: 'The disk is full and needs to have its old files cleaned up' }
+          - { text: 'The network card is dropping packets under the heavy load' }
+          - { text: 'The CPU is too slow and needs to be upgraded to a newer model' }
+        modelAnswer: |
+          Heavy swapping means memory pressure and makes everything slow. Find the process with
+          growing RSS (top sorted by memory, ps), check for a leak or traffic spike, mitigate
+          first (restart, scale out), then fix the root cause.
+        rubric:
+          - point: Swapping means memory pressure
+            keywords: [swap, memory pressure, exhausted]
+          - point: Find the process; mitigate then fix
+            keywords: [rss, leak, restart, mitigate]
+        explanation: Mitigate first, then investigate with a heap or memory profile.
+    explanation: Brendan Gregg's 60-second checklist is a good habit for any slow box.
+    references:
+      - title: Brendan Gregg — The USE method
+        url: https://www.brendangregg.com/usemethod.html
+
+  - id: linux-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain how Linux containers are built from kernel features. What do namespaces and
+      cgroups each provide?
+    modelAnswer: |
+      Namespaces isolate what a process can see: PID (own process tree), mount (own
+      filesystem view), network (own interfaces and ports), UTS (hostname), IPC and user
+      (map root inside to an unprivileged user outside). cgroups limit and account for what it
+      can use: CPU, memory, I/O, PIDs. Add a layered root filesystem (overlayfs), capabilities
+      dropping, seccomp syscall filters and AppArmor/SELinux for security. Containers share the
+      host kernel, unlike VMs, which is why they're light but isolate less.
+    rubric:
+      - point: Namespaces isolate visibility (pid, net, mount, user)
+        keywords: [namespace, pid, mount, network, user]
+      - point: cgroups limit resources
+        keywords: [cgroup, limit, cpu, memory]
+      - point: overlayfs, capabilities, seccomp
+        keywords: [overlay, capabilit, seccomp, apparmor, selinux]
+      - point: Shared kernel vs VMs
+        keywords: [shared kernel, vm, virtual machine]
+    explanation: '`unshare` lets you play with namespaces directly.'
+    references:
+      - title: man7 — namespaces(7)
+        url: https://man7.org/linux/man-pages/man7/namespaces.7.html
+
+  - id: linux-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      An application's p99 latency spikes every few minutes and nothing shows up in its logs.
+      How would you use Linux tooling to find the cause?
+    modelAnswer: |
+      Correlate spike times with system metrics: CPU steal (noisy neighbours on VMs), run
+      queue, memory reclaim, disk latency (iostat await) and network retransmits. Look for
+      periodic jobs (cron, logrotate, backups) and GC pauses. Use `perf` and flame graphs
+      during a spike to see where time goes, off-CPU analysis (eBPF tools like offcputime,
+      runqlat, biolatency) for waiting, and `perf sched` for scheduling delays. Check
+      transparent huge page compaction, NUMA effects, CPU throttling from cgroup quotas
+      (nr_throttled in cpu.stat) and dmesg for hardware errors.
+    rubric:
+      - point: Correlate spikes with system metrics and periodic jobs
+        keywords: [correlat, cron, periodic, steal, gc]
+      - point: perf / flame graphs
+        keywords: [perf, flame graph]
+      - point: eBPF off-CPU analysis
+        keywords: [ebpf, bpf, offcpu, runqlat, biolatency]
+      - point: cgroup throttling / THP / NUMA
+        keywords: [throttl, huge page, thp, numa, quota]
+    explanation: CPU quota throttling in containers is a very common hidden cause.
+    references:
+      - title: Brendan Gregg — BPF performance tools
+        url: https://www.brendangregg.com/bpf-performance-tools-book.html

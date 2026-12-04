@@ -1,0 +1,266 @@
+topic: sre
+questions:
+  - id: sre-001
+    type: matching
+    difficulty: 1
+    prompt: Match each reliability term to its meaning.
+    writtenPrompt: Explain SLIs, SLOs, SLAs and error budgets.
+    pairs:
+      - { left: SLI, right: A measured indicator, like the share of successful requests }
+      - { left: SLO, right: An internal target for an indicator, like 99.9% per 30 days }
+      - { left: SLA, right: A contract with customers, with penalties if missed }
+      - { left: Error budget, right: The amount of unreliability the target allows }
+    modelAnswer: |
+      SLIs measure user-relevant behaviour; SLOs set targets; SLAs are commercial promises,
+      usually looser than SLOs. The error budget (100% minus SLO) is spent by incidents and
+      risky changes; when it runs out, teams prioritise reliability.
+    rubric:
+      - point: SLI measurement, SLO target
+        keywords: [sli, slo, measure, target]
+      - point: SLA contract with penalties
+        keywords: [sla, contract, penalt]
+      - point: Error budget = 1 - SLO
+        keywords: [error budget, 100%]
+    explanation: 100% is the wrong reliability target for almost everything.
+    references:
+      - title: Google SRE book — Service level objectives
+        url: https://sre.google/sre-book/service-level-objectives/
+
+  - id: sre-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A service has a 99.9% availability SLO over 30 days. Roughly how much downtime does the
+      error budget allow?
+    writtenPrompt: How much downtime do 99.9% and 99.99% availability allow per month?
+    options:
+      - { text: 'About 43 minutes', correct: true }
+      - { text: 'About 4 minutes' }
+      - { text: 'About 7 hours' }
+      - { text: 'About three days' }
+    modelAnswer: |
+      30 days = 43,200 minutes; 0.1% of that is about 43 minutes. 99.99% allows about 4.3
+      minutes, which is hard to meet with human response alone and needs automation.
+    rubric:
+      - point: About 43 minutes
+        keywords: [43]
+      - point: 99.99% ≈ 4 minutes, needs automation
+        keywords: [4 minutes, 99.99, automat]
+    explanation: Each extra nine costs roughly ten times as much.
+    references:
+      - title: Uptime calculator
+        url: https://uptime.is/
+
+  - id: sre-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The team has used its whole error budget for the month. What does a typical error budget
+      policy say happens next?
+    writtenPrompt: What is an error budget policy, and how does it guide decisions?
+    options:
+      - { text: 'Pause risky launches; focus on reliability', correct: true }
+      - { text: 'Lower the SLO target so the budget is no longer considered to be used up' }
+      - { text: 'Nothing at all, since the budget resets automatically next month anyway' }
+      - { text: 'Fire the on-call engineer who was paging during most of the incidents' }
+    modelAnswer: |
+      An agreed policy turns the budget into decisions: while budget remains, ship freely;
+      when it's exhausted, freeze non-critical feature launches and spend effort on
+      reliability until the SLO recovers. Product and engineering agree on it in advance, so
+      it isn't a fight during the moment.
+    rubric:
+      - point: Freeze risky launches
+        keywords: [freeze, pause, launch]
+      - point: Shift effort to reliability
+        keywords: [reliability, focus]
+      - point: Agreed in advance with product
+        keywords: [agreed, advance, product, policy]
+    explanation: The budget aligns product and SRE incentives.
+    references:
+      - title: Google SRE workbook — Error budget policy
+        url: https://sre.google/workbook/error-budget-policy/
+
+  - id: sre-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: in SRE, toil means any work an engineer finds boring.
+    writtenPrompt: What is toil in SRE, and how do teams manage it?
+    answer: false
+    modelAnswer: |
+      False. Toil is manual, repetitive, automatable, tactical work that scales with service
+      size and has no lasting value, like hand-restarting a service or manually provisioning
+      accounts. Google SRE caps it at about 50% of time and invests the rest in automation and
+      engineering that removes it.
+    rubric:
+      - point: Manual, repetitive, automatable
+        keywords: [manual, repetitive, automatable]
+      - point: Scales with service; no lasting value
+        keywords: [scale, no lasting, linear]
+      - point: Cap and automate
+        keywords: [50%, cap, automat]
+    explanation: Toil is defined by its nature, not by how people feel about it.
+    references:
+      - title: Google SRE book — Eliminating toil
+        url: https://sre.google/sre-book/eliminating-toil/
+
+  - id: sre-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which techniques protect a service from cascading failure under overload? Select all that apply.
+    writtenPrompt: How do you prevent cascading failures when a service is overloaded?
+    options:
+      - { text: 'Load shedding, rejecting excess requests early', correct: true }
+      - { text: 'Retries with exponential backoff, jitter and budgets', correct: true }
+      - { text: 'Deadlines propagated across service calls', correct: true }
+      - { text: 'Unlimited retries on every failed request' }
+      - { text: 'Unbounded queues to hold every waiting request' }
+    modelAnswer: |
+      Overload spreads when retries multiply load and queues grow until everything times out.
+      Shed load early (by priority), cap retries with budgets and jittered backoff, propagate
+      deadlines so work for already-abandoned requests stops, bound queues, use circuit breakers,
+      and degrade gracefully. Autoscaling helps but is too slow alone.
+    rubric:
+      - point: Load shedding / bounded queues
+        keywords: [shed, reject, bounded, queue]
+      - point: Retry budgets with backoff and jitter
+        keywords: [retry, backoff, jitter, budget]
+      - point: Deadlines, circuit breakers, degradation
+        keywords: [deadline, circuit, degrad]
+    explanation: Retries at every layer can multiply load exponentially.
+    references:
+      - title: Google SRE book — Addressing cascading failures
+        url: https://sre.google/sre-book/addressing-cascading-failures/
+
+  - id: sre-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You want an SLI for a web API's availability. Which definition reflects users best?
+    writtenPrompt: How do you choose a good SLI for availability?
+    options:
+      - { text: 'Share of valid requests answered without 5xx', correct: true }
+      - { text: 'Percentage of time that the servers respond to a ping check' }
+      - { text: 'Average CPU usage of every node in the cluster over the month' }
+      - { text: 'Number of deploys that went out successfully during the month' }
+    modelAnswer: |
+      Good SLIs measure what users experience, as close to them as possible (load balancer or
+      client-side): good events divided by valid events, e.g. non-5xx responses within a latency
+      threshold. Pings and CPU say little about user success.
+    rubric:
+      - point: Ratio of good to valid events
+        keywords: [ratio, good, valid, events]
+      - point: User-centric measurement point
+        keywords: [user, load balancer, client]
+      - point: Latency threshold option
+        keywords: [latency, threshold]
+    explanation: A server can answer pings while every real request fails.
+    references:
+      - title: Google SRE workbook — Implementing SLOs
+        url: https://sre.google/workbook/implementing-slos/
+
+  - id: sre-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Deliberately injecting failures into production-like systems to find weaknesses before
+      they cause incidents is called ____ engineering.
+    accepted: [chaos]
+    modelAnswer: |
+      Chaos engineering: form a hypothesis about steady state, inject a failure (kill instances,
+      add latency, cut a dependency) with a limited blast radius, observe, and fix what breaks.
+      Start in staging and with game days before automating in production.
+    rubric:
+      - point: Chaos engineering
+        keywords: [chaos]
+      - point: Hypothesis, blast radius, game days
+        keywords: [hypothes, blast radius, game day]
+    explanation: Netflix's Chaos Monkey popularised the idea.
+    references:
+      - title: Principles of chaos engineering
+        url: https://principlesofchaos.org/
+
+  - id: sre-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Your 30-day SLO is 99.9%. Which alert best balances fast detection with few false pages?
+    writtenPrompt: How do multi-window, multi-burn-rate SLO alerts work?
+    options:
+      - { text: 'Multi-window burn-rate alerts', correct: true }
+      - { text: 'Page whenever a single request fails anywhere in the service' }
+      - { text: 'Page only once the whole monthly error budget is fully used' }
+      - { text: 'Page when the error rate goes above 0.1% for any one minute' }
+    modelAnswer: |
+      Burn rate is how fast the budget is consumed relative to plan. Page on a fast burn (e.g.
+      14.4× over 1 hour, confirmed by a 5-minute window) that would exhaust the budget in about
+      two days, and open a ticket on a slow burn (e.g. 1× to 6× over 6 hours to 3 days). The
+      short window makes alerts reset quickly after recovery.
+    rubric:
+      - point: Burn rate relative to budget
+        keywords: [burn rate, budget, consum]
+      - point: Fast burn pages, slow burn tickets
+        keywords: [fast, slow, page, ticket]
+      - point: Long and short windows
+        keywords: [window, short, long, reset]
+    explanation: This approach comes from the Google SRE workbook.
+    references:
+      - title: Google SRE workbook — Alerting on SLOs
+        url: https://sre.google/workbook/alerting-on-slos/
+
+  - id: sre-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How would you plan capacity for a service expecting three times normal traffic during a
+      big sales event?
+    modelAnswer: |
+      Forecast peak from past events and marketing plans, with headroom (and N+1 for zone loss).
+      Find each component's limits with load tests that mimic real traffic mixes, including
+      dependencies and databases, not just stateless tiers. Pre-scale ahead of time rather than
+      relying on autoscaling reaction speed; check quotas and limits with cloud providers.
+      Prepare degradation levers (disable expensive features, queue non-urgent work, rate limit
+      by priority), freeze risky changes, run a game day, and staff on-call with clear dashboards
+      for the event. Review afterwards to improve the model.
+    rubric:
+      - point: Forecast with headroom and N+1
+        keywords: [forecast, headroom, n+1]
+      - point: Load test whole system incl. dependencies
+        keywords: [load test, dependenc, database, bottleneck]
+      - point: Pre-scale; check quotas
+        keywords: [pre-scale, prescale, quota, limit]
+      - point: Degradation levers, change freeze, staffing
+        keywords: [degrad, freeze, game day, staff]
+    explanation: The database is usually the component that can't scale at the last minute.
+    references:
+      - title: Google SRE book — Software engineering in SRE (capacity planning)
+        url: https://sre.google/sre-book/software-engineering-in-sre/
+
+  - id: sre-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your service depends on five internal services, each with a 99.9% SLO. Product wants your
+      service to offer 99.95%. Is that achievable? How do you approach it?
+    modelAnswer: |
+      If all five are hard dependencies in series, availability is at most about 0.999^5 ≈
+      99.5%, so 99.95% isn't achievable by default. Options: remove hard dependencies on the
+      critical path (caching, async processing, serving stale data, graceful degradation when a
+      dependency is down), add redundancy (replicate across zones or providers so failures
+      don't overlap), negotiate higher SLOs from critical dependencies, or scope the SLO to the
+      critical user journey that uses fewer dependencies. Measure actual dependency reliability
+      (often better than their SLOs, but you can't rely on that). Explain the cost of each extra
+      nine to product and agree on the target with data.
+    rubric:
+      - point: Series availability math (~99.5%)
+        keywords: [0.999, 99.5, series, multiply]
+      - point: Remove hard dependencies (cache, async, degrade)
+        keywords: [cache, async, degrad, stale, critical path]
+      - point: Redundancy or negotiate dependency SLOs
+        keywords: [redundan, negotiat, dependency slo]
+      - point: Scope SLO to journeys; cost conversation
+        keywords: [journey, scope, cost, product]
+    explanation: You can't be more reliable than your hard dependencies without design work.
+    references:
+      - title: Google SRE book — The calculus of service availability
+        url: https://queue.acm.org/detail.cfm?id=3096459

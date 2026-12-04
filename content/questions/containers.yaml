@@ -1,0 +1,281 @@
+topic: containers
+questions:
+  - id: containers-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the main difference between a container and a virtual machine?
+    writtenPrompt: Compare containers and virtual machines.
+    options:
+      - { text: 'Containers share the host kernel', correct: true }
+      - { text: 'Containers always run faster code than the same code on bare metal' }
+      - { text: 'Virtual machines cannot run Linux, only Windows guest operating systems' }
+      - { text: 'Containers each include their own full copy of the operating system kernel' }
+    modelAnswer: |
+      A VM virtualises hardware and runs its own kernel; containers are isolated processes on
+      the host kernel (namespaces and cgroups). Containers start in milliseconds and are small,
+      but isolation is weaker; sandboxes like gVisor or Firecracker microVMs close that gap for
+      untrusted workloads.
+    rubric:
+      - point: Shared kernel vs own kernel
+        keywords: [kernel, share]
+      - point: Lighter, faster startup
+        keywords: [light, fast, start, small]
+      - point: Weaker isolation; microVMs
+        keywords: [isolation, gvisor, firecracker, microvm]
+    explanation: That's why you can't run a Windows container on a Linux kernel natively.
+    references:
+      - title: Docker — What is a container?
+        url: https://www.docker.com/resources/what-container/
+
+  - id: containers-002
+    type: spot_the_bug
+    difficulty: 2
+    prompt: |
+      Every code change makes this image rebuild `npm ci` from scratch, which takes minutes.
+      Which line causes the cache miss?
+    writtenPrompt: How does Docker layer caching work, and how do you order a Dockerfile for it?
+    code:
+      language: dockerfile
+      source: |
+        FROM node:22-slim
+        WORKDIR /app
+        COPY . .
+        RUN npm ci
+        CMD ["node", "server.js"]
+    bugLines: [3]
+    fix:
+      options:
+        - { text: 'Copy package*.json and run npm ci before COPY . .', correct: true }
+        - { text: 'Switch the base image to node:latest so it always caches' }
+        - { text: 'Replace npm ci with npm install, which caches its results' }
+        - { text: 'Add --no-cache to the docker build command every time' }
+    modelAnswer: |
+      Each instruction is a cached layer, invalidated when its inputs change, along with every
+      layer after it. Copying all source first means any code change invalidates the npm ci layer.
+      Copy only the dependency manifests, install, then copy the rest. Add a .dockerignore so
+      node_modules and .git don't enter the context.
+    rubric:
+      - point: Layers cached; invalidation cascades
+        keywords: [layer, cache, invalidat]
+      - point: Copy manifests first, then install
+        keywords: [package.json, manifest, before]
+      - point: .dockerignore
+        keywords: [dockerignore]
+    explanation: BuildKit cache mounts can also keep the npm cache between builds.
+    references:
+      - title: Docker — Optimise cache usage
+        url: https://docs.docker.com/build/cache/optimize/
+
+  - id: containers-003
+    type: multi_choice
+    difficulty: 2
+    prompt: Which practices make container images smaller and safer? Select all that apply.
+    writtenPrompt: What are best practices for building production container images?
+    options:
+      - { text: 'Multi-stage builds that leave build tools behind', correct: true }
+      - { text: 'Slim or distroless base images', correct: true }
+      - { text: 'Running as a non-root user', correct: true }
+      - { text: 'Baking API keys into the image as ENV values' }
+      - { text: 'Always using the :latest tag for base images' }
+    modelAnswer: |
+      Multi-stage builds copy only the built artifact into a minimal base (slim, distroless,
+      or scratch for static binaries), reducing size and attack surface. Run as a non-root
+      USER, pin base images by version or digest, scan images for CVEs, and pass secrets at
+      runtime or via BuildKit secret mounts, never as ENV or files in layers.
+    rubric:
+      - point: Multi-stage builds and minimal base
+        keywords: [multi-stage, distroless, slim, scratch]
+      - point: Non-root user
+        keywords: [non-root, user]
+      - point: Pin versions, scan, no secrets in layers
+        keywords: [pin, digest, scan, secret]
+    explanation: Deleting a secret in a later layer doesn't remove it from earlier layers.
+    references:
+      - title: Docker — Building best practices
+        url: https://docs.docker.com/build/building/best-practices/
+
+  - id: containers-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: data written inside a container's filesystem survives when the container is
+      removed and recreated from the same image.
+    writtenPrompt: How do you persist data in containers?
+    answer: false
+    modelAnswer: |
+      False. The writable layer is discarded with the container. Persist data with volumes
+      (managed by the runtime) or bind mounts, or better, external services (databases, object
+      storage). Treat containers as disposable and stateless where possible.
+    rubric:
+      - point: Writable layer is ephemeral
+        keywords: [writable layer, ephemeral, discard]
+      - point: Volumes / bind mounts
+        keywords: [volume, bind mount]
+      - point: Stateless design
+        keywords: [stateless, disposable, external]
+    explanation: In Kubernetes the equivalent is a PersistentVolumeClaim.
+    references:
+      - title: Docker — Volumes
+        url: https://docs.docker.com/engine/storage/volumes/
+
+  - id: containers-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A container's app ignores Ctrl+C and `docker stop` takes 10 seconds every time. The
+      Dockerfile ends with `CMD npm start`. What is the most likely cause?
+    writtenPrompt: Why might a containerised app not receive SIGTERM, and how do you fix it?
+    options:
+      - { text: 'The shell form wraps the app, so signals miss it', correct: true }
+      - { text: 'Docker never sends any signals to processes running in containers' }
+      - { text: 'Node.js applications are unable to handle any signals at all' }
+      - { text: 'Docker always waits ten seconds regardless of how the app behaves' }
+    modelAnswer: |
+      Shell-form CMD runs `/bin/sh -c`, and npm also spawns a child; PID 1 may not forward
+      SIGTERM, so Docker kills after the timeout. Use exec form (`CMD ["node", "server.js"]`),
+      run the binary directly, use an init like tini (`--init`) to forward signals and reap
+      zombies, and handle SIGTERM in the app for graceful shutdown.
+    rubric:
+      - point: Shell form / npm wrapper doesn't forward signals
+        keywords: [shell form, sh -c, npm, forward]
+      - point: Exec form / tini
+        keywords: [exec form, tini, init]
+      - point: Handle SIGTERM gracefully
+        keywords: [sigterm, graceful]
+    explanation: PID 1 also has special signal semantics; it ignores signals without handlers.
+    references:
+      - title: Docker — CMD instruction
+        url: https://docs.docker.com/reference/dockerfile/#cmd
+
+  - id: containers-006
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Referencing an image by its ____ (like `@sha256:...`) instead of a tag guarantees the exact
+      same image every time.
+    accepted: [digest]
+    modelAnswer: |
+      A digest is a content hash; tags are mutable pointers that can move. Pin by digest in
+      production manifests, with a tool like Renovate updating them, and sign images (Sigstore
+      cosign) so you can verify where they came from.
+    rubric:
+      - point: Digest
+        keywords: [digest, sha256]
+      - point: Tags are mutable; signing
+        keywords: [mutable, tag, cosign, sign]
+    explanation: Supply-chain attacks have abused moved tags.
+    references:
+      - title: Docker — Image digests
+        url: https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier
+
+  - id: containers-007
+    type: matching
+    difficulty: 3
+    prompt: Match each container-ecosystem piece to its role.
+    writtenPrompt: Explain the roles of OCI images, container runtimes, registries and Compose.
+    pairs:
+      - { left: OCI image, right: Standard format for layered filesystem plus config }
+      - { left: containerd / runc, right: Runtime that actually starts containers }
+      - { left: Registry, right: Stores and serves images by name and digest }
+      - { left: Docker Compose, right: Runs a multi-container app on one host }
+    modelAnswer: |
+      Images follow the OCI spec, so any compliant tool can build (Docker, Buildah, kaniko) and
+      run them (containerd, CRI-O, Podman). runc is the low-level runtime that sets up
+      namespaces and cgroups. Registries (Docker Hub, ECR, GHCR) host images. Compose describes
+      local multi-container setups; Kubernetes handles clusters.
+    rubric:
+      - point: OCI image standard
+        keywords: [oci, image, layer]
+      - point: Runtimes (containerd, runc)
+        keywords: [containerd, runc, cri-o, runtime]
+      - point: Registry and Compose roles
+        keywords: [registry, compose]
+    explanation: Kubernetes removed dockershim in 1.24 but still runs Docker-built images.
+    references:
+      - title: Open Container Initiative
+        url: https://opencontainers.org/
+
+  - id: containers-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A JVM app in a container with a 1 GiB memory limit keeps getting OOM-killed, though the
+      heap is set to `-Xmx1g`. Why?
+    writtenPrompt: Why do JVM or other runtime apps get OOM-killed in containers, and how do you size them?
+    options:
+      - { text: 'Non-heap memory pushes total usage over the limit', correct: true }
+      - { text: 'The JVM ignores -Xmx completely whenever it runs in a container' }
+      - { text: 'Docker reserves half of the memory limit for its own processes' }
+      - { text: 'Containers can only use memory in multiples of two gigabytes' }
+    modelAnswer: |
+      The process uses heap plus metaspace, thread stacks, code cache, direct buffers and GC
+      overhead, so a 1 GiB heap in a 1 GiB limit overflows. Leave headroom: use
+      `-XX:MaxRAMPercentage` (around 75%) so the JVM sizes itself to the cgroup limit, and
+      monitor RSS against the limit. The same applies to Node's --max-old-space-size and others.
+    rubric:
+      - point: Non-heap memory (metaspace, stacks, buffers)
+        keywords: [non-heap, metaspace, stack, direct buffer, native]
+      - point: Leave headroom / MaxRAMPercentage
+        keywords: [headroom, maxrampercentage, percent]
+      - point: Monitor RSS vs limit
+        keywords: [rss, monitor, limit]
+    explanation: Modern JVMs are container-aware; old ones read host memory instead.
+    references:
+      - title: Oracle — JVM container support
+        url: https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html
+
+  - id: containers-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How would you secure the container supply chain from source code to a running container?
+    modelAnswer: |
+      Build in CI from reviewed code with pinned, minimal base images; scan dependencies and
+      images for vulnerabilities (Trivy, Grype) and fail on critical ones; generate an SBOM;
+      sign images and attest provenance (Sigstore cosign, SLSA); push to a private registry with
+      access control. At deploy, admission control (Kyverno, OPA Gatekeeper, Binary
+      Authorization) only allows signed images from trusted registries by digest. At runtime,
+      run as non-root with read-only filesystems, dropped capabilities and seccomp, and monitor
+      with tools like Falco. Rebuild regularly to pick up patches.
+    rubric:
+      - point: Pinned minimal bases; scanning
+        keywords: [pin, scan, trivy, grype, vulnerab]
+      - point: SBOM, signing, provenance
+        keywords: [sbom, sign, cosign, slsa, provenance]
+      - point: Admission control verifies at deploy
+        keywords: [admission, kyverno, gatekeeper, policy]
+      - point: Runtime hardening and monitoring
+        keywords: [non-root, read-only, capabilit, seccomp, falco]
+    explanation: SLSA levels give a shared vocabulary for build integrity.
+    references:
+      - title: SLSA — Supply-chain Levels for Software Artifacts
+        url: https://slsa.dev/
+
+  - id: containers-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your platform must run untrusted customer code in containers. Is a standard container
+      enough isolation? What would you use and why?
+    modelAnswer: |
+      No. Standard containers share the host kernel, so a kernel exploit or misconfiguration
+      (privileged mode, mounted Docker socket, extra capabilities) can escape to the host and
+      other tenants. Add stronger boundaries: gVisor (a user-space kernel intercepting
+      syscalls) or microVMs like Firecracker or Kata Containers (a lightweight VM per workload
+      with its own kernel). Combine with user namespaces (root inside isn't root outside),
+      strict seccomp, no privileged containers, network policies isolating tenants, resource
+      limits against noisy neighbours, and separate node pools per trust level. Trade-offs are
+      startup time, syscall overhead and compatibility.
+    rubric:
+      - point: Shared kernel is the weak point
+        keywords: [shared kernel, escape, exploit]
+      - point: gVisor / Firecracker / Kata
+        keywords: [gvisor, firecracker, kata, microvm]
+      - point: User namespaces, seccomp, no privileged
+        keywords: [user namespace, seccomp, privileged]
+      - point: Network/resource isolation; trade-offs
+        keywords: [network polic, limit, node pool, overhead, trade-off]
+    explanation: AWS Lambda and Fargate run on Firecracker microVMs for this reason.
+    references:
+      - title: gVisor documentation
+        url: https://gvisor.dev/docs/
