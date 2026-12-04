@@ -1,0 +1,280 @@
+topic: test-automation
+questions:
+  - id: test-automation-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A UI test clicks a button and immediately checks for a message, failing randomly. What is
+      the most likely cause?
+    writtenPrompt: Why are UI tests flaky with fixed timing, and how do you wait correctly?
+    options:
+      - { text: 'It checks before the async update has finished', correct: true }
+      - { text: 'The browser in use is too old to run any automated tests at all' }
+      - { text: 'The button has the wrong colour, so the click does not register' }
+      - { text: 'The test runner always runs each test in a random browser size' }
+    modelAnswer: |
+      The UI updates asynchronously after network calls or animations. Use auto-waiting
+      assertions that retry until the condition holds (Playwright's `expect(locator).toBeVisible()`,
+      Cypress retries), or wait for specific events. Avoid fixed sleeps: they are slow and still
+      flaky.
+    rubric:
+      - point: Async update race
+        keywords: [async, race, before, timing]
+      - point: Auto-waiting / retrying assertions
+        keywords: [auto-wait, retry, expect, wait for]
+      - point: Avoid fixed sleeps
+        keywords: [sleep, fixed]
+    explanation: Fixed sleeps are the top cause of slow and flaky suites.
+    references:
+      - title: Playwright — Auto-waiting
+        url: https://playwright.dev/docs/actionability
+
+  - id: test-automation-002
+    type: single_choice
+    difficulty: 1
+    prompt: Which selector is the most robust for an automated UI test?
+    writtenPrompt: How do you choose robust selectors for UI tests?
+    options:
+      - { text: "getByRole('button', { name: 'Submit' })", correct: true }
+      - { text: "'div > div:nth-child(3) > span.btn-x7f2a'" }
+      - { text: "'//html/body/div[2]/form/div[4]/button'" }
+      - { text: "'.css-1q2w3e4 .MuiButton-root-492'" }
+    modelAnswer: |
+      Select elements as users see them: role and accessible name, label, or text. These survive
+      styling and layout changes and also check accessibility. Use test IDs where no good
+      user-facing handle exists. Avoid generated class names and deep CSS/XPath paths.
+    rubric:
+      - point: Role / accessible name / label
+        keywords: [role, accessible name, label, text]
+      - point: Test IDs as fallback
+        keywords: [test id, data-testid]
+      - point: Avoid brittle CSS / XPath
+        keywords: [brittle, xpath, class, css]
+    explanation: Testing Library's query priority popularised this approach.
+    references:
+      - title: Testing Library — Which query should I use?
+        url: https://testing-library.com/docs/queries/about/#priority
+
+  - id: test-automation-003
+    type: matching
+    difficulty: 2
+    prompt: Match each pattern or tool type to its purpose in test automation.
+    writtenPrompt: Explain the page object pattern, test data builders, fixtures and contract tests.
+    pairs:
+      - { left: Page object, right: Hides UI details behind methods like login(user) }
+      - { left: Test data builder, right: Creates valid objects with only relevant fields set }
+      - { left: Fixture, right: Shared setup and teardown, such as a seeded database }
+      - { left: Contract test, right: Checks a provider still meets what consumers expect }
+    modelAnswer: |
+      Page objects keep tests readable and localise selector changes. Builders avoid huge
+      setup blocks and make each test's important data obvious. Fixtures manage setup and
+      isolation. Consumer-driven contract tests (Pact) catch API breaks without full
+      end-to-end environments.
+    rubric:
+      - point: Page objects localise UI changes
+        keywords: [page object, selector, readab]
+      - point: Builders and fixtures
+        keywords: [builder, fixture, setup]
+      - point: Contract tests (Pact)
+        keywords: [contract, pact, consumer]
+    explanation: Good tests read like specifications.
+    references:
+      - title: Martin Fowler — Page object
+        url: https://martinfowler.com/bliki/PageObject.html
+
+  - id: test-automation-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: end-to-end tests should share one user account and run in a fixed order so
+      later tests can reuse earlier tests' data.
+    writtenPrompt: Why should automated tests be independent of each other?
+    answer: false
+    modelAnswer: |
+      False. Order-dependent tests fail in confusing cascades, can't run in parallel and can't
+      be rerun alone. Each test should create (or be given) its own data, ideally via API
+      calls, and clean up or use isolated namespaces. That enables parallelism and reliable
+      reruns.
+    rubric:
+      - point: Shared state causes cascades
+        keywords: [shared, cascade, order]
+      - point: Each test creates own data (via API)
+        keywords: [own data, api, isolat]
+      - point: Enables parallel and single runs
+        keywords: [parallel, rerun, alone]
+    explanation: Setting up data through the API is much faster than through the UI.
+    references:
+      - title: Playwright — Best practices
+        url: https://playwright.dev/docs/best-practices
+
+  - id: test-automation-005
+    type: multi_choice
+    difficulty: 3
+    prompt: A 2-hour E2E suite blocks every merge. Which changes help? Select all that apply.
+    writtenPrompt: How do you speed up a slow automated test suite?
+    options:
+      - { text: 'Shard tests across parallel machines', correct: true }
+      - { text: 'Push most cases down to unit or API tests', correct: true }
+      - { text: 'Log in via API and reuse auth state', correct: true }
+      - { text: 'Add more fixed sleeps to reduce flakiness' }
+      - { text: 'Run the full suite twice to confirm results' }
+    modelAnswer: |
+      Parallelise and shard; move logic checks to faster layers and keep a few critical E2E
+      journeys; set up state through APIs and reuse authentication; run only affected tests on
+      pull requests with the full suite on main or nightly; quarantine flaky tests with owners.
+    rubric:
+      - point: Parallelise / shard
+        keywords: [parallel, shard]
+      - point: Push down the pyramid
+        keywords: [unit, api, pyramid, lower level]
+      - point: API setup, auth reuse, selective runs
+        keywords: [api, auth, storage state, affected, selective]
+    explanation: Fast feedback matters more than exhaustive coverage on every PR.
+    references:
+      - title: Playwright — Sharding
+        url: https://playwright.dev/docs/test-sharding
+
+  - id: test-automation-006
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Comparing screenshots of the UI against approved baseline images to catch unintended
+      visual changes is called visual ____ testing.
+    accepted: [regression]
+    modelAnswer: |
+      Visual regression testing (Playwright `toHaveScreenshot`, Percy, Chromatic). Stabilise
+      it with fixed fonts, viewport and data, disabled animations, masks for dynamic regions,
+      and a tolerance threshold; review diffs as part of PRs.
+    rubric:
+      - point: Visual regression
+        keywords: [regression]
+      - point: Stabilise (fonts, masks, threshold)
+        keywords: [font, mask, threshold, animation]
+    explanation: Run visual tests in a container so rendering is consistent.
+    references:
+      - title: Playwright — Visual comparisons
+        url: https://playwright.dev/docs/test-snapshots
+
+  - id: test-automation-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Ten percent of CI runs fail on random tests that pass on rerun. Developers have started
+      ignoring red builds. What is the best plan?
+    writtenPrompt: How do you deal with flaky tests across a team?
+    options:
+      - { text: 'Track flake rates; quarantine and fix with owners', correct: true }
+      - { text: 'Retry every failing test up to ten times and accept anything green' }
+      - { text: 'Delete every test that has ever failed at least once in the past' }
+      - { text: 'Tell developers to always rerun CI until the build is finally green' }
+    modelAnswer: |
+      Measure flakiness per test, quarantine the flaky ones (still run, not blocking) with an
+      owner and deadline, fix root causes (timing, shared data, order dependence, external
+      services), and make a green build mean something again. Limited retries with reporting
+      can help, but silent retries hide real bugs.
+    rubric:
+      - point: Measure flakiness per test
+        keywords: [measure, track, rate]
+      - point: Quarantine with owners
+        keywords: [quarantine, owner]
+      - point: Fix root causes; careful with retries
+        keywords: [root cause, timing, shared, retry]
+    explanation: A suite nobody trusts has no value.
+    references:
+      - title: Google Testing Blog — Flaky tests at Google
+        url: https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html
+
+  - id: test-automation-008
+    type: spot_the_bug
+    difficulty: 4
+    prompt: |
+      This API test passes in CI but sometimes fails when developers run tests in parallel
+      locally. Which line causes it?
+    writtenPrompt: How do you avoid test data collisions when tests run in parallel?
+    code:
+      language: typescript
+      source: |
+        test('creates a user', async ({ request }) => {
+          const email = 'test@example.com';
+          const res = await request.post('/api/users', { data: { email } });
+          expect(res.status()).toBe(201);
+        });
+    bugLines: [2]
+    fix:
+      options:
+        - { text: 'Generate a unique email per test run', correct: true }
+        - { text: 'Add a sleep before the post so the earlier run has finished' }
+        - { text: 'Expect status 409 in addition to 201 so both outcomes pass' }
+        - { text: 'Run every test in the project serially with a single worker' }
+    modelAnswer: |
+      Two workers create the same email, so one gets a duplicate error. Generate unique data
+      per test (UUIDs, worker index, timestamps), or isolate each worker's data (separate
+      tenants or schemas). Accepting 409 would hide real bugs.
+    rubric:
+      - point: Hard-coded data collides in parallel
+        keywords: [collid, duplicate, parallel, hard-coded]
+      - point: Unique data per test
+        keywords: [unique, uuid, random, worker]
+      - point: Isolation per worker
+        keywords: [isolat, tenant, schema]
+    explanation: Unique data also makes failures easier to trace in logs.
+    references:
+      - title: Playwright — Parallelism
+        url: https://playwright.dev/docs/test-parallel
+
+  - id: test-automation-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design a test automation framework for a web product with a React frontend and a REST API,
+      for a team of 15 developers and 2 SDETs.
+    modelAnswer: |
+      Developers own unit and component tests next to the code. API tests (the bulk of
+      integration coverage) run against a deployed environment or containers, with
+      contract tests between frontend and backend. A small Playwright E2E suite covers critical
+      journeys with role-based selectors, fixtures, API-based setup and page objects. Run in
+      CI with sharding; fast suites on PRs, broader on main/nightly. Ephemeral environments per
+      PR if possible. Reporting with traces and screenshots on failure, flake tracking, and
+      ownership by feature team. SDETs build the framework, coach and review rather than
+      writing all tests.
+    rubric:
+      - point: Layered strategy (unit, API, contract, E2E)
+        keywords: [unit, api, contract, e2e, layer]
+      - point: Tooling patterns (fixtures, page objects, API setup)
+        keywords: [fixture, page object, api setup, playwright]
+      - point: CI integration, sharding, environments
+        keywords: [ci, shard, ephemeral, environment]
+      - point: Reporting, flake tracking, ownership; SDETs enable
+        keywords: [report, trace, flak, owner, coach]
+    explanation: Test ownership by developers scales; a separate QA gate doesn't.
+    references:
+      - title: Martin Fowler — The practical test pyramid
+        url: https://martinfowler.com/articles/practical-test-pyramid.html
+
+  - id: test-automation-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Leadership asks "Is our test automation worth what it costs?" How would you measure and
+      answer that?
+    modelAnswer: |
+      Tie automation to outcomes: escaped defects and their severity (bugs found in
+      production vs before), change failure rate, lead time and deploy frequency (automation
+      should enable faster delivery), time to feedback on PRs, flaky failure rate and time spent
+      maintaining tests, and manual regression time saved. Map coverage to risk (critical
+      journeys and areas with past incidents), and mutation testing to check test quality.
+      Present trends and costs (CI minutes, maintenance hours) next to benefits, and recommend
+      changes: delete low-value tests, add tests where incidents happen.
+    rubric:
+      - point: Escaped defects and change failure rate
+        keywords: [escaped, defect, change failure]
+      - point: Delivery speed and feedback time
+        keywords: [lead time, deploy frequency, feedback]
+      - point: Costs (flakiness, maintenance, CI)
+        keywords: [flak, maintenance, ci minutes, cost]
+      - point: Risk-based coverage; mutation testing; recommendations
+        keywords: [risk, mutation, recommend, delete]
+    explanation: Coverage percentage alone says little about value.
+    references:
+      - title: DORA — Test automation capability
+        url: https://dora.dev/capabilities/test-automation/

@@ -1,0 +1,272 @@
+topic: qa-strategy
+questions:
+  - id: qa-strategy-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A bug report says "checkout is broken". What is the most important thing to add to make it
+      useful?
+    writtenPrompt: What makes a good bug report?
+    options:
+      - { text: 'Steps to reproduce, expected and actual results', correct: true }
+      - { text: 'The name of the developer who probably wrote the broken code' }
+      - { text: 'A note that the bug is urgent, written in capital letters' }
+      - { text: 'A link to the home page of the website where it went wrong' }
+    modelAnswer: |
+      A clear title, exact steps to reproduce, expected vs actual behaviour, environment
+      (browser, app version, account type), evidence (screenshots, logs, request IDs), and
+      severity/impact. Minimal reproduction steps save developers hours.
+    rubric:
+      - point: Steps to reproduce
+        keywords: [steps, reproduc]
+      - point: Expected vs actual
+        keywords: [expected, actual]
+      - point: Environment, evidence, severity
+        keywords: [environment, version, screenshot, log, severity]
+    explanation: Unreproducible bug reports often get closed without a fix.
+    references:
+      - title: Mozilla — Bug writing guidelines
+        url: https://bugzilla.mozilla.org/page.cgi?id=bug-writing.html
+
+  - id: qa-strategy-002
+    type: matching
+    difficulty: 1
+    prompt: Match each testing approach to its description.
+    writtenPrompt: Explain exploratory, regression, smoke and acceptance testing.
+    pairs:
+      - { left: Exploratory testing, right: Simultaneous learning, test design and execution }
+      - { left: Regression testing, right: Checking existing behaviour still works after changes }
+      - { left: Smoke testing, right: A quick check that the build's main functions work at all }
+      - { left: Acceptance testing, right: Confirming the feature meets agreed requirements }
+    modelAnswer: |
+      Automated regression and smoke tests catch known risks quickly; exploratory testing
+      uses human judgement to find unknown ones (time-boxed sessions with charters);
+      acceptance criteria define done and often become automated tests.
+    rubric:
+      - point: Exploratory for unknowns
+        keywords: [exploratory, charter, unknown]
+      - point: Regression and smoke
+        keywords: [regression, smoke]
+      - point: Acceptance criteria
+        keywords: [acceptance, criteria, requirement]
+    explanation: Automation and exploration complement each other.
+    references:
+      - title: Ministry of Testing — Exploratory testing
+        url: https://www.ministryoftesting.com/articles/exploratory-testing-an-introduction
+
+  - id: qa-strategy-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      You have two days to test a release and can't test everything. How should you decide what
+      to test?
+    writtenPrompt: What is risk-based testing?
+    options:
+      - { text: 'By risk: likelihood and impact of failure', correct: true }
+      - { text: 'Alphabetically by feature name, starting at the top of the list' }
+      - { text: 'Only the features that are the easiest to test in the time given' }
+      - { text: 'Whatever the last release tested, in exactly the same order again' }
+    modelAnswer: |
+      Risk-based testing ranks areas by likelihood of failure (complex code, recent changes, past
+      bugs) and impact (money, safety, many users, data loss), then spends effort accordingly.
+      Make the remaining risk explicit to stakeholders so they decide whether to ship.
+    rubric:
+      - point: Likelihood × impact
+        keywords: [likelihood, impact, risk]
+      - point: Signals (changes, complexity, bug history)
+        keywords: [change, complex, history, past bugs]
+      - point: Communicate residual risk
+        keywords: [communicat, residual, stakeholder]
+    explanation: Testing is information for a decision, not a guarantee.
+    references:
+      - title: ISTQB — Risk-based testing (glossary)
+        url: https://glossary.istqb.org/en_US/term/risk-based-testing
+
+  - id: qa-strategy-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: "shift-left testing" means moving testing activities earlier in
+      development, such as reviewing requirements and testing during coding.
+    writtenPrompt: What does shift-left testing mean in practice?
+    answer: true
+    modelAnswer: |
+      True. Defects are cheapest to fix early. Shift-left means QA joins refinement to question
+      requirements and define acceptance criteria, developers write tests with the code, and
+      automated checks run on every commit. Shift-right complements it with production
+      monitoring, canaries and feature flags.
+    rubric:
+      - point: Testing earlier
+        keywords: [earlier, early, requirement]
+      - point: Cheaper fixes
+        keywords: [cheap, cost]
+      - point: Shift-right complements
+        keywords: [shift-right, production, monitor, canary]
+    explanation: A question in refinement can prevent a week of rework.
+    references:
+      - title: Wikipedia — Shift-left testing
+        url: https://en.wikipedia.org/wiki/Shift-left_testing
+
+  - id: qa-strategy-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which belong in a team's definition of done for a feature? Select all that apply.
+    writtenPrompt: What does a good definition of done include from a quality perspective?
+    options:
+      - { text: 'Acceptance criteria verified', correct: true }
+      - { text: 'Automated tests added and passing in CI', correct: true }
+      - { text: 'Monitoring and feature flag in place for risky changes', correct: true }
+      - { text: 'Code merged without any review to save time' }
+      - { text: 'QA will check it later in the next sprint' }
+    modelAnswer: |
+      Done means shippable: acceptance criteria met, code reviewed, automated tests at the right
+      levels, accessibility and security checks for relevant changes, documentation updated,
+      and observability plus a rollback path for risky features. Deferring testing to a later
+      sprint creates hidden debt.
+    rubric:
+      - point: Acceptance criteria and review
+        keywords: [acceptance, review]
+      - point: Automated tests in CI
+        keywords: [automated, test, ci]
+      - point: Observability, flags, non-functional checks
+        keywords: [monitor, flag, accessibility, security, rollback]
+    explanation: '"Done but not tested" is not done.'
+    references:
+      - title: Scrum Guide — Definition of done
+        url: https://scrumguides.org/scrum-guide.html#commitment-definition-of-done
+
+  - id: qa-strategy-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A team has one QA engineer for eight developers. Every sprint ends with a testing
+      bottleneck. What is the best structural change?
+    writtenPrompt: How should QA work in an agile team without becoming a bottleneck?
+    options:
+      - { text: 'Make quality whole-team; QA coaches and pairs', correct: true }
+      - { text: 'Hire seven more QA engineers so there is one for each developer' }
+      - { text: 'Skip testing in alternate sprints to give the QA engineer a break' }
+      - { text: 'Let developers merge and release features without any testing' }
+    modelAnswer: |
+      Make developers responsible for testing their work, with QA as a quality coach: defining
+      test strategy, pairing on test design, reviewing tests, building tooling, and
+      exploratory testing of risky areas. Limit work in progress so features finish and get
+      tested continuously rather than all at sprint end.
+    rubric:
+      - point: Whole-team quality ownership
+        keywords: [whole team, developers, ownership]
+      - point: QA as coach/enabler
+        keywords: [coach, pair, enabl, strategy]
+      - point: Limit WIP; continuous testing
+        keywords: [wip, continuous, limit]
+    explanation: Quality can't be tested in at the end.
+    references:
+      - title: Lisa Crispin and Janet Gregory — Agile testing
+        url: https://agiletester.ca/
+
+  - id: qa-strategy-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Defects found by users in production rather than before release are called ____ defects.
+    accepted: [escaped]
+    modelAnswer: |
+      Escaped defects. Tracking them by severity and the phase where they could have been caught
+      shows where the test strategy has gaps; each serious escape should lead to a new test or
+      check.
+    rubric:
+      - point: Escaped defects
+        keywords: [escaped]
+      - point: Analyse to find gaps
+        keywords: [gap, severity, analys, root cause]
+    explanation: Escape rate is a key quality metric.
+    references:
+      - title: Atlassian — Software testing metrics
+        url: https://www.atlassian.com/devops/devops-tools/test-automation
+
+  - id: qa-strategy-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A bank's mobile app needs testing on many devices and OS versions. You can't buy every
+      phone. What is the best approach?
+    writtenPrompt: How do you plan device and browser coverage for testing?
+    options:
+      - { text: 'Choose a device matrix from usage analytics', correct: true }
+      - { text: 'Test only on the newest flagship phone that the team has bought' }
+      - { text: 'Test on every device ever released, no matter how few people use them' }
+      - { text: 'Ask the customers to report any problems that they find after release' }
+    modelAnswer: |
+      Use analytics to cover the devices, OS versions and screen sizes that most users have,
+      plus risk-based edge cases (oldest supported OS, small screens, low memory). Run
+      automated tests on emulators and a device cloud (BrowserStack, Firebase Test Lab),
+      keep a few physical devices for manual checks, and update the matrix regularly.
+    rubric:
+      - point: Matrix from usage analytics
+        keywords: [analytics, usage, matrix, market share]
+      - point: Edge cases (old OS, low-end)
+        keywords: [oldest, low-end, edge, small screen]
+      - point: Device clouds and emulators
+        keywords: [device cloud, browserstack, test lab, emulator]
+    explanation: Low-end Android devices reveal performance problems flagships hide.
+    references:
+      - title: Firebase Test Lab
+        url: https://firebase.google.com/docs/test-lab
+
+  - id: qa-strategy-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      You're asked to write a test strategy for a new payments feature. What does it cover?
+    modelAnswer: |
+      Scope and risks (money movement, double charges, fraud, compliance like PCI DSS); test
+      levels and who owns them (unit for calculations and edge cases like rounding and
+      currencies, integration with the payment provider's sandbox, contract tests, E2E for
+      key journeys); idempotency, retries and failure modes (timeouts, provider errors,
+      partial failures); security and data protection testing; performance at peak load;
+      reconciliation checks; environments and test data (sandbox cards); release approach
+      (feature flags, staged rollout, monitoring of payment success rates); entry/exit
+      criteria and reporting.
+    rubric:
+      - point: Risks specific to payments and compliance
+        keywords: [risk, double charge, fraud, pci, compliance]
+      - point: Test levels and ownership
+        keywords: [unit, integration, contract, e2e, owner]
+      - point: Failure modes, idempotency, reconciliation
+        keywords: [idempoten, timeout, failure, reconcil]
+      - point: Environments, release and monitoring
+        keywords: [sandbox, environment, flag, rollout, monitor]
+    explanation: A test strategy is a risk plan, not a list of test cases.
+    references:
+      - title: Ministry of Testing — Test strategy
+        url: https://www.ministryoftesting.com/articles/what-is-a-test-strategy
+
+  - id: qa-strategy-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A company releases monthly with a two-week manual regression phase and wants to deploy
+      daily. As head of QA, how do you get there?
+    modelAnswer: |
+      Analyse the manual regression suite: which cases catch bugs, which are redundant, and
+      which risks they cover. Automate high-value checks at the lowest practical level (unit,
+      API) and keep a small E2E set; delete low-value cases. Embed testing in teams (whole-team
+      quality, shift-left). Build CI/CD with fast reliable pipelines; add production safety
+      nets: feature flags, canary releases, monitoring and quick rollback, so not every risk
+      must be caught before release. Shorten release cycles stepwise (monthly → weekly → daily),
+      measuring escaped defects, change failure rate and lead time to show quality holds.
+      Retrain manual testers toward exploratory testing and automation. Manage change with
+      stakeholders.
+    rubric:
+      - point: Analyse and prune the manual suite
+        keywords: [analys, prune, redundant, delete, value]
+      - point: Automate at low levels; whole-team quality
+        keywords: [automat, unit, api, whole team, shift-left]
+      - point: Production safety nets (flags, canary, rollback)
+        keywords: [flag, canary, rollback, monitor]
+      - point: Stepwise change with metrics and people plan
+        keywords: [stepwise, gradual, metric, change failure, retrain]
+    explanation: Frequent small releases are less risky than big ones, which is the core argument.
+    references:
+      - title: DORA — Continuous delivery capability
+        url: https://dora.dev/capabilities/continuous-delivery/
