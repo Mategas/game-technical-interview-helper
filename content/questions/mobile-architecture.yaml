@@ -1,0 +1,285 @@
+topic: mobile-architecture
+questions:
+  - id: mobile-architecture-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Version 3.2 of your app has a bad bug. Unlike a website, why can't you just deploy a fix and
+      have every user on it in minutes?
+    writtenPrompt: How is releasing mobile apps different from releasing web apps?
+    options:
+      - { text: 'Releases go through app store review and users update when they choose', correct: true }
+      - { text: 'Mobile apps are compiled, so changes can only ship once a year' }
+      - { text: 'Phones cannot download updates over mobile networks at all' }
+      - { text: 'App stores only accept one release per app every month' }
+    modelAnswer: |
+      Builds go through store review (hours to days), roll out gradually, and many users stay
+      on old versions for months. So you must support several versions of the app against
+      your API, ship risky features behind remote flags, use staged rollouts, and have a forced
+      or soft update mechanism for critical fixes.
+    rubric:
+      - point: Store review and user-controlled updates
+        keywords: [review, store, update, old version]
+      - point: Support multiple app versions
+        keywords: [multiple versions, backward, compatib]
+      - point: Remote flags, staged rollouts, forced update
+        keywords: [flag, staged, phased, forced update, minimum version]
+    explanation: Your API must stay compatible with apps you shipped a year ago.
+    references:
+      - title: Apple — Release a version update in phases
+        url: https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases
+
+  - id: mobile-architecture-002
+    type: matching
+    difficulty: 2
+    prompt: Match each mobile UI architecture to its idea.
+    writtenPrompt: Compare MVC, MVVM, MVI and unidirectional architectures on mobile.
+    pairs:
+      - { left: MVC, right: Controllers mediate between views and models, and often grow huge }
+      - { left: MVVM, right: A view model exposes observable state that the view binds to }
+      - { left: MVI, right: The view sends intents; a reducer produces a new immutable state }
+      - { left: The Composable Architecture (TCA), right: Reducers, actions and effects composed from small features }
+    modelAnswer: |
+      MVC on iOS tends toward "massive view controllers". MVVM moves presentation logic into
+      testable view models with observable state; it's the default on modern Android and iOS.
+      MVI and TCA add unidirectional flow with one immutable state per screen, which makes
+      behaviour predictable and testable at the cost of boilerplate.
+    rubric:
+      - point: MVC and its problem
+        keywords: [mvc, massive, controller]
+      - point: MVVM observable view model
+        keywords: [mvvm, view model, observ]
+      - point: MVI/TCA unidirectional, immutable state
+        keywords: [mvi, intent, reducer, unidirectional, immutable]
+    explanation: Interviewers care that you can justify the choice, not which one you pick.
+    references:
+      - title: Android — Guide to app architecture (UI layer)
+        url: https://developer.android.com/topic/architecture/ui-layer
+
+  - id: mobile-architecture-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A field-service app must work in basements with no signal and sync later. What is the core
+      design choice?
+    writtenPrompt: What does offline-first mean for a mobile app's architecture?
+    options:
+      - { text: 'The local database is the source of truth; sync runs in the background', correct: true }
+      - { text: 'Show an error screen whenever there is no network and retry every second' }
+      - { text: 'Cache only the last screen as an image so the app looks like it works' }
+      - { text: 'Send every change by SMS when there is no data connection available' }
+    modelAnswer: |
+      Offline-first: the UI reads from and writes to a local database; a sync engine pushes a
+      queue of local changes and pulls server changes when connectivity returns, with retries
+      and conflict resolution. The app is fast and works anywhere; the cost is sync complexity.
+    rubric:
+      - point: Local database as source of truth
+        keywords: [local database, source of truth, local first]
+      - point: Background sync with an outbox/queue
+        keywords: [sync, queue, outbox, background]
+      - point: Conflict resolution
+        keywords: [conflict]
+    explanation: Offline-first also makes the app feel faster online.
+    references:
+      - title: Android — Build an offline-first app
+        url: https://developer.android.com/topic/architecture/data-layer/offline-first
+
+  - id: mobile-architecture-004
+    type: multi_choice
+    difficulty: 3
+    prompt: Which strategies resolve **sync conflicts** when two devices edit the same record offline? Select all that apply.
+    writtenPrompt: How do you resolve conflicts when syncing data edited offline on several devices?
+    options:
+      - { text: 'Last-writer-wins per field, using server-assigned versions', correct: true }
+      - { text: 'CRDTs that merge concurrent changes automatically', correct: true }
+      - { text: 'Detecting the conflict and asking the user to choose', correct: true }
+      - { text: 'Trusting device clocks to decide which edit is newer' }
+      - { text: 'Discarding all offline edits whenever any conflict occurs' }
+    modelAnswer: |
+      Pick per data type: field-level last-writer-wins with version vectors or server sequence
+      numbers is simple; CRDTs (counters, sets, text) merge without conflicts; important data
+      (documents, inventory counts) may need explicit conflict detection and user resolution,
+      or server-side business rules. Device clocks are unreliable.
+    rubric:
+      - point: LWW with versions (per field)
+        keywords: [last-writer-wins, lww, version, field]
+      - point: CRDTs
+        keywords: [crdt, merge]
+      - point: Manual or rule-based resolution; avoid device clocks
+        keywords: [user, manual, rule, clock]
+    explanation: Linear and Figma built their sync on these ideas.
+    references:
+      - title: crdt.tech — Conflict-free replicated data types
+        url: https://crdt.tech/
+
+  - id: mobile-architecture-005
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: an app should rely on push notifications being delivered reliably and in order
+      to keep its data in sync.
+    writtenPrompt: What role should push notifications play in keeping app data in sync?
+    answer: false
+    modelAnswer: |
+      False. APNs and FCM are best-effort: messages can be delayed, collapsed, dropped
+      (device off, battery saver) or arrive out of order. Use pushes as a hint to fetch, and
+      sync from the server on app start and resume. Silent/data pushes are also throttled by
+      the OS.
+    rubric:
+      - point: Push is best-effort (delayed, dropped, collapsed)
+        keywords: [best-effort, dropped, delay, collapse, not guaranteed]
+      - point: Use as a hint; sync on start/resume
+        keywords: [hint, sync, resume, fetch]
+      - point: OS throttling of silent pushes
+        keywords: [throttl, silent, background]
+    explanation: Treat notifications as "something changed", not as the data itself.
+    references:
+      - title: Firebase — FCM message lifetime and delivery
+        url: https://firebase.google.com/docs/cloud-messaging/concept-options
+
+  - id: mobile-architecture-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Product wants to change the home screen layout weekly without app releases. Which approach
+      fits?
+    writtenPrompt: What is server-driven UI and what are its trade-offs?
+    options:
+      - { text: 'Server-driven UI: the server sends a layout of known components', correct: true }
+      - { text: 'Download and run new native code from the server every week' }
+      - { text: 'Embed the whole home screen as a website in a web view always' }
+      - { text: 'Release a new app version every week and force all to update' }
+    modelAnswer: |
+      Server-driven UI: the server returns a description (JSON) of which pre-built native
+      components to show, in what order and with what data. Product can change layouts
+      instantly and run experiments. Trade-offs: only components already in the app can be
+      used, versioning the schema against old app versions, harder debugging and testing.
+      Downloading executable code violates store rules.
+    rubric:
+      - point: Server sends layout of pre-built components
+        keywords: [server-driven, layout, json, component]
+      - point: Instant changes and experiments
+        keywords: [instant, experiment, without release]
+      - point: Limits (known components, versioning, testing); store rules
+        keywords: [version, known component, store rule, testing]
+    explanation: Airbnb, Lyft and Spotify have written about this.
+    references:
+      - title: Airbnb — A deep dive into server-driven UI
+        url: https://medium.com/airbnb-engineering/a-deep-dive-into-airbnbs-server-driven-ui-system-842244c5f5
+
+  - id: mobile-architecture-007
+    type: ordering
+    difficulty: 3
+    prompt: Put the steps of a safe mobile release in order.
+    writtenPrompt: Describe a safe release process for a mobile app.
+    items:
+      - Release candidate passes automated tests and QA
+      - Internal and beta testing (TestFlight / Play testing tracks)
+      - Staged rollout to a small percentage of users
+      - Watch crash-free rate and key metrics
+      - Expand to 100%, or halt and fix
+    modelAnswer: |
+      Automate builds and tests in CI, ship to internal and beta testers, then roll out
+      gradually (1%, 5%, 20%…) while watching crash-free sessions, ANRs and business metrics.
+      Halt the rollout if they drop; risky features stay behind remote flags so they can be
+      turned off without a release.
+    rubric:
+      - point: Tests and beta tracks
+        keywords: [test, beta, testflight, track]
+      - point: Staged rollout with monitoring
+        keywords: [staged, phased, percentage, crash-free]
+      - point: Halt and flags
+        keywords: [halt, flag, kill switch]
+    explanation: Halting a staged rollout is the closest thing mobile has to a rollback.
+    references:
+      - title: Google Play — Release app updates with staged rollouts
+        url: https://support.google.com/googleplay/android-developer/answer/6346149
+
+  - id: mobile-architecture-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Compare building with native (Swift/Kotlin), React Native, Flutter and Kotlin
+      Multiplatform. How would you choose for a new product?
+    modelAnswer: |
+      Native gives the best performance, platform features and look-and-feel, at the cost of
+      two codebases. React Native shares JavaScript/TypeScript logic and UI with native
+      components, good if the team knows React; the new architecture reduced bridge overhead.
+      Flutter renders its own widgets with Dart for very consistent UI across platforms but
+      less native feel and a separate ecosystem. Kotlin Multiplatform shares business logic
+      while keeping native UIs (Compose Multiplatform can share UI too). Decide on team skills,
+      how platform-specific and performance-sensitive the app is, code sharing needs (web too?),
+      and long-term hiring.
+    rubric:
+      - point: Native trade-offs
+        keywords: [native, two codebases, performance]
+      - point: React Native and Flutter trade-offs
+        keywords: [react native, flutter, dart, widget]
+      - point: Kotlin Multiplatform sharing logic
+        keywords: [kotlin multiplatform, kmp, shared logic]
+      - point: Decision criteria (team, performance, platform features)
+        keywords: [team, skills, criteria, hiring, platform-specific]
+    explanation: There is no universally right answer; reasoning is what's graded.
+    references:
+      - title: Kotlin — Multiplatform
+        url: https://kotlinlang.org/docs/multiplatform.html
+
+  - id: mobile-architecture-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Your API needs to remove a field that app version 4.x still reads, and 15% of users are on
+      4.x. What should you do?
+    writtenPrompt: How do you evolve a backend API that old mobile app versions depend on?
+    options:
+      - { text: 'Keep serving the field to old versions and set a minimum version', correct: true }
+      - { text: 'Remove the field now, since users should keep their apps updated' }
+      - { text: 'Return random values in the field so that the old apps still parse it' }
+      - { text: 'Ask the app stores to remove version 4.x from users’ phones' }
+    modelAnswer: |
+      Mobile clients can't be updated on your schedule. Version the API or check the client
+      version header, keep the field for old clients, track usage by app version, and when it's
+      low, enforce a minimum supported version with a soft then hard update prompt. Plan
+      deprecations months ahead.
+    rubric:
+      - point: Old app versions persist
+        keywords: [old version, persist, can't update]
+      - point: Versioning by client version / API version
+        keywords: [version header, api version, client version]
+      - point: Track usage; minimum supported version / forced update
+        keywords: [usage, minimum, forced update, deprecat]
+    explanation: Always send the app version with every request.
+    references:
+      - title: Google — API design guide, compatibility
+        url: https://cloud.google.com/apis/design/compatibility
+
+  - id: mobile-architecture-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design the architecture of a chat app for iOS and Android: sending and receiving messages in
+      real time, offline support, push notifications and media.
+    modelAnswer: |
+      Client: a local database (messages, conversations, an outbox) as source of truth; the UI
+      observes it. Sending writes to the outbox with a client-generated ID (shown as "sending"),
+      then uploads; the server acknowledges and deduplicates by ID. Receiving: a persistent
+      connection (WebSocket/MQTT) while in the foreground, delivering messages with per-
+      conversation sequence numbers; on reconnect, sync from the last seen sequence to fill
+      gaps. Background: push notifications (with encrypted payloads or just a hint) wake the app
+      or show a notification; the app syncs on open. Media: upload directly to object storage
+      via pre-signed URLs with resumable uploads, send a message referencing it, generate
+      thumbnails, and download lazily. Consider end-to-end encryption, read receipts, and
+      battery use.
+    rubric:
+      - point: Local DB + outbox with client IDs (idempotent send)
+        keywords: [local database, outbox, client id, idempot, dedup]
+      - point: Real-time connection plus gap sync by sequence numbers
+        keywords: [websocket, mqtt, sequence, reconnect, sync]
+      - point: Push for background delivery
+        keywords: [push, notification, apns, fcm]
+      - point: Media via direct/resumable uploads; E2EE, battery
+        keywords: [pre-signed, resumable, thumbnail, encryption, battery]
+    explanation: Ordering, deduplication and gap-filling are the core of every chat system.
+    references:
+      - title: Signal — Technical documentation
+        url: https://signal.org/docs/
