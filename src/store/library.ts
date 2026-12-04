@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { get, set as idbSet } from 'idb-keyval';
-import { Pack } from '@/core/schema/pack';
+import { Pack, validatePackLenient } from '@/core/schema/pack';
 
 const STORE_KEY = 'onsite.library';
 
@@ -35,8 +35,10 @@ export const useLibrary = create<LibraryState>((set, getState) => ({
       const entries = raw.flatMap((e) => {
         const entry = e as { pack?: unknown; savedAt?: unknown };
         const parsed = Pack.safeParse(entry.pack);
-        return parsed.success
-          ? [{ pack: parsed.data, savedAt: typeof entry.savedAt === 'string' ? entry.savedAt : '' }]
+        // If a newer rule rejects some of its questions, keep the pack without them.
+        const pack = parsed.success ? parsed.data : validatePackLenient(entry.pack).pack;
+        return pack
+          ? [{ pack, savedAt: typeof entry.savedAt === 'string' ? entry.savedAt : '' }]
           : [];
       });
       set({ entries, loaded: true });
