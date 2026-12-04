@@ -211,6 +211,10 @@ function rules(o: PromptOptions): string {
 - Pitch them at a ${SENIORITY_TEXT[o.seniority]}.
 - Reuse these existing topic ids when they fit: ${topics || '(none)'}. For anything else, create a kebab-case topic id and list it in meta.topics with a name.
 - Mix the types: about 25% open_explain, 20% single_choice, 10% multi_choice, 10% spot_the_bug, 10% scenario, and the rest spread over true_false, diagram_review, ordering, matching and fill_blank.
+- Only use spot_the_bug and code blocks when the subject really involves code, queries, configuration or formulas. If it does not (a sport, a craft, history…), write no spot_the_bug and no code at all: use those slots for scenario, ordering and single_choice instead. Never invent pseudo-code for a subject that has none.
+- In spot_the_bug, every line except bugLines must be correct, and any expected output in a comment must match the fixed code.
+- In diagram_review, the fault must be a step that is IN the diagram, pointed at with faultyNodes. Never ask what is missing from a diagram with faultyNodes: the player can only click steps that are drawn. To ask about a missing step, use options instead.
+- Refer to diagram steps by their labels, never by node ids: the player sees only the labels.
 - Make wrong options plausible and about as long as the right one; don't always make the correct option the longest.
 - Every question needs modelAnswer, rubric (2-5 points with lowercase keywords) and explanation.
 - In mermaid diagrams use "flowchart LR", short node ids (A, B, C) and labels in square brackets without parentheses or quotes inside.
@@ -241,11 +245,11 @@ Name meta.boss after the project.${s.brief ? `\n\n<assignment_brief>\n${s.brief}
     case 'job':
       return `Prepare a candidate for interviews${role}${s.company ? ` at ${s.company}` : ''} based on this job description. Cover the technologies and responsibilities it lists, weighted by how much it emphasises them, plus 2-3 behavioural questions tied to its responsibilities (open_explain, answered with the STAR method). Fill meta.glossary with the domain terms a candidate should know.\n\n<job_description>\n${s.text}\n</job_description>`;
     case 'topic':
-      return `Write interview questions${role} about: ${s.topic}. Go from fundamentals to the tricky details interviewers like to probe, with realistic code and scenarios.${s.details ? `\n\n<focus>\n${s.details}\n</focus>` : ''}`;
+      return `Write interview questions${role} about: ${s.topic}. Go from fundamentals to the tricky details interviewers like to probe, with realistic scenarios, and with code only if the subject involves code. The subject may not be technical: then write the questions an expert in it would ask.${s.details ? `\n\n<focus>\n${s.details}\n</focus>` : ''}`;
   }
 }
 
-const SYSTEM = `You are an experienced technical interviewer and teacher. You write interview practice questions for a quiz game as JSON in the exact format below. Questions must be technically correct, specific and realistic: the kind of thing actually asked in interviews.`;
+const SYSTEM = `You are an experienced interviewer and teacher. You write practice questions for a quiz game as JSON in the exact format below. Questions must be correct, specific and realistic: for a technical subject, the kind of thing actually asked in interviews; for any other subject, what an expert in it would test someone on.`;
 
 /** For a direct AI call: system prompt and user message. */
 export function buildGenerationPrompt(o: PromptOptions): { system: string; prompt: string } {
