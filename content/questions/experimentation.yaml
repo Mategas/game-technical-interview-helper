@@ -1,0 +1,273 @@
+topic: experimentation
+questions:
+  - id: experimentation-001
+    type: single_choice
+    difficulty: 1
+    prompt: Why do A/B tests **randomly** assign users to control and treatment?
+    writtenPrompt: Why is randomisation the key ingredient of an A/B test?
+    options:
+      - { text: 'So the groups differ only by the change, making it causal', correct: true }
+      - { text: 'So each group gets exactly the same number of users in total' }
+      - { text: 'Because it is cheaper than choosing users by hand for each group' }
+      - { text: 'So that the experiment finishes faster than any other design would' }
+    modelAnswer: |
+      Random assignment balances everything else (known and unknown factors) between groups on
+      average, so a difference in outcomes can be attributed to the change. Self-selection or
+      hand-picking introduces confounders.
+    rubric:
+      - point: Balances other factors / confounders
+        keywords: [balance, confound, other factors]
+      - point: Enables causal attribution
+        keywords: [causal, attribut, cause]
+    explanation: Randomisation is what turns a correlation into a causal estimate.
+    references:
+      - title: Kohavi et al. — Trustworthy Online Controlled Experiments
+        url: https://experimentguide.com/
+
+  - id: experimentation-002
+    type: ordering
+    difficulty: 2
+    prompt: Put the steps of running an A/B test in order.
+    writtenPrompt: Walk through how you would design and run an A/B test.
+    items:
+      - State the hypothesis and pick the primary metric and guardrails
+      - Compute the sample size from the minimum detectable effect
+      - Randomise users and run for the planned duration
+      - Check data quality, such as sample ratio mismatch
+      - Analyse the primary metric and decide
+    modelAnswer: |
+      Decide in advance what you are testing and how you'll judge it (one primary metric,
+      guardrails like latency and revenue), size the test for the smallest effect worth
+      detecting, run it for full weeks without peeking, validate the data (SRM, logging), then
+      analyse and decide, including segments only as follow-up hypotheses.
+    rubric:
+      - point: Hypothesis and metrics decided upfront
+        keywords: [hypothesis, primary metric, guardrail]
+      - point: Power/sample size
+        keywords: [sample size, power, minimum detectable]
+      - point: Data checks before analysis
+        keywords: [srm, sample ratio, data quality]
+    explanation: Most bad experiments fail at the design step, not the analysis.
+    references:
+      - title: Kohavi et al. — Trustworthy Online Controlled Experiments
+        url: https://experimentguide.com/
+
+  - id: experimentation-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: checking an A/B test every day and stopping as soon as p < 0.05 keeps the
+      false-positive rate at 5%.
+    writtenPrompt: Why is "peeking" at an A/B test a problem, and how do you avoid it?
+    answer: false
+    modelAnswer: |
+      False. Each look is another chance for noise to cross the threshold, so stopping at the
+      first significant result can push false positives to 20–30%. Fix the sample size in
+      advance and analyse once, or use methods built for continuous monitoring: sequential
+      tests, alpha spending, or always-valid p-values.
+    rubric:
+      - point: Repeated looks inflate false positives
+        keywords: [inflate, multiple looks, false positive, peek]
+      - point: Fixed horizon
+        keywords: [fixed, in advance, sample size]
+      - point: Sequential testing methods
+        keywords: [sequential, alpha spending, always-valid]
+    explanation: Dashboards that show live p-values invite this mistake.
+    references:
+      - title: Evan Miller — How not to run an A/B test
+        url: https://www.evanmiller.org/how-not-to-run-an-ab-test.html
+
+  - id: experimentation-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The test was meant to split 50/50, but control has 50,800 users and treatment 49,200.
+      What does this suggest?
+    writtenPrompt: What is a sample ratio mismatch and what does it mean for an experiment?
+    options:
+      - { text: 'A sample ratio mismatch: assignment or logging is broken', correct: true }
+      - { text: 'Treatment is worse, because users leave before they are counted' }
+      - { text: 'Normal random variation that can be safely ignored at this scale' }
+      - { text: 'The test needs more traffic before the results can be checked' }
+    modelAnswer: |
+      With 100,000 users, a 50,800/49,200 split is extremely unlikely by chance (chi-squared
+      test, p far below 0.001). Something systematically drops or adds users in one arm:
+      redirects, bot filtering, a crash in treatment, caching. Results can't be trusted until
+      the cause is found.
+    rubric:
+      - point: Sample ratio mismatch
+        keywords: [sample ratio, srm, mismatch]
+      - point: Test with chi-squared; not chance
+        keywords: [chi, unlikely, not chance]
+      - point: Results untrustworthy until fixed
+        keywords: [untrust, invalid, find the cause, bug]
+    explanation: SRM checks should run automatically on every experiment.
+    references:
+      - title: Microsoft — Diagnosing sample ratio mismatch
+        url: https://www.microsoft.com/en-us/research/articles/diagnosing-sample-ratio-mismatch-in-a-b-testing/
+
+  - id: experimentation-005
+    type: multi_choice
+    difficulty: 3
+    prompt: What **increases** the sample size an A/B test needs? Select all that apply.
+    writtenPrompt: What factors determine the sample size of an A/B test?
+    options:
+      - { text: 'A smaller minimum detectable effect', correct: true }
+      - { text: 'A noisier (higher-variance) metric', correct: true }
+      - { text: 'Higher power, e.g. 90% instead of 80%', correct: true }
+      - { text: 'A larger effect you want to be able to detect' }
+      - { text: 'Using CUPED to adjust for pre-experiment behaviour' }
+    modelAnswer: |
+      Sample size grows with variance and with 1/MDE² (halving the detectable effect needs 4×
+      the users), and with stricter alpha or higher power. Variance reduction like CUPED
+      (using each user's pre-period metric as a covariate) and less noisy metrics reduce it.
+    rubric:
+      - point: Smaller MDE → more users (quadratic)
+        keywords: [mde, minimum detectable, quadratic, 4x]
+      - point: Variance and power/alpha
+        keywords: [variance, power, alpha]
+      - point: Variance reduction (CUPED)
+        keywords: [cuped, covariate, variance reduction]
+    explanation: Most "inconclusive" tests were underpowered from the start.
+    references:
+      - title: Evan Miller — Sample size calculator
+        url: https://www.evanmiller.org/ab-testing/sample-size.html
+
+  - id: experimentation-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A new home page design lifts engagement by 12% in week one, 5% in week two and 1% in week
+      three. What is the likely explanation?
+    writtenPrompt: What are novelty and primacy effects, and how do you handle them?
+    options:
+      - { text: 'A novelty effect that wears off as users get used to it', correct: true }
+      - { text: 'A sample ratio mismatch that grows a little more each week' }
+      - { text: 'Seasonality, because the test began right after a holiday' }
+      - { text: 'The randomisation unit was wrong from the very first day' }
+    modelAnswer: |
+      Novelty: users click on what's new, then go back to normal. The opposite, primacy or change
+      aversion, makes a change look worse at first. Run longer, look at the effect over time and
+      for new vs existing users (new users have no novelty), and decide on the steady state.
+    rubric:
+      - point: Novelty effect fades
+        keywords: [novelty, wears off, fade]
+      - point: Primacy / change aversion is the opposite
+        keywords: [primacy, change aversion]
+      - point: Run longer; new vs returning users
+        keywords: [longer, over time, new users, returning]
+    explanation: Plot the treatment effect by day; a decaying line is the tell.
+    references:
+      - title: Kohavi et al. — Trustworthy Online Controlled Experiments
+        url: https://experimentguide.com/
+
+  - id: experimentation-007
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      You test a new ranking algorithm in a two-sided marketplace (riders and drivers). Why can a
+      user-level A/B test give a misleading result?
+    writtenPrompt: What is interference between experiment groups, and how do you design around it?
+    options:
+      - { text: 'Groups share supply, so treatment gains can come from control', correct: true }
+      - { text: 'Drivers cannot be randomised because they do not have user IDs' }
+      - { text: 'Marketplaces always need at least a 90/10 split between groups' }
+      - { text: 'The metric is a ratio, so it can never be compared fairly at all' }
+    modelAnswer: |
+      Treatment and control compete for the same drivers: if treatment riders get matched
+      faster, control riders get worse service, so the measured difference overstates the real
+      effect (SUTVA is violated). Randomise at a level where groups don't interact: by city or
+      region (geo experiments), by time slot (switchback tests), or with cluster randomisation,
+      accepting less statistical power.
+    rubric:
+      - point: Interference / shared resources (SUTVA)
+        keywords: [interference, shared, sutva, spillover, compete]
+      - point: Biased estimate
+        keywords: [overstate, bias, mislead]
+      - point: Cluster, geo or switchback designs
+        keywords: [cluster, geo, switchback, region, time slot]
+    explanation: Social networks have the same issue through friends.
+    references:
+      - title: DoorDash — Switchback tests and randomised experimentation
+        url: https://careersatdoordash.com/blog/switchback-tests-and-randomized-experimentation-under-network-effects-at-doordash/
+
+  - id: experimentation-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      An experiment increases sign-ups by 3% (significant) but decreases 30-day revenue per user
+      by 1% (not significant). The PM wants to ship. What do you say?
+    modelAnswer: |
+      Go back to the decision criteria set before the test: what was the primary metric and what
+      guardrails would block a launch? "Not significant" doesn't mean no effect: check the
+      confidence interval on revenue; if it includes a meaningful loss, we're under-powered for
+      the guardrail. Look at mechanism (are we adding low-intent sign-ups?), estimate the net
+      impact on total revenue (more users × slightly lower revenue each), consider a longer or
+      larger test or a holdout after launch, and make the trade-off explicit for the decision.
+    rubric:
+      - point: Pre-registered primary metric and guardrails
+        keywords: [primary, guardrail, pre-regist, criteria]
+      - point: Not significant ≠ no effect; confidence interval/power
+        keywords: [confidence interval, not significant, power, no effect]
+      - point: Mechanism and net impact
+        keywords: [mechanism, low-intent, net, total revenue]
+      - point: Follow-up test or holdout
+        keywords: [holdout, longer, follow-up, larger]
+    explanation: Interviewers want judgement, not a rule.
+    references:
+      - title: Kohavi et al. — Trustworthy Online Controlled Experiments
+        url: https://experimentguide.com/
+
+  - id: experimentation-009
+    type: matching
+    difficulty: 3
+    prompt: Match each metric type to its role in an experiment.
+    writtenPrompt: Explain primary metrics, guardrail metrics, secondary metrics and an overall evaluation criterion.
+    pairs:
+      - { left: Primary metric, right: The one metric the decision is based on }
+      - { left: Guardrail metric, right: Must not get worse, like latency or crash rate }
+      - { left: Secondary metric, right: Helps explain why the primary moved }
+      - { left: Overall evaluation criterion, right: A combined measure aligned with long-term value }
+    modelAnswer: |
+      Pick one primary metric (or an OEC) that reflects long-term value, guardrails that protect
+      the business and user experience, and secondary metrics for diagnosis. Too many
+      decision metrics invite cherry-picking.
+    rubric:
+      - point: Primary for the decision
+        keywords: [primary, decision]
+      - point: Guardrails protect against harm
+        keywords: [guardrail, latency, harm]
+      - point: Secondary for diagnosis; OEC long-term
+        keywords: [secondary, diagnos, oec, long-term]
+    explanation: Clicks are easy to move and often a poor proxy for value.
+    references:
+      - title: Kohavi et al. — Trustworthy Online Controlled Experiments
+        url: https://experimentguide.com/
+
+  - id: experimentation-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You can't run an A/B test (the feature launched to every user in Germany on one date). How
+      would you estimate its causal effect on conversion?
+    modelAnswer: |
+      Use a quasi-experimental method. Difference-in-differences: compare the change in Germany
+      before and after with the change in similar countries over the same period, checking
+      parallel pre-trends. Synthetic control: build a weighted mix of other countries that
+      tracks Germany's pre-launch conversion, and compare after. Interrupted time series or
+      Bayesian structural time series (CausalImpact) with controls for seasonality. State the
+      assumptions (no other German-only change at the same time), run placebo tests (fake
+      launch dates, other countries), and give an interval, not a point estimate.
+    rubric:
+      - point: Difference-in-differences with parallel trends
+        keywords: [difference-in-differences, diff-in-diff, parallel trend]
+      - point: Synthetic control / time series (CausalImpact)
+        keywords: [synthetic control, causalimpact, time series]
+      - point: Assumptions and placebo tests
+        keywords: [assumption, placebo, confound]
+      - point: Uncertainty interval
+        keywords: [interval, uncertainty]
+    explanation: Knowing when you can't randomise, and what to do instead, is a senior signal.
+    references:
+      - title: Google — CausalImpact
+        url: https://google.github.io/CausalImpact/CausalImpact.html

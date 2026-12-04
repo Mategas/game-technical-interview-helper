@@ -1,0 +1,314 @@
+topic: llm-engineering
+questions:
+  - id: llm-engineering-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is **retrieval-augmented generation** (RAG)?
+    writtenPrompt: What is RAG and when would you use it instead of fine-tuning?
+    options:
+      - { text: 'Retrieving relevant documents and adding them to the prompt', correct: true }
+      - { text: 'Training the model again on all of the company documents' }
+      - { text: 'Generating many answers and returning the most common one' }
+      - { text: 'Compressing the prompt so that it fits into the context' }
+    modelAnswer: |
+      At query time, search a knowledge source (vector, keyword or hybrid search) for passages
+      relevant to the question, put them in the prompt, and have the model answer from them,
+      ideally with citations. It's the default for private or fast-changing knowledge: no
+      retraining, easy updates, traceable sources. Fine-tuning suits style, format or
+      behaviour, not facts that change.
+    rubric:
+      - point: Retrieve relevant context at query time
+        keywords: [retriev, search, relevant, query time]
+      - point: Grounding / citations
+        keywords: [ground, cite, citation, source]
+      - point: vs fine-tuning (knowledge vs behaviour)
+        keywords: [fine-tun, behaviour, style, update]
+    explanation: '"RAG for knowledge, fine-tuning for behaviour" is the short version.'
+    references:
+      - title: Anthropic — Contextual retrieval
+        url: https://www.anthropic.com/engineering/contextual-retrieval
+
+  - id: llm-engineering-002
+    type: matching
+    difficulty: 2
+    prompt: Match each sampling setting to its effect.
+    writtenPrompt: What do temperature, top-p, max tokens and stop sequences control?
+    pairs:
+      - { left: Temperature, right: How random the choice of next token is }
+      - { left: Top-p, right: Sample only from the smallest set of tokens covering probability p }
+      - { left: Max tokens, right: Upper limit on the length of the output }
+      - { left: Stop sequence, right: A string that ends generation when produced }
+    modelAnswer: |
+      Low temperature gives more deterministic, focused output (extraction, classification);
+      higher gives more variety (brainstorming). Top-p truncates the long tail. Max tokens caps
+      cost and length (and can cut answers off). Stop sequences end output at a delimiter.
+      Even at temperature 0, outputs aren't guaranteed identical.
+    rubric:
+      - point: Temperature controls randomness
+        keywords: [temperature, random, determinis]
+      - point: Top-p nucleus sampling
+        keywords: [top-p, nucleus]
+      - point: Max tokens and stop sequences
+        keywords: [max tokens, length, stop]
+    explanation: Change temperature or top-p, usually not both.
+    references:
+      - title: Anthropic — Messages API
+        url: https://docs.anthropic.com/en/api/messages
+
+  - id: llm-engineering-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Your RAG chatbot answers confidently with a policy that isn't in any retrieved document.
+      What is the first thing to check?
+    writtenPrompt: How do you reduce hallucinations in a RAG system?
+    options:
+      - { text: 'Whether retrieval found the right passages for that question', correct: true }
+      - { text: 'Whether the temperature is set high enough for creative answers' }
+      - { text: 'Whether the model is the newest available one from the vendor' }
+      - { text: 'Whether the chat interface displays answers in a readable font' }
+    modelAnswer: |
+      Most RAG failures are retrieval failures: the relevant passage wasn't retrieved, so the
+      model filled the gap. Check recall on a test set of questions. Then instruct the model to
+      answer only from the provided context, to say when it doesn't know, and to cite passages;
+      evaluate faithfulness (are claims supported by the context?).
+    rubric:
+      - point: Check retrieval quality first
+        keywords: [retriev, recall, right passage]
+      - point: Instruct to use only context / allow "I don't know"
+        keywords: [only context, don't know, refuse, abstain]
+      - point: Citations and faithfulness evaluation
+        keywords: [cite, faithful, grounded, support]
+    explanation: Evaluate retrieval and generation separately so you know which one broke.
+    references:
+      - title: Anthropic — Reduce hallucinations
+        url: https://docs.anthropic.com/en/docs/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  - id: llm-engineering-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: two sentences with similar meaning but no words in common can still have
+      embeddings that are close together.
+    writtenPrompt: What are embeddings, and how are they used for semantic search?
+    answer: true
+    modelAnswer: |
+      True. Embedding models map text to vectors so that similar meanings are near each other
+      (cosine similarity), regardless of exact words: "How do I reset my password?" is close to
+      "I forgot my login credentials". That powers semantic search. Keyword search (BM25) is
+      still better for exact terms like error codes and product names, so hybrid search
+      combines both.
+    rubric:
+      - point: Vectors capture meaning; similarity in vector space
+        keywords: [vector, meaning, cosine, similar]
+      - point: Semantic search use
+        keywords: [semantic search, retriev]
+      - point: Keyword/BM25 complements; hybrid
+        keywords: [bm25, keyword, hybrid, exact]
+    explanation: Hybrid search with re-ranking is the common production setup.
+    references:
+      - title: Wikipedia — Sentence embedding
+        url: https://en.wikipedia.org/wiki/Sentence_embedding
+
+  - id: llm-engineering-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which techniques improve retrieval quality in RAG? Select all that apply.
+    writtenPrompt: How do you improve the retrieval step of a RAG pipeline?
+    options:
+      - { text: 'Chunking on document structure with some overlap', correct: true }
+      - { text: 'Hybrid search: embeddings combined with BM25 keyword search', correct: true }
+      - { text: 'A re-ranker that rescores the top candidates', correct: true }
+      - { text: 'Retrieving as many chunks as fit in the context every time' }
+      - { text: 'Embedding whole 300-page PDFs as one vector each' }
+    modelAnswer: |
+      Chunk along headings and paragraphs, sized for your content, adding context (document
+      title, section) to each chunk. Combine semantic and keyword search, then re-rank the top
+      50–100 with a cross-encoder and keep the best few. Filter by metadata (product, date,
+      permissions). Measure recall@k on a labelled question set before and after each change.
+    rubric:
+      - point: Structure-aware chunking with context
+        keywords: [chunk, structure, overlap, context]
+      - point: Hybrid search
+        keywords: [hybrid, bm25, keyword]
+      - point: Re-ranking and metadata filters
+        keywords: [rerank, re-rank, cross-encoder, metadata, filter]
+      - point: Measure recall@k
+        keywords: [recall, measur, eval]
+    explanation: More context isn't better if most of it is irrelevant.
+    references:
+      - title: Anthropic — Contextual retrieval
+        url: https://www.anthropic.com/engineering/contextual-retrieval
+
+  - id: llm-engineering-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You need an LLM to extract invoice fields into JSON that your code parses. What is the
+      most reliable approach?
+    writtenPrompt: How do you get reliable structured output from an LLM?
+    options:
+      - { text: 'Structured outputs or tool use with a JSON schema, then validate', correct: true }
+      - { text: 'Ask politely for JSON and use a regular expression to repair it' }
+      - { text: 'Use a high temperature so the model explores more possible formats' }
+      - { text: 'Ask for a Markdown table and convert it to JSON in a later step' }
+    modelAnswer: |
+      Use the API's structured output or tool-calling feature with a JSON schema, which
+      constrains the output format. Still validate against the schema (Pydantic, Zod) and the
+      business rules (totals add up), and retry or flag for human review on failure. Give
+      examples for ambiguous fields.
+    rubric:
+      - point: Schema-constrained output / tool use
+        keywords: [schema, structured output, tool, function calling]
+      - point: Validate the result
+        keywords: [validat, pydantic, zod]
+      - point: Retry or escalate on failure
+        keywords: [retry, human review, fallback]
+    explanation: Valid JSON isn't the same as correct values; validate both.
+    references:
+      - title: Anthropic — Structured outputs
+        url: https://docs.anthropic.com/en/docs/build-with-claude/structured-outputs
+
+  - id: llm-engineering-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Every request to your assistant starts with the same 20,000-token system prompt and
+      document set. What cuts cost and latency the most?
+    writtenPrompt: How do you reduce the cost and latency of an LLM application?
+    options:
+      - { text: 'Prompt caching for the repeated prefix', correct: true }
+      - { text: 'Sending the long prefix twice to be safe' }
+      - { text: 'Raising the temperature to finish sooner' }
+      - { text: 'Asking the model to answer more quickly' }
+    modelAnswer: |
+      Prompt caching stores the processed prefix so later requests with the same prefix are
+      much cheaper and faster. Other levers: route simple requests to smaller models, trim the
+      context, cap output length, batch offline work, stream responses for perceived latency,
+      and cache whole answers for repeated questions.
+    rubric:
+      - point: Prompt caching of the shared prefix
+        keywords: [prompt caching, cache, prefix]
+      - point: Model routing / smaller models
+        keywords: [smaller model, routing, cheaper model]
+      - point: Trim context, limit output, batch, stream
+        keywords: [trim, output length, batch, stream]
+    explanation: Put stable content first and variable content last so the prefix caches.
+    references:
+      - title: Anthropic — Prompt caching
+        url: https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching
+
+  - id: llm-engineering-008
+    type: ordering
+    difficulty: 3
+    prompt: Put the steps of building an LLM feature with evaluations in order.
+    writtenPrompt: How do you develop an LLM feature in an evaluation-driven way?
+    items:
+      - Define success criteria for the task
+      - Collect a test set of realistic inputs with expected results
+      - Build graders (code checks, LLM-as-judge, human review)
+      - Iterate on prompts, retrieval or models against the test set
+      - Monitor production and add new failures to the test set
+    modelAnswer: |
+      Like test-driven development: agree what good means, build a representative test set
+      (including edge cases), automate grading where possible, then change one thing at a time
+      and watch the scores. Production failures become new test cases.
+    rubric:
+      - point: Success criteria and test set first
+        keywords: [success criteria, test set, dataset]
+      - point: Graders (code, LLM judge, human)
+        keywords: [grader, judge, human]
+      - point: Iterate against evals; feed back production failures
+        keywords: [iterat, production, failure, regression]
+    explanation: Vibes-based prompt tweaking regresses silently.
+    references:
+      - title: Anthropic — Define success criteria and build evaluations
+        url: https://docs.anthropic.com/en/docs/test-and-evaluate/define-success
+
+  - id: llm-engineering-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      You use an LLM as a judge to score chatbot answers from 1 to 5. How do you make sure the
+      judge itself is trustworthy?
+    modelAnswer: |
+      Calibrate it against humans: have people label a sample, measure agreement (correlation,
+      Cohen's kappa) and look at disagreements. Make the rubric specific (criteria and examples
+      per score), prefer pairwise or binary judgements over 1–5 scales, ask for reasoning
+      before the score, and use a strong model. Check known biases: position bias (swap
+      order), verbosity bias, self-preference for its own model family. Re-check agreement when
+      the judge's prompt or model changes.
+    rubric:
+      - point: Calibrate against human labels
+        keywords: [human, calibrat, agreement, kappa]
+      - point: Specific rubric, binary/pairwise, reasoning first
+        keywords: [rubric, pairwise, binary, reasoning]
+      - point: Known biases (position, verbosity, self-preference)
+        keywords: [position bias, verbos, self-preference, length]
+      - point: Re-validate on changes
+        keywords: [re-validat, re-check, drift, change]
+    explanation: An uncalibrated judge just moves the guesswork one level up.
+    references:
+      - title: Zheng et al. — Judging LLM-as-a-Judge
+        url: https://arxiv.org/abs/2306.05685
+
+  - id: llm-engineering-010
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A RAG assistant searches the company wiki for any employee. Some pages are restricted to
+      HR. How should permissions be enforced?
+    writtenPrompt: How do you enforce document permissions in a RAG system?
+    options:
+      - { text: 'Filter retrieval by the user’s permissions before anything reaches the model', correct: true }
+      - { text: 'Tell the model in the system prompt not to reveal any HR documents' }
+      - { text: 'Retrieve everything, then redact HR words from the model’s answer' }
+      - { text: 'Trust users to only ask questions about pages they are allowed to see' }
+    modelAnswer: |
+      Access control must happen outside the model: store ACLs as metadata on each chunk, sync
+      them with the source system, and filter search results by the caller's identity before
+      building the prompt. Anything in the prompt can leak; instructions are not a security
+      boundary. Audit-log what was retrieved for whom.
+    rubric:
+      - point: Filter at retrieval time by user identity
+        keywords: [filter, retriev, identity, before]
+      - point: ACLs as metadata kept in sync
+        keywords: [acl, metadata, sync, permission]
+      - point: Prompts are not a security boundary
+        keywords: [not a security, leak, instruction]
+    explanation: The model can't leak what it never saw.
+    references:
+      - title: OWASP — LLM02 Sensitive information disclosure
+        url: https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/
+
+  - id: llm-engineering-011
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design an LLM-powered customer support assistant for a bank: answers questions from
+      policy docs, looks up the customer's own transactions, and can open a dispute. Cover
+      architecture, safety and evaluation.
+    modelAnswer: |
+      Architecture: RAG over versioned policy docs with citations; tools for transaction lookup
+      and opening disputes, called with the authenticated customer's identity (the model never
+      chooses whose data to read); a router that sends simple FAQs to a small model and complex
+      cases to a larger one. Safety: least-privilege tools, confirmation before the dispute
+      action, PII redaction in logs, prompt-injection-resistant design (retrieved text is data),
+      refusal and escalation to a human for advice, complaints or low confidence, and
+      rate limits. Evaluation: offline test sets per intent (answer accuracy, citation
+      faithfulness, correct tool calls, refusal cases, adversarial prompts), human review of
+      samples, and online metrics (resolution rate, escalations, CSAT), with regulatory audit
+      trails.
+    rubric:
+      - point: RAG with citations plus tools under user identity
+        keywords: [rag, citation, tool, identity, authenticat]
+      - point: Safety (least privilege, confirmation, escalation, injection)
+        keywords: [least privilege, confirm, escalat, human, injection]
+      - point: Privacy and compliance (PII, audit)
+        keywords: [pii, audit, redact, complian]
+      - point: Evaluation offline and online
+        keywords: [eval, test set, faithful, resolution, csat]
+    explanation: In regulated domains the guardrails are most of the design.
+    references:
+      - title: Anthropic — Building effective agents
+        url: https://www.anthropic.com/engineering/building-effective-agents

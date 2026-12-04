@@ -1,0 +1,275 @@
+topic: machine-learning
+questions:
+  - id: machine-learning-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A model scores 99% accuracy on training data and 70% on new data. What is happening?
+    writtenPrompt: What is overfitting, how do you detect it and how do you reduce it?
+    options:
+      - { text: 'Overfitting: it memorised training noise and does not generalise', correct: true }
+      - { text: 'Underfitting: the model is too simple to learn the training data' }
+      - { text: 'Data leakage: test labels have been copied into the training set' }
+      - { text: 'The new data is wrong, since training accuracy is what matters' }
+    modelAnswer: |
+      Overfitting: a big gap between training and validation performance. Reduce it with more
+      data, regularisation (L1/L2, dropout), simpler models or fewer features, early stopping,
+      and cross-validation to choose hyperparameters. Underfitting is poor performance on both.
+    rubric:
+      - point: Overfitting = train/validation gap
+        keywords: [overfit, gap, generalis, generaliz]
+      - point: Remedies (data, regularisation, simpler model, early stopping)
+        keywords: [regulari, more data, simpler, early stopping, dropout]
+      - point: Underfitting contrast
+        keywords: [underfit, both]
+    explanation: Always compare training and validation curves.
+    references:
+      - title: Google ML Crash Course — Overfitting
+        url: https://developers.google.com/machine-learning/crash-course/overfitting/overfitting
+
+  - id: machine-learning-002
+    type: matching
+    difficulty: 1
+    prompt: Match each problem to the type of machine learning it is.
+    writtenPrompt: Explain supervised, unsupervised and reinforcement learning with an example of each.
+    pairs:
+      - { left: Predicting house prices from past sales, right: Supervised regression }
+      - { left: Flagging emails as spam or not, right: Supervised classification }
+      - { left: Grouping customers by behaviour without labels, right: Unsupervised clustering }
+      - { left: Teaching a robot to walk by trial and reward, right: Reinforcement learning }
+    modelAnswer: |
+      Supervised learning learns from labelled examples: regression predicts numbers,
+      classification predicts categories. Unsupervised learning finds structure without labels
+      (clustering, dimensionality reduction). Reinforcement learning learns a policy from rewards
+      by interacting with an environment.
+    rubric:
+      - point: Supervised (regression vs classification)
+        keywords: [supervised, label, regression, classification]
+      - point: Unsupervised (clustering)
+        keywords: [unsupervised, cluster, no labels]
+      - point: Reinforcement (reward, policy)
+        keywords: [reinforcement, reward, policy]
+    explanation: Self-supervised learning (predict the next word) powers LLMs.
+    references:
+      - title: Google ML Crash Course
+        url: https://developers.google.com/machine-learning/crash-course
+
+  - id: machine-learning-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Only 0.5% of transactions are fraudulent. A model that predicts "not fraud" for everything
+      has 99.5% accuracy. Which metric should you look at instead?
+    writtenPrompt: Why is accuracy misleading on imbalanced data, and what should you use instead?
+    options:
+      - { text: 'Precision and recall, or the area under the PR curve', correct: true }
+      - { text: 'Accuracy on the training data rather than on the test data' }
+      - { text: 'Mean squared error between the predictions and the labels' }
+      - { text: 'The number of epochs the model needed to finish training' }
+    modelAnswer: |
+      Accuracy rewards predicting the majority class. Look at precision (of flagged
+      transactions, how many are fraud), recall (of frauds, how many were caught) and the
+      precision-recall curve or PR-AUC. Pick the threshold from business costs: a missed fraud vs
+      a blocked legitimate customer.
+    rubric:
+      - point: Accuracy is dominated by the majority class
+        keywords: [majority, imbalanc, misleading]
+      - point: Precision, recall, PR-AUC, F1
+        keywords: [precision, recall, pr-auc, f1]
+      - point: Threshold from business costs
+        keywords: [threshold, cost, trade-off]
+    explanation: ROC-AUC can look great on heavily imbalanced data; PR-AUC is more honest.
+    references:
+      - title: Google ML Crash Course — Classification metrics
+        url: https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall
+
+  - id: machine-learning-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: you should fit a feature scaler (e.g. a StandardScaler) on the full dataset
+      before splitting it into training and test sets.
+    writtenPrompt: What is data leakage? Give some common examples.
+    answer: false
+    modelAnswer: |
+      False. That leaks information from the test set (its mean and variance) into training,
+      making evaluation optimistic. Fit preprocessing on training data only, inside a pipeline,
+      and apply it to validation and test. Other leaks: features computed with future data,
+      target-derived features, and the same user in train and test.
+    rubric:
+      - point: Leaks test information into training
+        keywords: [leak, test information, optimistic]
+      - point: Fit on training only / use pipelines
+        keywords: [fit on train, pipeline, training only]
+      - point: Other leakage examples (future data, target, duplicates)
+        keywords: [future, target, same user, duplicate, time]
+    explanation: Leakage is why offline metrics sometimes collapse in production.
+    references:
+      - title: scikit-learn — Common pitfalls (data leakage)
+        url: https://scikit-learn.org/stable/common_pitfalls.html
+
+  - id: machine-learning-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You are predicting next month's sales from 3 years of daily data. How should you split it
+      for validation?
+    writtenPrompt: How do you validate a model on time-series data?
+    options:
+      - { text: 'Train on the past and validate on later periods (rolling splits)', correct: true }
+      - { text: 'Shuffle all the rows randomly and then use k-fold cross-validation' }
+      - { text: 'Validate on the first year and train on the two most recent years' }
+      - { text: 'Use the same rows for both training and validation for consistency' }
+    modelAnswer: |
+      Respect time: train on data up to a cutoff and validate on the period after it, repeated
+      over several cutoffs (expanding or sliding window, TimeSeriesSplit). Random shuffling
+      lets the model see the future, which overstates accuracy. Leave a gap if features use
+      lagged windows.
+    rubric:
+      - point: Train on past, validate on future
+        keywords: [past, future, cutoff, forward]
+      - point: Rolling/expanding window splits
+        keywords: [rolling, expanding, timeseriessplit, walk-forward]
+      - point: Random shuffle leaks the future
+        keywords: [shuffl, leak, future]
+    explanation: The same applies to any data where behaviour drifts over time.
+    references:
+      - title: scikit-learn — TimeSeriesSplit
+        url: https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html
+
+  - id: machine-learning-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Why do gradient-boosted trees (XGBoost, LightGBM) often win on tabular data? Select all that apply.
+    writtenPrompt: Compare gradient-boosted trees with neural networks for tabular data.
+    options:
+      - { text: 'They handle mixed feature types and missing values well', correct: true }
+      - { text: 'They capture non-linear interactions without feature engineering', correct: true }
+      - { text: 'They need little scaling or preprocessing', correct: true }
+      - { text: 'They extrapolate well far beyond the training data range' }
+      - { text: 'They need no hyperparameter tuning at all' }
+    modelAnswer: |
+      Each tree fits the residual errors of the previous ones, building a strong model from weak
+      learners. Trees split on thresholds, so scaling doesn't matter, missing values have
+      built-in handling, and interactions are learned. They don't extrapolate (predictions are
+      bounded by leaf values) and need tuning (learning rate, depth, number of trees, early
+      stopping).
+    rubric:
+      - point: Sequentially fit residuals
+        keywords: [residual, sequential, boost, weak learner]
+      - point: Mixed types, missing values, no scaling, interactions
+        keywords: [missing, scaling, interaction, mixed]
+      - point: Limitations (extrapolation, tuning)
+        keywords: [extrapolat, tuning, learning rate]
+    explanation: '"Try a GBM baseline" is a strong first answer for tabular problems.'
+    references:
+      - title: XGBoost — Introduction to boosted trees
+        url: https://xgboost.readthedocs.io/en/stable/tutorials/model.html
+
+  - id: machine-learning-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Adding a penalty on the absolute size of weights (the ____ penalty, used by Lasso) pushes
+      many weights to exactly zero, which also selects features.
+    accepted: [l1, l1 norm, lasso]
+    modelAnswer: |
+      L1. Its penalty has a corner at zero, so optimal weights often land there. L2 (Ridge)
+      shrinks weights smoothly towards zero but rarely to exactly zero, and handles correlated
+      features more gracefully; Elastic Net mixes both.
+    rubric:
+      - point: L1 drives weights to zero
+        keywords: [l1, zero, sparse]
+      - point: Contrast with L2 / Elastic Net
+        keywords: [l2, ridge, elastic]
+    explanation: Both reduce variance at the cost of a little bias.
+    references:
+      - title: scikit-learn — Lasso
+        url: https://scikit-learn.org/stable/modules/linear_model.html#lasso
+
+  - id: machine-learning-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Increasing a model's complexity first lowers validation error, then raises it. Which trade-off
+      does this curve show?
+    writtenPrompt: Explain the bias-variance trade-off.
+    options:
+      - { text: 'Bias falls with complexity while variance rises', correct: true }
+      - { text: 'Precision falls with complexity while recall rises' }
+      - { text: 'Training time falls with complexity while memory rises' }
+      - { text: 'Both bias and variance fall, but the data gets noisier' }
+    modelAnswer: |
+      Expected error = bias² + variance + irreducible noise. Simple models have high bias
+      (systematically wrong); complex ones have high variance (sensitive to the training
+      sample). The sweet spot minimises their sum. Regularisation, more data and ensembling
+      (bagging cuts variance, boosting cuts bias) move the curve. Very large models can show
+      "double descent", where error falls again past the interpolation point.
+    rubric:
+      - point: Error decomposes into bias, variance, noise
+        keywords: [bias, variance, noise, decompos]
+      - point: Simple = high bias; complex = high variance
+        keywords: [simple, complex, high bias, high variance]
+      - point: Levers (regularisation, data, bagging/boosting)
+        keywords: [regulari, more data, bagging, boosting]
+    explanation: Mentioning double descent shows you know the modern caveat.
+    references:
+      - title: Wikipedia — Bias–variance tradeoff
+        url: https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff
+
+  - id: machine-learning-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design a model to predict which subscribers will churn next month. Walk through labels,
+      features, evaluation and how the business would use it.
+    modelAnswer: |
+      Define the label precisely (cancelled within 30 days after a snapshot date) and build
+      training rows as point-in-time snapshots so features only use data before the date.
+      Features: usage trends (declining logins), support tickets, billing failures, plan,
+      tenure, engagement with key features. Baseline with logistic regression, then GBM.
+      Evaluate on a later time period with PR-AUC and precision at the top k the retention team
+      can contact. Most important: the action. Predicting churn isn't enough; you want users
+      who can be saved, so test interventions with an experiment (or model uplift). Monitor
+      drift and recalibrate.
+    rubric:
+      - point: Precise label and point-in-time features (no leakage)
+        keywords: [label, point-in-time, snapshot, leak]
+      - point: Sensible features
+        keywords: [usage, tenure, ticket, billing, engagement]
+      - point: Time-based evaluation with business metric (precision@k)
+        keywords: [precision at, top k, time-based, pr-auc]
+      - point: Action and uplift / experiment
+        keywords: [uplift, intervention, experiment, action]
+    explanation: Interviewers look for the jump from prediction to decision.
+    references:
+      - title: Google — Rules of machine learning
+        url: https://developers.google.com/machine-learning/guides/rules-of-ml
+
+  - id: machine-learning-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A loan-approval model has good overall AUC but approves far fewer qualified applicants from
+      one demographic group. How do you investigate and what can you do?
+    modelAnswer: |
+      Measure per-group metrics: approval rate, true and false positive rates, calibration. Find
+      the source: biased historical labels (past human decisions), unrepresentative training
+      data, or proxy features (postcode for ethnicity). Choose fairness criteria with legal and
+      business stakeholders: demographic parity, equal opportunity and calibration conflict, so
+      it's a policy decision. Mitigate before (reweighting, better data, dropping proxies),
+      during (fairness constraints) or after training (group-specific thresholds, where legal).
+      Document it in a model card and monitor per-group metrics in production.
+    rubric:
+      - point: Per-group metrics (TPR/FPR, calibration)
+        keywords: [per-group, true positive rate, false positive, calibration, group]
+      - point: Sources (biased labels, data, proxies)
+        keywords: [historical, proxy, label bias, representat]
+      - point: Fairness criteria conflict; stakeholder/legal decision
+        keywords: [parity, equal opportunity, conflict, legal, stakeholder]
+      - point: Mitigation and monitoring, documentation
+        keywords: [reweight, threshold, constraint, model card, monitor]
+    explanation: There is no single "fair"; say which definition and why.
+    references:
+      - title: Google — Fairness in ML (ML Crash Course)
+        url: https://developers.google.com/machine-learning/crash-course/fairness

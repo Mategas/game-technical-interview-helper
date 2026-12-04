@@ -1,0 +1,264 @@
+topic: statistics
+questions:
+  - id: statistics-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Salaries at a company are heavily right-skewed by a few executives. Which statistic best
+      describes a typical salary?
+    writtenPrompt: When would you report the median instead of the mean?
+    options:
+      - { text: 'The median', correct: true }
+      - { text: 'The mean, because it uses every single value in the data set' }
+      - { text: 'The maximum' }
+      - { text: 'The standard deviation of all the salaries' }
+    modelAnswer: |
+      The median: half earn less, half more, and a few huge values barely move it. The mean is
+      pulled towards the tail. For skewed data (incomes, latencies, order values) report the
+      median and percentiles, and say the mean only if totals matter.
+    rubric:
+      - point: Median is robust to outliers/skew
+        keywords: [median, robust, outlier, skew]
+      - point: Mean pulled by the tail
+        keywords: [mean, pulled, tail]
+    explanation: Latency SLOs use percentiles for the same reason.
+    references:
+      - title: Wikipedia — Median
+        url: https://en.wikipedia.org/wiki/Median
+
+  - id: statistics-002
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a p-value of 0.03 means there is a 3% chance that the null hypothesis is true.
+    writtenPrompt: What does a p-value actually mean?
+    answer: false
+    modelAnswer: |
+      False. The p-value is the probability of seeing data at least this extreme *if the null
+      hypothesis were true*. It says nothing directly about the probability that the null is
+      true, nor about the size or importance of the effect. A tiny effect with a huge sample can
+      have a tiny p-value.
+    rubric:
+      - point: Probability of data this extreme assuming the null
+        keywords: [assuming, if the null, at least as extreme, given the null]
+      - point: Not the probability the null is true
+        keywords: [not the probability, null is true]
+      - point: Not effect size / practical significance
+        keywords: [effect size, practical, importance]
+    explanation: This is the most common statistics mistake in interviews and in papers.
+    references:
+      - title: ASA statement on p-values
+        url: https://www.tandfonline.com/doi/full/10.1080/00031305.2016.1154108
+
+  - id: statistics-003
+    type: matching
+    difficulty: 2
+    prompt: Match each distribution to a situation it models well.
+    writtenPrompt: Give an example of data that follows a normal, binomial, Poisson and exponential distribution.
+    pairs:
+      - { left: Normal, right: Heights of adult men in one country }
+      - { left: Binomial, right: Number of conversions out of 1,000 visitors }
+      - { left: Poisson, right: Number of support tickets arriving per hour }
+      - { left: Exponential, right: Time between two consecutive ticket arrivals }
+    modelAnswer: |
+      Normal: sums of many small independent effects. Binomial: count of successes in n
+      independent yes/no trials. Poisson: count of independent events in a fixed interval at a
+      constant rate. Exponential: waiting time between Poisson events (memoryless).
+    rubric:
+      - point: Binomial for successes in n trials
+        keywords: [binomial, trials, success]
+      - point: Poisson counts per interval; exponential waiting times
+        keywords: [poisson, rate, interval, exponential, waiting]
+      - point: Normal from sums of many effects
+        keywords: [normal, sum, central limit]
+    explanation: Poisson and exponential describe the same process from two angles.
+    references:
+      - title: Wikipedia — Poisson distribution
+        url: https://en.wikipedia.org/wiki/Poisson_distribution
+
+  - id: statistics-004
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      The ____ theorem says that the mean of a large sample is approximately normally
+      distributed, whatever the shape of the population distribution (with finite variance).
+    accepted: [central limit, central-limit, clt]
+    modelAnswer: |
+      The central limit theorem. It's why confidence intervals and z/t-tests on means work for
+      skewed metrics like revenue, as long as samples are large enough; heavy tails need much
+      larger samples.
+    rubric:
+      - point: Central limit theorem
+        keywords: [central limit, clt]
+      - point: Why it matters (tests on means)
+        keywords: [confidence interval, test, mean, sample size]
+    explanation: It applies to the sample mean, not to the data itself.
+    references:
+      - title: Wikipedia — Central limit theorem
+        url: https://en.wikipedia.org/wiki/Central_limit_theorem
+
+  - id: statistics-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A disease affects 1 in 1,000 people. A test catches 99% of cases and has a 1% false-positive
+      rate. You test positive. Roughly how likely is it that you have the disease?
+    writtenPrompt: Explain base-rate neglect with a medical test example and Bayes' theorem.
+    options:
+      - { text: 'About 9%', correct: true }
+      - { text: 'About 99%' }
+      - { text: 'About 50%' }
+      - { text: 'About 1%' }
+    modelAnswer: |
+      Out of 100,000 people, 100 are sick and 99 test positive; of the 99,900 healthy, 1% (about
+      999) also test positive. So 99 of ~1,098 positives are sick: about 9%. Bayes' theorem:
+      P(sick|+) = P(+|sick)·P(sick) / P(+). The low base rate dominates.
+    rubric:
+      - point: Uses the base rate / Bayes
+        keywords: [base rate, bayes, prior]
+      - point: Counts true vs false positives
+        keywords: [false positive, true positive, 999, 99]
+      - point: About 9%
+        keywords: [9%, nine percent, 0.09]
+    explanation: Fraud and anomaly detection on rare events run into the same problem.
+    references:
+      - title: Wikipedia — Base rate fallacy
+        url: https://en.wikipedia.org/wiki/Base_rate_fallacy
+
+  - id: statistics-006
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      Cities with more ice-cream sales have more drownings. What could explain the correlation?
+      Select all that apply.
+    writtenPrompt: Why doesn't correlation imply causation? Give the main alternative explanations.
+    options:
+      - { text: 'A confounder, such as hot weather, drives both', correct: true }
+      - { text: 'Reverse causation in other examples of the same kind', correct: true }
+      - { text: 'Coincidence when many variables are compared', correct: true }
+      - { text: 'Ice cream must cause drowning, given the strong correlation' }
+    modelAnswer: |
+      Correlation can come from a confounder (temperature drives both), reverse causation,
+      selection bias, or chance when you test many pairs. To claim causation, run an experiment,
+      or use causal methods on observational data (controls, difference-in-differences,
+      instrumental variables) with stated assumptions.
+    rubric:
+      - point: Confounding
+        keywords: [confound, third variable, weather]
+      - point: Reverse causation / selection / chance
+        keywords: [reverse, selection, chance, multiple comparisons]
+      - point: Experiments or causal inference methods
+        keywords: [experiment, randomi, causal, difference-in-differences]
+    explanation: Interviewers like a concrete confounder, not just the slogan.
+    references:
+      - title: Wikipedia — Correlation does not imply causation
+        url: https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation
+
+  - id: statistics-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A 95% confidence interval for average order value is [48, 52]. Which statement is correct?
+    writtenPrompt: How do you correctly interpret a 95% confidence interval?
+    options:
+      - { text: 'The method captures the true mean in 95% of repeated samples', correct: true }
+      - { text: 'There is a 95% probability that the true mean lies in [48, 52]' }
+      - { text: '95% of individual orders have a value between 48 and 52' }
+      - { text: 'The sample mean will fall in [48, 52] 95% of the time in future' }
+    modelAnswer: |
+      In frequentist terms, the true mean is fixed; the interval is random. 95% of intervals
+      built this way would contain it. It is not about individual orders (that's a prediction
+      interval). A Bayesian credible interval is the one that supports "95% probability the mean
+      is in here", given a prior.
+    rubric:
+      - point: Coverage over repeated samples
+        keywords: [repeated, 95% of intervals, coverage, procedure]
+      - point: Not about individual values
+        keywords: [individual, prediction interval]
+      - point: Credible interval contrast
+        keywords: [bayesian, credible]
+    explanation: In practice people say the wrong thing; know the right one for the interview.
+    references:
+      - title: Wikipedia — Confidence interval
+        url: https://en.wikipedia.org/wiki/Confidence_interval
+
+  - id: statistics-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      An analyst tested 40 different user segments for a difference in retention and found 2
+      "significant" at p < 0.05. What is the problem, and what should they do?
+    modelAnswer: |
+      Multiple comparisons: at α = 0.05, about 2 of 40 tests are expected to be significant by
+      chance alone. Correct for it (Bonferroni for strict control, Benjamini-Hochberg to control
+      the false discovery rate), pre-register the hypotheses that matter, and treat the
+      findings as hypotheses to confirm on fresh data or with an experiment. Also check effect
+      sizes and whether segments were chosen after looking at the data.
+    rubric:
+      - point: Expected false positives by chance (~2 of 40)
+        keywords: [multiple comparison, chance, false positive, expected]
+      - point: Correction (Bonferroni, BH/FDR)
+        keywords: [bonferroni, benjamini, fdr, false discovery]
+      - point: Confirm on new data / pre-register
+        keywords: [confirm, replicat, holdout, pre-regist, fresh data]
+    explanation: This is also called p-hacking or the garden of forking paths.
+    references:
+      - title: Wikipedia — Multiple comparisons problem
+        url: https://en.wikipedia.org/wiki/Multiple_comparisons_problem
+
+  - id: statistics-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Treatment A has a higher success rate than B in both small and large kidney stones, yet B
+      looks better overall. What explains this?
+    writtenPrompt: What is Simpson's paradox? Give an example.
+    options:
+      - { text: "Simpson's paradox: the groups are mixed in different proportions", correct: true }
+      - { text: 'A data entry error, since overall rates must follow the subgroups' }
+      - { text: 'Regression to the mean between the first and the second study' }
+      - { text: 'The sample is too small, so the subgroup results are just noise' }
+    modelAnswer: |
+      Simpson's paradox: A was given mostly to hard (large-stone) cases, which fail more often,
+      so its overall rate looks worse even though it wins within each group. The grouping
+      variable is a confounder. Compare within strata or adjust for it, and think about which
+      comparison answers the causal question.
+    rubric:
+      - point: Names Simpson's paradox
+        keywords: [simpson]
+      - point: Unequal mix of a confounding group
+        keywords: [proportion, mix, confound, severity]
+      - point: Stratify / adjust
+        keywords: [stratif, adjust, within group]
+    explanation: Product metrics hit this when the mix of platforms or countries shifts.
+    references:
+      - title: Wikipedia — Simpson's paradox
+        url: https://en.wikipedia.org/wiki/Simpson%27s_paradox
+
+  - id: statistics-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You fit a linear regression of salary on years of experience and education. What
+      assumptions does ordinary least squares make, and how would you check them?
+    modelAnswer: |
+      Linearity of the relationship; independent errors; constant error variance
+      (homoscedasticity); normally distributed errors (mainly for small-sample inference); and
+      no perfect multicollinearity. Check with residual-vs-fitted plots (curves, funnels),
+      Q-Q plots of residuals, variance inflation factors, and thinking about how data was
+      collected (clustering by team breaks independence). Fixes: transform variables (log
+      salary), robust standard errors, interaction terms, or mixed models for grouped data.
+      Also: coefficients are associations, not causal effects, unless confounders are handled.
+    rubric:
+      - point: Lists key assumptions (linearity, independence, homoscedasticity, normal errors)
+        keywords: [linear, independen, homoscedastic, constant variance, normal]
+      - point: Diagnostics (residual plots, Q-Q, VIF)
+        keywords: [residual, q-q, vif, plot]
+      - point: Remedies (transform, robust SE, mixed models)
+        keywords: [transform, log, robust, mixed]
+      - point: Association vs causation
+        keywords: [causal, association, confound]
+    explanation: Residual plots catch most problems in seconds.
+    references:
+      - title: Wikipedia — Ordinary least squares
+        url: https://en.wikipedia.org/wiki/Ordinary_least_squares
