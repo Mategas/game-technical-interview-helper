@@ -150,6 +150,17 @@ describe('prompt builder', () => {
       buildGenerationPrompt({ ...base, source: { kind: 'topic', topic: 'Rust async' } }).prompt,
     ).toContain('Rust async');
   });
+
+  it('keeps code questions to subjects that have code, and diagram faults to drawn steps', () => {
+    const { system, prompt } = buildGenerationPrompt({
+      ...base,
+      source: { kind: 'topic', topic: 'Basket weaving' },
+    });
+    expect(system).not.toContain('technical interviewer');
+    expect(prompt).toContain('Never invent pseudo-code');
+    expect(prompt).toContain('Never ask what is missing from a diagram');
+    expect(prompt).not.toContain('realistic code and scenarios');
+  });
 });
 
 describe('project packer', () => {

@@ -184,6 +184,12 @@ function checkLeaf(q: AnyLeaf, ctx: z.RefinementCtx) {
       const hasNodes = (q.faultyNodes?.length ?? 0) > 0;
       const hasOptions = (q.options?.length ?? 0) > 0;
       if (!hasNodes && !hasOptions) issue('diagram_review needs faultyNodes or options');
+      if (hasNodes && !hasOptions && ASKS_FOR_MISSING.test(q.prompt)) {
+        issue(
+          'diagram_review asks about a missing step, but faultyNodes can only point at steps that are in the diagram; ask about a wrong step, or use options',
+          ['prompt'],
+        );
+      }
       if (hasOptions) {
         const n = q.options!.filter((o) => o.correct).length;
         if (n !== 1)
@@ -217,6 +223,10 @@ function checkLeaf(q: AnyLeaf, ctx: z.RefinementCtx) {
       break;
   }
 }
+
+/** "Which step is missing…", "what's missing", "the missing stage": not answerable by clicking a drawn node. */
+const ASKS_FOR_MISSING =
+  /\b(missing|omitted|absent)\s+(step|stage|node|box|phase|component|part|piece|link)\b|\b(step|stage|node|box|phase|component|part|piece|link)s?\b[^.?!]{0,40}\b(is|are)\s+(missing|omitted|absent|left out)\b|\bwhat(?:'s| is) missing\b/i;
 
 function escapeRegExp(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

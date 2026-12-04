@@ -74,6 +74,32 @@ describe('Question schema', () => {
     ).toBe(false);
   });
 
+  it('rejects a diagram_review that asks for a missing step but only offers clickable nodes', () => {
+    const diagram = { mermaid: 'flowchart LR\n  A --> B' };
+    const q = { ...base, id: 'q', type: 'diagram_review', diagram, faultyNodes: ['B'] };
+    for (const prompt of [
+      'Which step is missing between B and C?',
+      "What's missing from this pipeline?",
+      'Find the missing stage.',
+    ]) {
+      expect(Question.safeParse({ ...q, prompt }).success).toBe(false);
+    }
+    // A missing step is fine with options, and "missing" about something else is fine with nodes.
+    const options = [{ text: 'Soak the stakes', correct: true }, { text: 'Dry the base' }];
+    expect(
+      Question.safeParse({
+        ...q,
+        faultyNodes: undefined,
+        options,
+        prompt: 'Which step is missing?',
+      }).success,
+    ).toBe(true);
+    expect(
+      Question.safeParse({ ...q, prompt: 'Events go missing downstream. Which step is wrong?' })
+        .success,
+    ).toBe(true);
+  });
+
   it('coerces numeric keywords and fill-blank answers to strings', () => {
     const r = Question.parse({
       ...base,
