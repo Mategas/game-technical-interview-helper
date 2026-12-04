@@ -1,0 +1,266 @@
+topic: git
+questions:
+  - id: git-001
+    type: single_choice
+    difficulty: 1
+    prompt: What does `git commit` record?
+    writtenPrompt: What is a Git commit, and what does it point to?
+    options:
+      - { text: 'A snapshot of the staged files, with its parent commits', correct: true }
+      - { text: 'Only a list of the lines that changed since the last push' }
+      - { text: 'A copy of the working directory, including untracked files' }
+      - { text: 'A message that is sent to the remote server straight away' }
+    modelAnswer: |
+      A commit is a snapshot of the staged tree (the index), plus author, message and a pointer
+      to its parent commit(s), identified by a hash of all of that. Diffs are computed when you
+      look at it; untracked files are not included; nothing reaches the remote until you push.
+    rubric:
+      - point: Snapshot of the staged tree
+        keywords: [snapshot, staged, index, tree]
+      - point: Points to parent commit(s), identified by hash
+        keywords: [parent, hash, sha]
+      - point: Local until pushed
+        keywords: [local, push]
+    explanation: Thinking of commits as snapshots (not diffs) makes rebase and cherry-pick easier.
+    references:
+      - title: Pro Git — Git basics
+        url: https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F
+
+  - id: git-002
+    type: matching
+    difficulty: 1
+    prompt: Match each command to what it does.
+    writtenPrompt: |
+      Explain what `git fetch`, `git pull`, `git stash`, `git cherry-pick` and `git revert` do.
+    pairs:
+      - { left: git fetch, right: Download remote commits without changing your branch }
+      - { left: git pull, right: Fetch and then merge or rebase into the current branch }
+      - { left: git stash, right: Put uncommitted changes aside to apply later }
+      - { left: git cherry-pick, right: Apply the changes of one existing commit onto HEAD }
+      - { left: git revert, right: Make a new commit that undoes an earlier one }
+    modelAnswer: |
+      fetch updates remote-tracking branches only; pull is fetch plus merge (or rebase);
+      stash shelves work in progress; cherry-pick copies a commit's changes onto the current
+      branch as a new commit; revert adds a commit that undoes another, without rewriting history.
+    rubric:
+      - point: fetch vs pull
+        keywords: [fetch, pull, merge]
+      - point: stash and cherry-pick
+        keywords: [stash, cherry-pick, cherry pick]
+      - point: revert creates an undo commit
+        keywords: [revert, undo, new commit]
+    explanation: '"fetch then look" is safer than pulling blindly onto local work.'
+    references:
+      - title: Git — Reference
+        url: https://git-scm.com/docs
+
+  - id: git-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A bad commit is already on the shared `main` branch, and teammates have pulled it. What is
+      the safe way to undo it?
+    writtenPrompt: How do you undo a commit that is already on a shared branch?
+    options:
+      - { text: 'git revert the commit and push the new commit', correct: true }
+      - { text: 'git reset --hard to the commit before it and force-push main' }
+      - { text: 'Delete the branch on the remote and push it again without it' }
+      - { text: 'Amend the commit with an empty change and push it once more' }
+    modelAnswer: |
+      `git revert <sha>` makes a new commit that undoes it, so history stays linear for everyone
+      who already pulled. Resetting and force-pushing rewrites shared history: teammates' clones
+      diverge and their next push can bring the bad commit back.
+    rubric:
+      - point: Use revert (new undo commit)
+        keywords: [revert]
+      - point: Don't rewrite shared history / force-push
+        keywords: [force, rewrite, shared, history]
+    explanation: Rewrite history only on branches nobody else uses.
+    references:
+      - title: Git — git-revert
+        url: https://git-scm.com/docs/git-revert
+
+  - id: git-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: `git rebase main` on a feature branch creates **new** commits with new
+      hashes, even if the changes are identical.
+    writtenPrompt: What does rebasing do to commits, and when is it a problem?
+    answer: true
+    modelAnswer: |
+      True. Rebase replays each commit on top of the new base, so each gets a new parent and
+      therefore a new hash. That is why rebasing a branch others have pulled causes trouble, and
+      why you then need `push --force-with-lease`, which refuses if someone else pushed meanwhile.
+    rubric:
+      - point: Commits are replayed with new parents and hashes
+        keywords: [replay, new hash, new parent, rewrite]
+      - point: Problem on shared branches
+        keywords: [shared, others, pulled]
+      - point: force-with-lease when pushing
+        keywords: [force-with-lease, force with lease]
+    explanation: Merge keeps history as it happened; rebase makes it linear at the cost of rewriting it.
+    references:
+      - title: Pro Git — Rebasing
+        url: https://git-scm.com/book/en/v2/Git-Branching-Rebasing
+
+  - id: git-005
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      You ran `git reset --hard` and lost a commit that was never pushed. `git ____` shows where
+      HEAD has been, so you can find its hash and recover it.
+    accepted: [reflog]
+    modelAnswer: |
+      `git reflog` lists every position HEAD has pointed to, including commits no branch points
+      to any more. `git branch rescue <sha>` brings the commit back. Reflog entries expire
+      (90 days by default) and are local to your clone.
+    rubric:
+      - point: reflog records HEAD movements
+        keywords: [reflog]
+      - point: Create a branch at the lost hash
+        keywords: [branch, checkout, sha, hash]
+    explanation: Committed work is very hard to lose in Git; uncommitted work is easy to lose.
+    references:
+      - title: Git — git-reflog
+        url: https://git-scm.com/docs/git-reflog
+
+  - id: git-006
+    type: ordering
+    difficulty: 3
+    prompt: Put the steps of finding a regression with `git bisect` in order.
+    writtenPrompt: How does git bisect find the commit that introduced a bug?
+    items:
+      - git bisect start
+      - Mark the current broken commit with git bisect bad
+      - Mark a known working commit with git bisect good
+      - Test the commit Git checks out and mark it good or bad, repeating
+      - git bisect reset once Git names the first bad commit
+    modelAnswer: |
+      Bisect binary-searches history: between a good and a bad commit, each test halves the
+      range, so 1,000 commits take about 10 steps. `git bisect run ./test.sh` automates it with
+      a script that exits 0 for good and non-zero for bad.
+    rubric:
+      - point: Mark a good and a bad commit
+        keywords: [good, bad]
+      - point: Binary search halves the range
+        keywords: [binary, halv, log]
+      - point: Automate with bisect run
+        keywords: [bisect run, script, automat]
+    explanation: Small, buildable commits make bisect far more useful.
+    references:
+      - title: Git — git-bisect
+        url: https://git-scm.com/docs/git-bisect
+
+  - id: git-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An API key was committed three commits ago and pushed to a public repository an hour ago.
+      What must happen **first**?
+    writtenPrompt: A secret was pushed to a public repository. What do you do, and in what order?
+    options:
+      - { text: 'Revoke and rotate the key with the provider', correct: true }
+      - { text: 'Rewrite history with git filter-repo and force-push' }
+      - { text: 'Add the file that held the key to .gitignore' }
+      - { text: 'Make the repository private for a few days' }
+    modelAnswer: |
+      Treat it as compromised: revoke and rotate it first, because bots scan public pushes
+      within minutes and forks or caches may already hold it. Then remove it from history
+      (git filter-repo or BFG, plus force-push and asking collaborators to re-clone), check the
+      provider's logs for misuse, and add secret scanning or pre-commit hooks so it can't recur.
+    rubric:
+      - point: Revoke/rotate first
+        keywords: [revoke, rotate, invalidate]
+      - point: History rewrite alone is not enough (clones, caches, scrapers)
+        keywords: [clone, cache, scan, bot, fork]
+      - point: Clean history and prevent recurrence
+        keywords: [filter-repo, bfg, secret scanning, pre-commit]
+    explanation: Once pushed publicly, removing it from Git doesn't un-leak it.
+    references:
+      - title: GitHub Docs — Removing sensitive data from a repository
+        url: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+
+  - id: git-008
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      What are benefits of **trunk-based development** (short-lived branches merged to main at
+      least daily) over long-lived feature branches? Select all that apply.
+    writtenPrompt: Compare trunk-based development with long-lived feature branches.
+    options:
+      - { text: 'Smaller merges with fewer conflicts', correct: true }
+      - { text: 'Integration problems surface early', correct: true }
+      - { text: 'Unfinished features can ship dark behind flags', correct: true }
+      - { text: 'No need for automated tests or code review' }
+      - { text: 'Releases no longer need any versioning' }
+    modelAnswer: |
+      Merging small changes often keeps conflicts small and exposes integration problems the
+      same day. Unfinished work hides behind feature flags instead of in branches. It depends on
+      a fast, trustworthy CI suite and quick reviews; it doesn't remove them.
+    rubric:
+      - point: Small, frequent merges; fewer conflicts
+        keywords: [small, frequent, conflict]
+      - point: Early integration feedback
+        keywords: [early, integration, feedback]
+      - point: Feature flags; requires good CI
+        keywords: [feature flag, flag, ci, test]
+    explanation: Long-lived branches defer integration pain; they don't remove it.
+    references:
+      - title: Trunk Based Development
+        url: https://trunkbaseddevelopment.com/
+
+  - id: git-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain how a **three-way merge** works, and why Git sometimes reports a conflict even
+      when two people edited "different things" in the same file.
+    modelAnswer: |
+      Git finds the merge base (the common ancestor) and compares both sides against it. A hunk
+      changed on only one side is taken from that side; a hunk changed on both sides in
+      overlapping or adjacent lines is a conflict, because Git works on lines, not meaning.
+      Two edits to neighbouring lines therefore conflict, while two edits that are far apart
+      but semantically incompatible merge cleanly and break at runtime, which is why CI must run
+      on the merge result.
+    rubric:
+      - point: Merge base / common ancestor
+        keywords: [merge base, common ancestor, base]
+      - point: Changed on both sides in overlapping/adjacent lines = conflict
+        keywords: [both sides, overlap, adjacent, same lines]
+      - point: Line-based, not semantic; clean merges can still break
+        keywords: [line, semantic, clean, ci]
+    explanation: '"No conflicts" is not "it works": test the merged result.'
+    references:
+      - title: Git — git-merge
+        url: https://git-scm.com/docs/git-merge
+
+  - id: git-010
+    type: single_choice
+    difficulty: 5
+    prompt: |
+      A monorepo has 4 million files and 15 years of history; `git status` takes 20 seconds and a
+      fresh clone takes an hour. Which combination helps most?
+    writtenPrompt: How do you keep Git fast in a very large monorepo?
+    options:
+      - { text: 'Partial clone, sparse checkout and the fsmonitor', correct: true }
+      - { text: 'Squash all of history into one commit every year' }
+      - { text: 'Disable the index and commit files one at a time' }
+      - { text: 'Split every directory into its own Git submodule' }
+    modelAnswer: |
+      Partial clone (`--filter=blob:none`) downloads file contents on demand; sparse checkout
+      (cone mode) materialises only the directories you work in; the filesystem monitor and
+      untracked cache make `status` look only at changed files; commit-graph and scheduled
+      maintenance (`git maintenance start`, or Scalar) speed up history walks. Rewriting history
+      or splitting into submodules trades one problem for worse ones.
+    rubric:
+      - point: Partial clone (blobs on demand)
+        keywords: [partial clone, filter, blob]
+      - point: Sparse checkout
+        keywords: [sparse]
+      - point: fsmonitor / commit-graph / maintenance / Scalar
+        keywords: [fsmonitor, commit-graph, maintenance, scalar, untracked cache]
+    explanation: Scalar bundles these settings; it came out of Microsoft's work on the Windows repo.
+    references:
+      - title: Git — Scalar
+        url: https://git-scm.com/docs/scalar

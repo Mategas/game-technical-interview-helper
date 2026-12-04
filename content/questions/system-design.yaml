@@ -1,0 +1,283 @@
+topic: system-design
+questions:
+  - id: system-design-001
+    type: ordering
+    difficulty: 1
+    prompt: Put the usual phases of a system design interview in order.
+    writtenPrompt: How do you structure a 45-minute system design interview?
+    items:
+      - Clarify requirements and scope (functional and non-functional)
+      - Estimate scale (users, requests per second, storage)
+      - Sketch the high-level design and the API
+      - Design the data model and storage
+      - Deep-dive into bottlenecks and trade-offs
+    modelAnswer: |
+      Spend the first minutes on requirements and scale so you design the right system, then a
+      simple end-to-end design with APIs and data model, then go deep where it matters
+      (hot paths, failure modes, scaling), saying the trade-offs out loud. Check in with the
+      interviewer as you go.
+    rubric:
+      - point: Requirements and estimates first
+        keywords: [requirement, clarify, estimate, scale]
+      - point: High-level design, API, data model
+        keywords: [high-level, api, data model]
+      - point: Deep dive on bottlenecks and trade-offs
+        keywords: [bottleneck, trade-off, deep]
+    explanation: Jumping straight to Kafka and Kubernetes is the most common failure.
+    references:
+      - title: ByteByteGo — A framework for system design interviews
+        url: https://bytebytego.com/courses/system-design-interview/a-framework-for-system-design-interviews
+
+  - id: system-design-002
+    type: single_choice
+    difficulty: 1
+    prompt: What does **horizontal scaling** mean?
+    writtenPrompt: Compare horizontal and vertical scaling.
+    options:
+      - { text: 'Adding more machines and spreading the load across them', correct: true }
+      - { text: 'Moving the service to a machine with more CPU and memory' }
+      - { text: 'Making each request do less work by optimising the code' }
+      - { text: 'Splitting the user interface into several smaller pages' }
+    modelAnswer: |
+      Horizontal: more instances behind a load balancer; it scales further and survives a node
+      failing, but needs stateless services or partitioned data. Vertical: a bigger machine;
+      simple, no code changes, but limited by the largest instance and a single point of
+      failure.
+    rubric:
+      - point: Horizontal = more machines
+        keywords: [more machines, instances, nodes, scale out]
+      - point: Vertical = bigger machine, with its limits
+        keywords: [bigger, vertical, limit, scale up]
+      - point: Horizontal needs statelessness/partitioning
+        keywords: [stateless, partition, shard]
+    explanation: Vertical scaling first is often the right answer for a database.
+    references:
+      - title: Wikipedia — Scalability
+        url: https://en.wikipedia.org/wiki/Scalability#Horizontal_or_scale_out
+
+  - id: system-design-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A service has 10 million daily active users, each making 20 requests a day. Roughly how
+      many requests per second is that on average?
+    writtenPrompt: How do you estimate requests per second from daily users, and how do you plan for peaks?
+    options:
+      - { text: 'About 2,300', correct: true }
+      - { text: 'About 230' }
+      - { text: 'About 23,000' }
+      - { text: 'About 200,000' }
+    modelAnswer: |
+      200 million requests a day ÷ ~86,400 s ≈ 2,300 per second (a day is roughly 10⁵ s, which
+      makes mental maths easy). Peaks are often 2–5× the average, so plan for around 10,000/s.
+    rubric:
+      - point: Daily requests ÷ seconds per day
+        keywords: [86400, 86,400, 10^5, seconds per day]
+      - point: About 2,300/s average
+        keywords: [2300, 2,300]
+      - point: Plan for peak (2–5×)
+        keywords: [peak, 2x, 5x]
+    explanation: Round aggressively; interviewers want orders of magnitude, not decimals.
+    references:
+      - title: Jeff Dean — Numbers everyone should know
+        url: https://gist.github.com/jboner/2841832
+
+  - id: system-design-004
+    type: multi_choice
+    difficulty: 2
+    prompt: What must be true for a web service to scale **horizontally** behind a load balancer? Select all that apply.
+    writtenPrompt: What makes a web service easy to scale horizontally?
+    options:
+      - { text: 'Session state lives in a shared store or a token, not in process memory', correct: true }
+      - { text: 'Uploaded files go to object storage, not the local disk', correct: true }
+      - { text: 'Instances can start and stop at any time without losing work', correct: true }
+      - { text: 'Every instance has its own separate copy of the database' }
+      - { text: 'Requests from a user must always reach the same instance' }
+    modelAnswer: |
+      Keep instances stateless and disposable: sessions in Redis or signed tokens, files in
+      object storage, background work in a queue, graceful shutdown. Then any instance can serve
+      any request and autoscaling is safe. Sticky sessions work around state; they don't remove it.
+    rubric:
+      - point: Stateless instances (shared session store)
+        keywords: [stateless, session, redis, token]
+      - point: Files in shared/object storage
+        keywords: [object storage, s3, local disk]
+      - point: Disposable (graceful start/stop)
+        keywords: [disposable, graceful, shutdown]
+    explanation: This is factor VI of the twelve-factor app.
+    references:
+      - title: The Twelve-Factor App — Processes
+        url: https://12factor.net/processes
+
+  - id: system-design-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You're designing a URL shortener expecting 100:1 reads to writes. What is the most
+      important thing to optimise?
+    writtenPrompt: Design a URL shortener. What are the key decisions?
+    options:
+      - { text: 'Fast, cacheable lookups from short code to long URL', correct: true }
+      - { text: 'Strong multi-region transactions for every new link' }
+      - { text: 'A relational schema with joins across many tables' }
+      - { text: 'Real-time analytics computed during every redirect' }
+    modelAnswer: |
+      The hot path is the redirect: a key-value lookup by code, served from cache (Redis, CDN)
+      with a replicated key-value store behind it. Codes come from a counter encoded in base62
+      (unique, short) or random IDs with collision checks. Use 302 if you need click analytics
+      (recorded asynchronously via a queue), 301 if you want browsers to cache.
+    rubric:
+      - point: Read-heavy; cache the lookup
+        keywords: [read-heavy, cache, lookup, key-value]
+      - point: Code generation (counter + base62 / random)
+        keywords: [base62, counter, random, collision]
+      - point: Analytics async; 301 vs 302
+        keywords: [async, queue, 301, 302]
+    explanation: The ratio of reads to writes drives most design decisions.
+    references:
+      - title: System Design Primer — Design Pastebin / URL shortener
+        url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md
+
+  - id: system-design-006
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: with consistent hashing, adding a node to a cluster of N nodes moves only
+      about 1/N of the keys.
+    writtenPrompt: What problem does consistent hashing solve and how?
+    answer: true
+    modelAnswer: |
+      True. Nodes and keys are hashed onto a ring; a key belongs to the next node clockwise.
+      Adding a node takes over only the keys between it and its predecessor, about 1/N, whereas
+      `hash(key) % N` remaps almost every key. Virtual nodes (many points per server) even out
+      the load.
+    rubric:
+      - point: Ring; key goes to the next node
+        keywords: [ring, clockwise, next node]
+      - point: Only ~1/N keys move vs modulo remapping all
+        keywords: [1/n, modulo, remap]
+      - point: Virtual nodes for balance
+        keywords: [virtual node, vnode, balance]
+    explanation: Used by DynamoDB, Cassandra and many caches.
+    references:
+      - title: Wikipedia — Consistent hashing
+        url: https://en.wikipedia.org/wiki/Consistent_hashing
+
+  - id: system-design-007
+    type: diagram_review
+    difficulty: 3
+    prompt: |
+      This design for uploading and processing user videos falls over during traffic spikes.
+      Click the component that is designed wrong.
+    writtenPrompt: |
+      A video upload service has the web server receive the upload and transcode it before
+      responding. What is wrong with that design?
+    diagram:
+      mermaid: |
+        flowchart LR
+          U[User] --> LB[Load balancer]
+          LB --> W[Web server: receive upload and transcode before responding]
+          W --> S[(Object storage)]
+          W --> DB[(Metadata DB)]
+    faultyNodes: [W]
+    modelAnswer: |
+      Transcoding is slow, CPU-heavy work done synchronously inside the request: spikes exhaust
+      web servers and requests time out. Upload directly to object storage with a pre-signed
+      URL, enqueue a job, let a separate worker pool (autoscaled on queue depth) transcode, and
+      notify the client when it's done.
+    rubric:
+      - point: Slow work done synchronously in the request
+        keywords: [synchronous, in the request, slow, timeout]
+      - point: Queue + worker pool
+        keywords: [queue, worker, async]
+      - point: Direct upload via pre-signed URL
+        keywords: [pre-signed, presigned, direct upload]
+    explanation: Separate request handling from heavy processing so each scales on its own.
+    references:
+      - title: AWS — Uploading objects with presigned URLs
+        url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html
+
+  - id: system-design-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A news feed must show posts from people you follow. Most users follow few people, but some
+      celebrities have 50 million followers. What design handles both?
+    writtenPrompt: Design the home timeline for a social network. How do you handle celebrity accounts?
+    options:
+      - { text: 'Fan out on write for most users, merge celebrity posts at read time', correct: true }
+      - { text: 'Fan out on write for everyone, including the celebrity accounts' }
+      - { text: 'Compute every timeline from scratch with a join on each request' }
+      - { text: 'Store each user’s timeline in a single, global SQL table' }
+    modelAnswer: |
+      Push (fan-out on write) precomputes each follower's timeline in a cache, which makes reads
+      cheap, but a celebrity post would mean 50 million writes. Pull (fan-out on read) is cheap to
+      write but slow to read. A hybrid pushes for normal accounts and pulls celebrity posts at
+      read time, merging them into the cached timeline.
+    rubric:
+      - point: Fan-out on write (push) and its cost
+        keywords: [fan-out on write, push, precompute]
+      - point: Fan-out on read (pull) and its cost
+        keywords: [fan-out on read, pull, read time]
+      - point: Hybrid for celebrities
+        keywords: [hybrid, celebrit, merge]
+    explanation: The "celebrity problem" is the standard twist in this question.
+    references:
+      - title: System Design Primer — Design the Twitter timeline
+        url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/twitter/README.md
+
+  - id: system-design-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design a **rate limiter** for a public API: 100 requests per minute per API key, enforced
+      across 50 API servers.
+    modelAnswer: |
+      Algorithm: token bucket (allows bursts, smooth refill) or sliding-window counter
+      (accurate, cheap). State: a shared store such as Redis with atomic operations (INCR with
+      expiry, or a Lua script for the bucket) so all 50 servers agree; keys by API key and window.
+      Respond with 429 and Retry-After plus rate-limit headers. Decide fail-open vs fail-closed if
+      Redis is down. For lower latency, keep local token buckets that sync periodically, trading
+      a little accuracy. Enforce at the gateway so it protects everything behind it.
+    rubric:
+      - point: Algorithm (token bucket / sliding window) and trade-offs
+        keywords: [token bucket, sliding window, fixed window, leaky]
+      - point: Shared atomic state (Redis, Lua/INCR)
+        keywords: [redis, atomic, lua, incr]
+      - point: 429 + headers; fail-open/closed
+        keywords: [429, retry-after, fail-open, fail open]
+      - point: Local approximation / gateway placement
+        keywords: [local, gateway, approximate]
+    explanation: Fixed windows let 2× the limit through at window edges; say why you'd avoid them.
+    references:
+      - title: Cloudflare blog — How we built rate limiting capable of scaling
+        url: https://blog.cloudflare.com/counting-things-a-lot-of-different-things/
+
+  - id: system-design-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design a **distributed job scheduler** that runs millions of scheduled tasks (like "send
+      this reminder at 09:00 tomorrow") exactly when due, surviving machine failures.
+    modelAnswer: |
+      Store jobs durably (partitioned by time bucket and shard) with an index on due time.
+      Scheduler nodes each own a set of partitions (leases via a coordination service or DB
+      locks), poll for jobs due in the next few seconds, and hand them to a queue; workers
+      execute them. Delivery is at-least-once, so jobs must be idempotent (dedupe by job ID and
+      run time). Leases expire on failure so another node takes over; a fencing token prevents a
+      paused old owner from double-firing. Spread hot minutes (09:00) with jitter or
+      pre-loading, handle recurring jobs by computing the next run on completion, and monitor
+      lag between due time and start time.
+    rubric:
+      - point: Durable store indexed/partitioned by due time
+        keywords: [durable, partition, due time, index]
+      - point: Ownership via leases/leader election; failover
+        keywords: [lease, leader, failover, lock]
+      - point: At-least-once + idempotency / fencing
+        keywords: [at-least-once, idempot, fencing, dedup]
+      - point: Hotspots, recurrence, lag monitoring
+        keywords: [hot, jitter, recurring, lag]
+    explanation: Exactly-once execution isn't achievable; idempotent at-least-once is.
+    references:
+      - title: Martin Kleppmann — How to do distributed locking
+        url: https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html

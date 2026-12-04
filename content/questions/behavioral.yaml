@@ -1,0 +1,271 @@
+topic: behavioral
+questions:
+  - id: behavioral-001
+    type: ordering
+    difficulty: 1
+    prompt: Put the parts of a **STAR** answer in order.
+    writtenPrompt: What is the STAR method, and what should each part contain?
+    items:
+      - Situation — the context, briefly
+      - Task — what you were responsible for
+      - Action — what you did, in the first person
+      - Result — the outcome, with numbers if you have them
+    modelAnswer: |
+      Situation and Task set the scene in two or three sentences. Most of the time goes to
+      Action: what *you* decided and did, and why. Result closes with a measurable outcome and
+      what you learned. Keep it to about two minutes.
+    rubric:
+      - point: Situation and task briefly
+        keywords: [situation, task, context]
+      - point: Action in the first person, most of the time
+        keywords: [action, i did, first person]
+      - point: Measurable result and learning
+        keywords: [result, measur, learn, outcome]
+    explanation: Most weak answers spend too long on Situation and too little on Action.
+    references:
+      - title: Amazon Jobs — Interviewing at Amazon (STAR)
+        url: https://www.amazon.jobs/content/en/how-we-hire/interview-prep
+
+  - id: behavioral-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      In a behavioural answer about a team project, which sentence gives the interviewer the
+      most signal?
+    writtenPrompt: Why should you say "I" rather than "we" in behavioural interviews?
+    options:
+      - { text: '"I proposed splitting the migration and wrote the rollback plan."', correct: true }
+      - { text: '"We worked really hard together and the launch went well."' }
+      - { text: '"The team decided to migrate and everything worked out fine."' }
+      - { text: '"We always follow best practices, so there were no issues."' }
+    modelAnswer: |
+      Interviewers assess you, not the team. Say what you specifically did, decided and why,
+      while giving credit to others for their parts. "We" hides your contribution; vague
+      positives give no evidence.
+    rubric:
+      - point: Use "I" for your own actions
+        keywords: [i did, my role, first person, own]
+      - point: Concrete actions and decisions, not vague claims
+        keywords: [specific, concrete, decision]
+    explanation: Credit the team, but make your part unmistakable.
+    references:
+      - title: Tech Interview Handbook — Behavioral interviews
+        url: https://www.techinterviewhandbook.org/behavioral-interview/
+
+  - id: behavioral-003
+    type: multi_choice
+    difficulty: 2
+    prompt: '"Tell me about a time you failed." What makes a strong answer? Select all that apply.'
+    writtenPrompt: How do you answer "Tell me about a time you failed"?
+    options:
+      - { text: 'A real failure with real consequences', correct: true }
+      - { text: 'Taking ownership of your part without blaming others', correct: true }
+      - { text: 'What you changed afterwards, and evidence it worked', correct: true }
+      - { text: 'A disguised strength, like "I work too hard"' }
+      - { text: 'A story where the failure was mostly someone else’s fault' }
+    modelAnswer: |
+      Pick a genuine failure that mattered, explain your role in it honestly, what you did to
+      recover, and what you do differently now, ideally with a later example where the lesson
+      paid off. The interviewer is testing self-awareness and growth.
+    rubric:
+      - point: Genuine failure with stakes
+        keywords: [real, genuine, consequence, stakes]
+      - point: Ownership, no blame
+        keywords: [ownership, own, blame, responsib]
+      - point: Lesson applied later
+        keywords: [learn, changed, differently, applied]
+    explanation: Humble-brags signal low self-awareness.
+    references:
+      - title: Tech Interview Handbook — Behavioral interviews
+        url: https://www.techinterviewhandbook.org/behavioral-interview/
+
+  - id: behavioral-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      "Tell me about a disagreement with a colleague." Which story structure lands best?
+    writtenPrompt: How do you answer a question about a disagreement with a colleague?
+    options:
+      - { text: 'You understood their view, used data to decide, and kept the relationship', correct: true }
+      - { text: 'You were right, escalated to your manager and they backed your position' }
+      - { text: 'You avoided the topic so that nobody would get upset during the project' }
+      - { text: 'You gave in immediately because harmony is always more important' }
+    modelAnswer: |
+      Show that you sought to understand their reasoning, framed the disagreement around the
+      goal, used data or a small experiment to decide, and committed to the outcome even if it
+      wasn't yours, and that the working relationship stayed good. "Disagree and commit" is a
+      useful phrase if you then show the commit.
+    rubric:
+      - point: Understood the other view
+        keywords: [understand, listen, their view, perspective]
+      - point: Objective criteria / data / experiment
+        keywords: [data, experiment, criteria, evidence]
+      - point: Commit and preserve the relationship
+        keywords: [commit, relationship, trust]
+    explanation: Escalation is fine as a last resort, not as the hero move.
+    references:
+      - title: Amazon — Leadership Principles (Have Backbone; Disagree and Commit)
+        url: https://www.amazon.jobs/content/en/our-workplace/leadership-principles
+
+  - id: behavioral-005
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: when asked "Why do you want to work here?", a general answer about the
+      company being innovative and growing fast is enough.
+    writtenPrompt: How should you answer "Why do you want to work here?"
+    answer: false
+    modelAnswer: |
+      False. Generic praise fits every company. Connect specifics: the product or problem
+      domain, the team's technical challenges (from the job description, engineering blog or
+      talks), and how your experience and goals fit them. It shows research and genuine
+      motivation.
+    rubric:
+      - point: Specific to the company/team/problem
+        keywords: [specific, product, team, problem]
+      - point: Connect to your experience and goals
+        keywords: [experience, goal, fit, background]
+      - point: Shows research
+        keywords: [research, blog, job description]
+    explanation: Read their engineering blog; it gives you specifics and questions to ask.
+    references:
+      - title: Tech Interview Handbook — Behavioral interviews
+        url: https://www.techinterviewhandbook.org/behavioral-interview/
+
+  - id: behavioral-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      "Tell me about a time you had to deliver with an impossible deadline." Which action shows
+      the most senior judgement?
+    writtenPrompt: How do you talk about handling an unrealistic deadline in an interview?
+    options:
+      - { text: 'Negotiated scope, shipped the essential part on time, planned the rest', correct: true }
+      - { text: 'Worked every weekend for two months so the full scope shipped on time' }
+      - { text: 'Shipped everything on time by skipping tests and code review entirely' }
+      - { text: 'Told the stakeholders that the deadline was impossible and stopped there' }
+    modelAnswer: |
+      Make the trade-off explicit: what must ship on the date and why, what can come later, and
+      what risk is acceptable. Communicate early with options, protect quality on what ships,
+      and follow through on the deferred work. Heroics hide the planning problem and don't scale.
+    rubric:
+      - point: Negotiate scope / trade-offs
+        keywords: [scope, trade-off, prioriti, mvp]
+      - point: Communicate early with options
+        keywords: [communicat, early, option, stakeholder]
+      - point: Keep quality; follow through
+        keywords: [quality, follow, deferred]
+    explanation: Sustainable pace and explicit trade-offs signal seniority more than heroics.
+    references:
+      - title: Tech Interview Handbook — Behavioral interviews
+        url: https://www.techinterviewhandbook.org/behavioral-interview/
+
+  - id: behavioral-007
+    type: open_explain
+    difficulty: 3
+    prompt: |
+      "Tell me about the project you are most proud of." Answer it out loud as if in an
+      interview, in about two minutes.
+    modelAnswer: |
+      Pick a project with real impact where you had a central role. Context in two sentences
+      (the problem and why it mattered), your role, the hardest technical or people problem and
+      how you solved it (decisions and alternatives you rejected), the measurable result
+      (latency down 60%, cost halved, adoption) and what you'd do differently. Be ready for
+      deep follow-ups on any detail you mention.
+    rubric:
+      - point: Problem and why it mattered
+        keywords: [problem, why, impact, matter]
+      - point: Your role and the hardest part
+        keywords: [my role, i, hardest, challenge]
+      - point: Decisions and alternatives
+        keywords: [decision, alternative, trade-off, chose]
+      - point: Measurable result and reflection
+        keywords: [result, percent, measur, differently]
+    explanation: Interviewers drill into whatever you mention, so only mention what you can defend.
+    references:
+      - title: Tech Interview Handbook — Behavioral interviews
+        url: https://www.techinterviewhandbook.org/behavioral-interview/
+
+  - id: behavioral-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      You find out mid-sprint that a feature you shipped last week has been silently corrupting
+      a small share of customer records. What does a strong answer say you did first?
+    writtenPrompt: |
+      Tell me about a time you discovered a serious mistake you had made. What did you do?
+    options:
+      - { text: 'Raised it right away, stopped the damage, then fixed and reported', correct: true }
+      - { text: 'Fixed it quietly in the next release so that nobody would worry' }
+      - { text: 'Waited to gather complete data before telling anyone about it' }
+      - { text: 'Reassigned it to the team that owns the database for them to fix' }
+    modelAnswer: |
+      Ownership means surfacing it immediately, mitigating (feature flag off, stop the job),
+      assessing impact, repairing data, informing affected people, and running a blameless
+      review with fixes that stop the class of bug. The story shows integrity and urgency.
+    rubric:
+      - point: Raised it immediately / transparency
+        keywords: [immediately, raised, transparen, told]
+      - point: Mitigate first, then repair
+        keywords: [mitigat, stop, flag, repair]
+      - point: Postmortem and prevention
+        keywords: [postmortem, blameless, prevent]
+    explanation: Hiding mistakes is the red flag; making them isn't.
+    references:
+      - title: Google SRE — Postmortem culture
+        url: https://sre.google/sre-book/postmortem-culture/
+
+  - id: behavioral-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      "Tell me about a time you influenced a technical decision without having authority over the
+      people involved."
+    modelAnswer: |
+      Show the mechanism: you understood the stakeholders' goals and constraints, built the case
+      with evidence (a prototype, benchmark, cost model or incident data), wrote it down (an RFC
+      or design doc), sought early feedback and allies, addressed objections, and proposed a
+      low-risk first step. Close with the outcome and how adoption went, including what you
+      conceded.
+    rubric:
+      - point: Understood others' goals and objections
+        keywords: [stakeholder, goal, objection, concern]
+      - point: Evidence (prototype, data, benchmark)
+        keywords: [prototype, data, benchmark, evidence]
+      - point: Written proposal and allies
+        keywords: [rfc, design doc, document, allies, feedback]
+      - point: Outcome and compromises
+        keywords: [outcome, adopt, compromise, conceded]
+    explanation: Senior roles are mostly influence; this question appears in almost every loop.
+    references:
+      - title: StaffEng — Staff engineer archetypes
+        url: https://staffeng.com/guides/staff-archetypes/
+
+  - id: behavioral-010
+    type: single_choice
+    difficulty: 5
+    prompt: |
+      At the end of the interview you are asked "Do you have any questions for us?" Which question
+      gives you the most useful information?
+    writtenPrompt: What questions should you ask at the end of an interview, and why?
+    options:
+      - { text: '"What would make someone in this role succeed in the first six months?"', correct: true }
+      - { text: '"How much holiday will I get, and can I work from home on Fridays?"' }
+      - { text: '"No, I think you have already covered everything I wanted to ask."' }
+      - { text: '"What does your company do, and who are its main customers?"' }
+    modelAnswer: |
+      Ask questions that reveal what the job is really like and show you've thought about it:
+      what success looks like, the team's biggest current challenge, how decisions get made,
+      on-call and release practices, how they handled a recent incident. Save benefits for the
+      recruiter; never ask what you could have looked up.
+    rubric:
+      - point: Questions about success criteria and challenges
+        keywords: [success, challenge, first six months, expectation]
+      - point: Learn about team practices / culture
+        keywords: [team, practice, decision, on-call, culture]
+      - point: Avoid questions answered by basic research
+        keywords: [research, look up, website]
+    explanation: Interviews go both ways; good questions are also a signal of seniority.
+    references:
+      - title: Julia Evans — Questions I'm asking in interviews
+        url: https://jvns.ca/blog/2013/12/30/questions-im-asking-in-interviews/

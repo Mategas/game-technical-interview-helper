@@ -19,7 +19,9 @@ guilds:
     name: Quality & Leadership
     description: People who make sure the right thing ships, well.
 
-coreTopics: [cs-fundamentals, git, testing, networking, system-design, behavioral]
+coreTopics:
+  [cs-fundamentals, git, testing, networking, system-design, behavioral, coding-practices, debugging,
+   ci-cd, agentic-workflows]
 
 topics:
   # ---------------- Core ----------------
@@ -53,6 +55,34 @@ topics:
     guild: core
     description: STAR stories, conflict, ownership, failure.
     spell: { name: STAR Shield, effect: heal, flavor: 'Situation, Task, Action, Result: composure restored.' }
+  - id: coding-practices
+    name: Coding Best Practices
+    guild: core
+    description: >-
+      Readable code, naming, small functions, error handling, code review, refactoring safely,
+      dependencies and technical debt.
+    spell: { name: Code Review, effect: eliminate, flavor: "A second pair of eyes strikes out the weakest option." }
+  - id: debugging
+    name: Debugging
+    guild: core
+    description: >-
+      Reproducing bugs, reading stack traces, bisecting, debuggers, logging, profiling and
+      finding the root cause.
+    spell: { name: git bisect, effect: hint, flavor: "Halve the history until the culprit has nowhere to hide." }
+  - id: ci-cd
+    name: CI/CD
+    guild: core
+    description: >-
+      Pipelines, build caching, artifacts, trunk-based development, deployment strategies,
+      feature flags, rollbacks and supply-chain safety.
+    spell: { name: Blue-Green Deploy, effect: retry, flavor: "Switch back to the version that worked." }
+  - id: agentic-workflows
+    name: Agentic Workflows
+    guild: core
+    description: >-
+      Working with and building AI agents: coding agents, context engineering, tools and MCP,
+      planning, verification, human review, guardrails and evals.
+    spell: { name: Plan Mode, effect: clarify, flavor: "Ask the agent for its plan before it touches anything." }
 
   # ---------------- Data & AI ----------------
   - id: sql
@@ -353,11 +383,6 @@ topics:
     guild: infrastructure
     description: Terraform, state, modules, drift, plans.
     spell: { name: terraform plan, effect: clarify, flavor: "See exactly what will change before you apply." }
-  - id: ci-cd
-    name: CI/CD
-    guild: infrastructure
-    description: Pipelines, deployment strategies, artifacts, rollbacks.
-    spell: { name: Blue-Green Deploy, effect: retry, flavor: "Switch back to the version that worked." }
   - id: observability
     name: Observability
     guild: infrastructure

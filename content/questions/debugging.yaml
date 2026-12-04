@@ -1,0 +1,290 @@
+topic: debugging
+questions:
+  - id: debugging-001
+    type: ordering
+    difficulty: 1
+    prompt: Put the steps of debugging a reported bug in a sensible order.
+    writtenPrompt: Walk through how you approach debugging a bug someone reports to you.
+    items:
+      - Reproduce the bug reliably
+      - Narrow down where it happens
+      - Form a hypothesis about the cause and test it
+      - Fix the root cause
+      - Add a regression test and verify the fix
+    modelAnswer: |
+      Reproduce first, ideally with a minimal case, so you can tell when it's fixed. Narrow the
+      search (logs, bisecting code or history, a debugger), make one hypothesis at a time and
+      test it, fix the cause rather than the symptom, and add a test that fails without the fix.
+    rubric:
+      - point: Reproduce first
+        keywords: [reproduc, minimal]
+      - point: Narrow down; hypothesis-driven
+        keywords: [narrow, hypothes, isolate, bisect]
+      - point: Root cause fix and regression test
+        keywords: [root cause, regression test, verify]
+    explanation: Changing things at random until it works leaves you not knowing what you fixed.
+    references:
+      - title: Julia Evans — The pocket guide to debugging
+        url: https://wizardzines.com/zines/debugging-guide/
+
+  - id: debugging-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A Python stack trace ends with `KeyError: 'email'`. Where do you look first?
+    writtenPrompt: How do you read a stack trace to find where a bug is?
+    options:
+      - { text: 'The last frame in your own code, where the key was looked up', correct: true }
+      - { text: 'The first line of the trace, where the program started running' }
+      - { text: 'The installed library versions, since it must be a library bug' }
+      - { text: 'Nowhere yet; you restart the service and wait to see if it recurs' }
+    modelAnswer: |
+      Python prints the innermost frame last: the bottom shows the error and the line that
+      raised it. Walk up to the deepest frame in your own code: that is where `['email']` was
+      read from a dict that didn't have it. Then ask why the data lacked the key (bad input,
+      a changed API, a missing default).
+    rubric:
+      - point: Innermost frame / bottom of a Python trace
+        keywords: [bottom, last frame, innermost, deepest]
+      - point: Find your own code's frame
+        keywords: [own code, my code, our code]
+      - point: Ask why the data was missing
+        keywords: [why, input, missing key, data]
+    explanation: Java and JavaScript print the innermost frame first; Python prints it last.
+    references:
+      - title: Python — traceback
+        url: https://docs.python.org/3/library/traceback.html
+
+  - id: debugging-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: if a bug disappears when you add logging or run it under a debugger, the
+      bug is probably gone.
+    writtenPrompt: What is a "heisenbug", and why does observing a bug sometimes hide it?
+    answer: false
+    modelAnswer: |
+      False. That's a heisenbug: observing changes the timing or memory layout, which hides a
+      race condition, uninitialised memory or an optimiser-dependent bug. It suggests a
+      timing or concurrency problem. Use low-overhead tools (tracing, record-and-replay like rr,
+      sanitizers such as TSan/ASan) and stress tests to make it reproducible.
+    rubric:
+      - point: Observation changes timing/layout
+        keywords: [timing, heisenbug, observ, layout]
+      - point: Points to races / undefined behaviour
+        keywords: [race, concurren, uninitiali, undefined]
+      - point: Tools (sanitizers, rr, stress)
+        keywords: [sanitizer, tsan, asan, rr, stress, record]
+    explanation: A bug you can't see is not a bug you've fixed.
+    references:
+      - title: rr — record and replay debugger
+        url: https://rr-project.org/
+
+  - id: debugging-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A test started failing sometime in the last 300 commits, and nobody knows which. What is
+      the fastest systematic way to find the commit?
+    writtenPrompt: How do you find which commit introduced a regression?
+    options:
+      - { text: 'git bisect, ideally automated with a test script', correct: true }
+      - { text: 'Read all 300 commit diffs carefully from the newest' }
+      - { text: 'Revert the most recent 50 commits and see what happens' }
+      - { text: 'Ask each author in turn whether their change did it' }
+    modelAnswer: |
+      Binary search over history: `git bisect start`, mark bad and good, then
+      `git bisect run ./failing-test.sh`. 300 commits take about 9 steps. It works for
+      performance regressions too, with a script that checks a threshold.
+    rubric:
+      - point: Binary search through history (bisect)
+        keywords: [bisect, binary search]
+      - point: Automate with a script
+        keywords: [bisect run, script, automat]
+      - point: ~log2(n) steps
+        keywords: [log, 9 steps, halv]
+    explanation: Bisect only works well if every commit builds; small commits pay off here.
+    references:
+      - title: Git — git-bisect
+        url: https://git-scm.com/docs/git-bisect
+
+  - id: debugging-005
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      An endpoint got 5× slower after a deploy. Which steps help find out why? Select all that apply.
+    writtenPrompt: How do you investigate a performance regression after a deploy?
+    options:
+      - { text: 'Compare traces of slow requests before and after the deploy', correct: true }
+      - { text: 'Profile the endpoint (e.g. a flame graph) under realistic load', correct: true }
+      - { text: 'Check what changed: the code diff, config, dependencies and data size', correct: true }
+      - { text: 'Add more servers and close the investigation once latency recovers' }
+      - { text: 'Rewrite the endpoint in a faster language before measuring anything' }
+    modelAnswer: |
+      Measure, don't guess: traces show which span got slower (a new query, an N+1, a remote
+      call); a profiler or flame graph shows where CPU time goes; the diff, config and
+      dependency changes narrow the suspects. Roll back first if users are hurting, then
+      investigate. Scaling out hides the regression and costs money.
+    rubric:
+      - point: Traces / compare before and after
+        keywords: [trace, span, before, after]
+      - point: Profiling / flame graph
+        keywords: [profil, flame graph]
+      - point: Inspect the change set; rollback first if needed
+        keywords: [diff, config, dependenc, rollback]
+    explanation: Most "the code is slow" bugs turn out to be one new query or call.
+    references:
+      - title: Brendan Gregg — Flame graphs
+        url: https://www.brendangregg.com/flamegraphs.html
+
+  - id: debugging-006
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This function returns the right total the first time and wrong totals afterwards. Which
+      line is the cause?
+    writtenPrompt: Why does a Python function with a mutable default argument behave differently on later calls?
+    code:
+      language: python
+      source: |
+        def add_item(item, cart=[]):
+            cart.append(item)
+            return cart
+
+        a = add_item("apple")
+        b = add_item("pear")   # expected ["pear"]
+    bugLines: [1]
+    fix:
+      options:
+        - { text: 'def add_item(item, cart=None): and create a list when it is None', correct: true }
+        - { text: 'Call cart.clear() at the end of the function before returning' }
+        - { text: 'Use cart = cart + [item] and keep the default list as it is' }
+        - { text: 'Declare cart as a global variable outside the function' }
+    modelAnswer: |
+      Default values are evaluated once, when the function is defined, so every call without
+      `cart` shares the same list: `b` becomes `["apple", "pear"]`. Use `None` as the default and
+      create a new list inside the function.
+    rubric:
+      - point: Default evaluated once at definition
+        keywords: [once, definition, defined, shared]
+      - point: Use None and create inside
+        keywords: [none, inside]
+    explanation: Linters (flake8-bugbear B006, pylint) catch this automatically.
+    references:
+      - title: Python FAQ — Why are default values shared between objects?
+        url: https://docs.python.org/3/faq/programming.html#why-are-default-values-shared-between-objects
+
+  - id: debugging-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A memory graph of a long-running service climbs steadily over days until the process is
+      killed. What is the best next step?
+    writtenPrompt: How do you find a memory leak in a long-running service?
+    options:
+      - { text: 'Take heap snapshots hours apart and compare what is growing', correct: true }
+      - { text: 'Restart the service every night with a cron job and move on' }
+      - { text: 'Double the container memory limit so it lasts twice as long' }
+      - { text: 'Turn off garbage collection so it cannot pause the service' }
+    modelAnswer: |
+      Compare heap snapshots (or allocation profiles) taken some time apart and look at which
+      object types and retainers grow: typically an unbounded cache or map, listeners that are
+      never removed, or a growing queue. Tools: Chrome DevTools/heap snapshots for Node,
+      tracemalloc or memray for Python, jmap/Eclipse MAT for the JVM, pprof for Go. Restarts
+      buy time but don't fix it.
+    rubric:
+      - point: Heap snapshots compared over time
+        keywords: [heap snapshot, snapshot, compare, diff]
+      - point: Look at retainers / growing structures
+        keywords: [retain, cache, listener, unbounded]
+      - point: Language tools (pprof, MAT, tracemalloc)
+        keywords: [pprof, mat, tracemalloc, memray, devtools]
+    explanation: Restart-as-a-fix is fine as a stopgap if you say it's a stopgap.
+    references:
+      - title: Python — tracemalloc
+        url: https://docs.python.org/3/library/tracemalloc.html
+
+  - id: debugging-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A bug happens only in production, about once a day, and you can't reproduce it locally.
+      How do you go about it?
+    modelAnswer: |
+      Gather evidence: logs, traces and error reports around each occurrence; look for what the
+      failing requests have in common (user, region, payload size, time, instance, version).
+      Compare production and local environments (config, data volume, concurrency, versions).
+      Add targeted, structured logging or a debug flag around the suspect path and wait for the
+      next occurrence. Try to reproduce with production-like data and load, or replay captured
+      requests. Consider concurrency and timing. Mitigate meanwhile (retry, guard), and once
+      found, write a test that reproduces it before fixing.
+    rubric:
+      - point: Collect and correlate evidence from occurrences
+        keywords: [logs, trace, common, correlat, pattern]
+      - point: Compare environments (config, data, load, versions)
+        keywords: [environment, config, data, version, load]
+      - point: Add targeted instrumentation
+        keywords: [instrument, logging, debug flag]
+      - point: Replay/reproduce, then test before fix
+        keywords: [replay, reproduc, test]
+    explanation: Rare bugs are found by evidence across occurrences, not by staring at code.
+    references:
+      - title: Google SRE — Effective troubleshooting
+        url: https://sre.google/sre-book/effective-troubleshooting/
+
+  - id: debugging-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Two threads update a shared counter and the final total is sometimes lower than expected,
+      but never when you step through it in a debugger. What is the likely cause?
+    writtenPrompt: Why would a shared counter end up lower than expected under concurrency?
+    options:
+      - { text: 'A race on a read-modify-write that is not atomic', correct: true }
+      - { text: 'The debugger caches the variable and hides the real value' }
+      - { text: 'Integer overflow on the counter after a few thousand increments' }
+      - { text: 'The compiler removes the increment because it looks unused' }
+    modelAnswer: |
+      `count += 1` is read, add, write. Two threads read the same value and both write value+1,
+      losing an update. Stepping in a debugger serialises the threads, hiding it. Fix with a
+      lock, an atomic increment, or by giving each thread its own counter and summing. A race
+      detector (Go `-race`, TSan) finds it quickly.
+    rubric:
+      - point: Lost update on non-atomic read-modify-write
+        keywords: [race, read-modify-write, lost update, atomic]
+      - point: Debugger changes timing
+        keywords: [debugger, timing, serial]
+      - point: Lock / atomic / per-thread; race detector
+        keywords: [lock, mutex, atomic, race detector, tsan]
+    explanation: Lower-than-expected counts are the signature of lost updates.
+    references:
+      - title: Go — Data race detector
+        url: https://go.dev/doc/articles/race_detector
+
+  - id: debugging-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A Linux service sometimes hangs for 30 seconds, then recovers. CPU is idle during the hang.
+      Which tools would you use, and what would you look for?
+    modelAnswer: |
+      Idle CPU during a hang means the process is waiting: on I/O, a lock, the network or DNS.
+      While it hangs, capture thread dumps or stacks (`jstack`, `py-spy dump`, `gdb`,
+      `/proc/<pid>/stack`) to see where threads block; `strace -p` shows the blocking syscall
+      (a `connect`, `futex` or `read`) and its duration; `ss`/`netstat` show stuck connections;
+      `iostat`/`vmstat` show disk waits or swapping. A 30-second pattern hints at a timeout:
+      DNS resolution, a TCP connect to a dead host, or a lock held during a slow call. Then
+      confirm with tracing and fix the timeout or the blocking call.
+    rubric:
+      - point: Idle CPU means waiting (I/O, lock, network)
+        keywords: [waiting, blocked, idle, i/o, lock]
+      - point: Thread dumps / stacks during the hang
+        keywords: [thread dump, stack, jstack, py-spy, gdb]
+      - point: strace / ss / iostat to find the syscall/resource
+        keywords: [strace, ss, netstat, iostat, vmstat, syscall]
+      - point: Timeouts (DNS, connect) as suspects
+        keywords: [timeout, dns, connect]
+    explanation: Round-number pauses (5 s, 30 s) almost always mean a timeout somewhere.
+    references:
+      - title: Brendan Gregg — Linux performance analysis in 60 seconds
+        url: https://www.brendangregg.com/Articles/Netflix_Linux_Perf_Analysis_60s.pdf

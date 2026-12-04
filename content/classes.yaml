@@ -9,7 +9,8 @@ classes:
     blurb: Designs APIs and services, owns data storage and keeps things fast under load.
     topics:
       { api-design: 3, databases: 3, sql: 2, caching: 2, concurrency: 2, distributed-systems: 2,
-        software-design: 2, auth: 2, messaging: 2, containers: 1, observability: 1, web-security: 1 }
+        software-design: 2, auth: 2, messaging: 2, coding-practices: 1, containers: 1, observability: 1,
+        web-security: 1 }
     starterSpells: [api-design, databases, caching, concurrency]
 
   - id: frontend
@@ -49,7 +50,9 @@ classes:
     name: Embedded / Systems Engineer
     guild: builders
     blurb: Writes software close to the metal, where every byte and microsecond counts.
-    topics: { c-cpp: 3, embedded: 3, operating-systems: 3, concurrency: 2, linux: 1, networking: 1 }
+    topics:
+      { c-cpp: 3, embedded: 3, operating-systems: 3, concurrency: 2, debugging: 2, linux: 1,
+        networking: 1 }
     starterSpells: [c-cpp, embedded, operating-systems]
 
   # ---------------- Data & AI ----------------
@@ -103,9 +106,9 @@ classes:
     guild: data-ai
     blurb: Builds products on top of large language models, with retrieval, evals and guardrails.
     topics:
-      { llm-engineering: 3, machine-learning: 1, python-data: 2, api-design: 2, mlops: 1,
-        web-security: 1, data-system-design: 1 }
-    starterSpells: [llm-engineering, python-data, api-design]
+      { llm-engineering: 3, agentic-workflows: 3, machine-learning: 1, python-data: 2, api-design: 2,
+        mlops: 1, web-security: 1, data-system-design: 1 }
+    starterSpells: [llm-engineering, agentic-workflows, python-data, api-design]
 
   # ---------------- Infrastructure ----------------
   - id: devops
@@ -155,7 +158,9 @@ classes:
     name: QA / SDET
     guild: quality-leadership
     blurb: Builds the safety net, from test strategy to automation.
-    topics: { test-automation: 3, qa-strategy: 3, testing: 2, ci-cd: 1, api-design: 1, javascript: 1 }
+    topics:
+      { test-automation: 3, qa-strategy: 3, testing: 2, ci-cd: 2, debugging: 2, api-design: 1,
+        javascript: 1 }
     starterSpells: [test-automation, qa-strategy, testing]
 
   - id: solutions-architect
@@ -171,5 +176,7 @@ classes:
     name: Engineering Manager
     guild: quality-leadership
     blurb: Grows people and teams that deliver.
-    topics: { people-management: 3, delivery: 3, tech-leadership: 2, behavioral: 2 }
+    topics:
+      { people-management: 3, delivery: 3, tech-leadership: 2, behavioral: 2, coding-practices: 1,
+        agentic-workflows: 1 }
     starterSpells: [people-management, delivery, tech-leadership]
