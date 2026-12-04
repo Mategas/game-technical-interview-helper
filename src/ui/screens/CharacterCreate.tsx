@@ -263,8 +263,9 @@ function CreateForm({ index }: { index: ContentIndex }) {
           )}
           {packOnly && (
             <p className="small dim">
-              Only this pack&apos;s questions come up, so there is no class to pick. Tick the box to
-              choose a class and companion whose bank questions join the pack&apos;s.
+              Only this pack&apos;s questions come up, so your class only changes how your hero
+              looks. Tick the box to choose a class and companion whose bank questions join the
+              pack&apos;s.
             </p>
           )}
         </div>
@@ -281,6 +282,14 @@ function CreateForm({ index }: { index: ContentIndex }) {
           <Glossary glossary={pack.meta.glossary} />
         </details>
       ) : null}
+
+      {packOnly && (
+        <HeroLook
+          index={index}
+          classId={f.classId}
+          onPick={(classId) => set({ classId, secondaryId: '' })}
+        />
+      )}
 
       {!packOnly && (
         <fieldset className="field">
@@ -600,6 +609,53 @@ function CreateForm({ index }: { index: ContentIndex }) {
         )}
         {poolSize === 0 && <span className="small warn">No questions for this class yet.</span>}
       </div>
+    </div>
+  );
+}
+
+/** In a pack-only run the class is only a look: a small picker for the hero's sprite. */
+function HeroLook({
+  index,
+  classId,
+  onPick,
+}: {
+  index: ContentIndex;
+  classId: string;
+  onPick: (classId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const cls = index.classes.find((c) => c.id === classId);
+  return (
+    <div className="field hero-look">
+      <div className="row">
+        <span className="small muted">Hero look</span>
+        <PixelSprite sprite={heroSprite(classId)} scale={2} />
+        <span className="small">{cls?.name}</span>
+        <button
+          className="btn btn--ghost btn--small"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? 'Done' : 'Change'}
+        </button>
+      </div>
+      {open && (
+        <div className="hero-look__options" role="radiogroup" aria-label="Hero look">
+          {index.classes.map((c) => (
+            <button
+              key={c.id}
+              role="radio"
+              aria-checked={c.id === classId}
+              aria-label={c.name}
+              title={c.name}
+              className="hero-look__option"
+              onClick={() => onPick(c.id)}
+            >
+              <PixelSprite sprite={heroSprite(c.id)} scale={2} />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

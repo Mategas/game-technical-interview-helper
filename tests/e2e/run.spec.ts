@@ -248,9 +248,20 @@ test.describe('Runs', () => {
     await expect(spells).toHaveCount(2);
     await expect(spells.filter({ hasText: /0 questions/ })).toHaveCount(0);
 
+    // The class is only a look here: picking one keeps the spells.
+    await page.getByRole('button', { name: 'Change' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Hero look' })
+      .getByRole('radio', { name: 'Site Reliability Engineer' })
+      .click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('.hero-look')).toContainText('Site Reliability Engineer');
+    await expect(spells).toHaveCount(2);
+
     // Mixing in bank questions brings the class back, with its topics' spells.
     await page.getByLabel(/Mix in questions from the bank/).check();
     await expect(hero).toBeVisible();
+    await expect(page.locator('.hero-sheet__name')).toHaveText('Site Reliability Engineer');
     expect(await spells.count()).toBeGreaterThan(2);
 
     await page.getByLabel(/Mix in questions from the bank/).uncheck();
