@@ -34,7 +34,7 @@ questions:
       most signal?
     writtenPrompt: Why should you say "I" rather than "we" in behavioural interviews?
     options:
-      - { text: '"I proposed splitting the migration and wrote the rollback plan."', correct: true }
+      - { text: '"I proposed splitting it and wrote the rollback plan."', correct: true }
       - { text: '"We worked really hard together and the launch went well."' }
       - { text: '"The team decided to migrate and everything worked out fine."' }
       - { text: '"We always follow best practices, so there were no issues."' }
@@ -86,7 +86,7 @@ questions:
       "Tell me about a disagreement with a colleague." Which story structure lands best?
     writtenPrompt: How do you answer a question about a disagreement with a colleague?
     options:
-      - { text: 'You understood their view, used data to decide, and kept the relationship', correct: true }
+      - { text: 'You listened, decided with data, kept the relationship', correct: true }
       - { text: 'You were right, escalated to your manager and they backed your position' }
       - { text: 'You avoided the topic so that nobody would get upset during the project' }
       - { text: 'You gave in immediately because harmony is always more important' }
@@ -195,7 +195,7 @@ questions:
     writtenPrompt: |
       Tell me about a time you discovered a serious mistake you had made. What did you do?
     options:
-      - { text: 'Raised it right away, stopped the damage, then fixed and reported', correct: true }
+      - { text: 'Raised it at once, contained it, fixed and reported', correct: true }
       - { text: 'Fixed it quietly in the next release so that nobody would worry' }
       - { text: 'Waited to gather complete data before telling anyone about it' }
       - { text: 'Reassigned it to the team that owns the database for them to fix' }
@@ -249,7 +249,7 @@ questions:
       gives you the most useful information?
     writtenPrompt: What questions should you ask at the end of an interview, and why?
     options:
-      - { text: '"What would make someone in this role succeed in the first six months?"', correct: true }
+      - { text: '"What does success look like here in six months?"', correct: true }
       - { text: '"How much holiday will I get, and can I work from home on Fridays?"' }
       - { text: '"No, I think you have already covered everything I wanted to ask."' }
       - { text: '"What does your company do, and who are its main customers?"' }

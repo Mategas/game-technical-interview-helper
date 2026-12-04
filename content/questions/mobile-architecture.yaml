@@ -8,7 +8,7 @@ questions:
       have every user on it in minutes?
     writtenPrompt: How is releasing mobile apps different from releasing web apps?
     options:
-      - { text: 'Releases go through app store review and users update when they choose', correct: true }
+      - { text: 'Store review, and users update when they choose', correct: true }
       - { text: 'Mobile apps are compiled, so changes can only ship once a year' }
       - { text: 'Phones cannot download updates over mobile networks at all' }
       - { text: 'App stores only accept one release per app every month' }
@@ -145,7 +145,7 @@ questions:
       fits?
     writtenPrompt: What is server-driven UI and what are its trade-offs?
     options:
-      - { text: 'Server-driven UI: the server sends a layout of known components', correct: true }
+      - { text: 'Server-driven UI from known components', correct: true }
       - { text: 'Download and run new native code from the server every week' }
       - { text: 'Embed the whole home screen as a website in a web view always' }
       - { text: 'Release a new app version every week and force all to update' }

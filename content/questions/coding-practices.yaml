@@ -177,7 +177,7 @@ questions:
       to change the discount rules. What is the safest first step?
     writtenPrompt: How do you change a large, tangled function safely?
     options:
-      - { text: 'Add tests around current behaviour, then extract the discount logic', correct: true }
+      - { text: 'Pin behaviour with tests, then extract the logic', correct: true }
       - { text: 'Rewrite the whole function from scratch in a cleaner style first' }
       - { text: 'Edit the discount lines in place and test manually in staging' }
       - { text: 'Copy the function, change the copy and keep both versions forever' }
@@ -206,7 +206,7 @@ questions:
       them safe and up to date?
     writtenPrompt: How do you manage third-party dependencies in a long-lived codebase?
     options:
-      - { text: 'Lockfile, automated update PRs with CI, and vulnerability scanning', correct: true }
+      - { text: 'Lockfile, automated update PRs and scanning', correct: true }
       - { text: 'Always install the latest version of every package at deploy time' }
       - { text: 'Never update a package once the service works, to avoid any risk' }
       - { text: 'Copy the source of every dependency into the repository by hand' }

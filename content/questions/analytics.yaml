@@ -6,7 +6,7 @@ questions:
     prompt: What is a **North Star metric**?
     writtenPrompt: What is a North Star metric? Give an example for a product you know.
     options:
-      - { text: 'One metric that best captures the value customers get from the product', correct: true }
+      - { text: 'The metric that best captures customer value', correct: true }
       - { text: 'The metric that grew fastest in the last quarter of the year' }
       - { text: 'A metric only the executive team is allowed to see and change' }
       - { text: 'The total number of registered users since the product started' }
@@ -175,7 +175,7 @@ questions:
       What is the root fix?
     writtenPrompt: Two teams report different numbers for the same metric. What do you do?
     options:
-      - { text: 'Agree one definition and compute it once in a shared metrics layer', correct: true }
+      - { text: 'Agree one definition in a shared metrics layer', correct: true }
       - { text: 'Average the two numbers in every report until someone complains' }
       - { text: 'Let each team keep its own number, since both have their reasons' }
       - { text: 'Delete one team’s dashboard and keep the more senior team’s' }

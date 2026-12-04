@@ -63,7 +63,7 @@ questions:
       make TypeScript report an error when a new shape kind is added but not handled?
     writtenPrompt: What is a discriminated union and how do you check exhaustiveness?
     options:
-      - { text: "switch on kind and assign the default case to a variable of type never", correct: true }
+      - { text: "switch on kind; assign the default case to never", correct: true }
       - { text: "Use 'as Shape' casts in every branch so the compiler knows the type" }
       - { text: "Add an index signature to Shape so any kind of shape is allowed" }
       - { text: "Make kind a plain string instead, so that new kinds can be added" }
@@ -115,7 +115,7 @@ questions:
       doesn't?
     writtenPrompt: What are generics in TypeScript and why use them?
     options:
-      - { text: 'The return type follows the input type, e.g. number[] gives number', correct: true }
+      - { text: 'The return type follows the input type', correct: true }
       - { text: 'Faster code at runtime, because generics are compiled specially' }
       - { text: 'It lets the function accept arrays and objects interchangeably' }
       - { text: 'Nothing; generics are only for documentation and are ignored' }

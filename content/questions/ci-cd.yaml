@@ -6,7 +6,7 @@ questions:
     prompt: What is the difference between **continuous delivery** and **continuous deployment**?
     writtenPrompt: Explain continuous integration, continuous delivery and continuous deployment.
     options:
-      - { text: 'Delivery keeps every change releasable; deployment releases it automatically', correct: true }
+      - { text: 'Delivery keeps changes releasable; deployment ships them', correct: true }
       - { text: 'Delivery is for mobile apps and deployment is for web apps and backends' }
       - { text: 'They mean the same thing, and the two names are used interchangeably' }
       - { text: 'Deployment needs a manual approval step, while delivery never has one' }
@@ -218,7 +218,7 @@ questions:
       old instances crash. What practice prevents this?
     writtenPrompt: How do you deploy database schema changes without downtime?
     options:
-      - { text: 'Expand and contract: add, migrate, switch reads, then drop later', correct: true }
+      - { text: 'Expand and contract over several deploys', correct: true }
       - { text: 'Run the rename migration first and deploy all instances at once' }
       - { text: 'Stop all traffic during each deploy so versions never overlap' }
       - { text: 'Keep the column name forever and never change any schema' }

@@ -32,7 +32,7 @@ questions:
     prompt: What does a **TTL** on a cache entry do?
     writtenPrompt: What is a cache TTL and how do you choose one?
     options:
-      - { text: 'Expires the entry after a set time so it gets reloaded', correct: true }
+      - { text: 'Expires the entry so it gets reloaded', correct: true }
       - { text: 'Limits how many clients can read the entry at once' }
       - { text: 'Encrypts the entry while it is stored in memory' }
       - { text: 'Copies the entry to every region automatically' }
@@ -60,7 +60,7 @@ questions:
       falls over. What is this called and how do you prevent it?
     writtenPrompt: What is a cache stampede and how do you prevent it?
     options:
-      - { text: 'A stampede; let one request rebuild while the others wait or serve stale', correct: true }
+      - { text: 'A stampede; let one request rebuild, others wait', correct: true }
       - { text: 'Cache poisoning; you prevent it by encrypting all of the keys in Redis' }
       - { text: 'A memory leak; you prevent it by giving the cache servers far more RAM' }
       - { text: 'Thrashing; you prevent it by lowering the TTL of the key to one second' }
@@ -112,7 +112,7 @@ questions:
       key. Occasionally the cache holds the old value for hours. What race can cause this?
     writtenPrompt: Describe a race that leaves stale data in a cache-aside cache, and how to limit it.
     options:
-      - { text: 'A reader loads the old row, then caches it after the delete ran', correct: true }
+      - { text: 'A reader caches the old row after the delete', correct: true }
       - { text: 'Redis lost the delete command because it was sent over UDP' }
       - { text: 'The database committed the write twice and both copies are old' }
       - { text: 'The TTL was too long, which is the only possible cause here' }

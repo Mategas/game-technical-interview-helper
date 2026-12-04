@@ -6,7 +6,7 @@ questions:
     prompt: What is the most effective defence against **SQL injection**?
     writtenPrompt: What is SQL injection and how do you prevent it?
     options:
-      - { text: 'Parameterised queries, so input is never parsed as SQL', correct: true }
+      - { text: 'Parameterised queries', correct: true }
       - { text: 'Escaping single quotes in user input with a regex' }
       - { text: 'Hiding database error messages from all of the users' }
       - { text: 'Only accepting POST requests rather than GET requests' }
@@ -127,7 +127,7 @@ questions:
     prompt: What does a strict **Content Security Policy** with nonces mainly protect against?
     writtenPrompt: What is a Content Security Policy and how does a nonce-based policy work?
     options:
-      - { text: 'Injected scripts running, even if an XSS bug exists', correct: true }
+      - { text: 'Injected scripts running after an XSS bug', correct: true }
       - { text: 'SQL injection in the backend database queries' }
       - { text: 'Brute-force attacks against the login form' }
       - { text: 'Denial-of-service floods from many IP addresses' }
@@ -184,7 +184,7 @@ questions:
       risk?
     writtenPrompt: What is SSRF and how do you defend a URL-fetching feature against it?
     options:
-      - { text: 'SSRF: the server can be made to fetch internal or cloud metadata URLs', correct: true }
+      - { text: 'SSRF: the server fetches internal URLs for you', correct: true }
       - { text: 'XSS, because the preview text is shown in the user’s own browser' }
       - { text: 'CSRF, because the request uses the user’s session cookie' }
       - { text: 'Clickjacking, because the preview could be shown inside a frame' }

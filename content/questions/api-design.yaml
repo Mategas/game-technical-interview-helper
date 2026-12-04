@@ -59,7 +59,7 @@ questions:
       What is the standard fix?
     writtenPrompt: What is an idempotency key and how does a server implement it?
     options:
-      - { text: 'The client sends an Idempotency-Key; the server stores and replays the result', correct: true }
+      - { text: 'An Idempotency-Key the server stores and replays', correct: true }
       - { text: 'Disable retries in the mobile client so a request is never sent again' }
       - { text: 'Make the payment endpoint a GET request so it is idempotent by default' }
       - { text: 'Ask the customer to confirm the payment twice before charging the card' }
@@ -88,7 +88,7 @@ questions:
       see duplicates and the endpoint gets slow on deep pages. What is better?
     writtenPrompt: Compare offset pagination with cursor (keyset) pagination.
     options:
-      - { text: 'Cursor pagination: return an opaque cursor after the last row seen', correct: true }
+      - { text: 'Cursor pagination after the last row seen', correct: true }
       - { text: 'Return every row in a single response so pagination is not needed' }
       - { text: 'Keep the page numbers but cache every page for twenty-four hours' }
       - { text: 'Raise the page size to 5,000 so fewer pages need to be requested' }

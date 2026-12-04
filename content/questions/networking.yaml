@@ -109,7 +109,7 @@ questions:
     prompt: What is the main difference between a **layer 4** and a **layer 7** load balancer?
     writtenPrompt: Compare layer 4 and layer 7 load balancing and when you'd use each.
     options:
-      - { text: 'L7 can route on HTTP paths, headers and cookies; L4 only sees IPs and ports', correct: true }
+      - { text: 'L7 routes on HTTP details; L4 sees only IPs and ports', correct: true }
       - { text: 'L4 balancers terminate TLS, while L7 balancers never can do so' }
       - { text: 'L7 balancers work only with UDP and L4 balancers only with TCP' }
       - { text: 'L4 is for internal traffic and L7 is only for traffic from the internet' }
@@ -194,7 +194,7 @@ questions:
       A service making many short-lived outbound connections starts failing to open new ones.
       What is going on and how do you fix it?
     options:
-      - { text: 'Ephemeral ports exhausted by connections stuck in TIME_WAIT', correct: true }
+      - { text: 'Ephemeral ports used up by TIME_WAIT', correct: true }
       - { text: 'The DNS resolver is returning IPv6 addresses only' }
       - { text: 'The remote TLS certificate has expired overnight' }
       - { text: 'The server has run out of RAM for its page cache' }
