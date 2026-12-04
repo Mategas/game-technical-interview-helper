@@ -108,9 +108,28 @@ Everything you answer, in Study mode or in a run, is remembered in the browser. 
 ## The question bank
 
 The built-in questions live in `content/questions/<topic>.yaml`, one file per topic, and every
-question can be answered by picking, writing or speaking. The **Data Engineer** class is the first
-to be fully stocked: 249 questions over 18 topics, from difficulty 1 to 5, covering tools and the
-ideas behind them, so you can map what you know onto whatever stack the interviewer uses.
+question can be answered by picking, writing or speaking. All 835 questions over 76 topics run
+from difficulty 1 to 5, and every one of the 20 classes is fully stocked (no class is in early
+access any more). Questions cover tools and the ideas behind them, so you can map what you know
+onto whatever stack the interviewer uses.
+
+**Core topics** are shared by every class, at a lower weight than the class's own topics:
+CS Fundamentals, Git, Testing, Networking, System Design, Behavioural, and four that come up in
+almost every engineering interview today: **Coding Best Practices** (reviews, refactoring,
+naming, dependencies), **Debugging** (bisecting, profilers, flaky failures), **CI/CD**
+(pipelines, deployment strategies, migrations, supply chain) and **Agentic Workflows** (tool use,
+MCP, context engineering, prompt injection, evals, working with coding agents).
+
+Each guild has its own topics:
+
+| Guild                | Topics                                                                                                                                                                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Builders             | API Design, Databases, Caching, Concurrency, Distributed Systems, Software Design, Auth, Messaging, JavaScript, TypeScript, React, CSS & Layout, Web Performance, Accessibility, Web Security, Browser, iOS, Android, Mobile Architecture, Game Engines, Game Math, Graphics, C/C++, Operating Systems, Embedded |
+| Data & AI            | The Data Engineer topics below, plus Statistics, Experimentation, Analytics, Machine Learning, Deep Learning, MLOps, LLM Engineering                                                                                                                                                                             |
+| Infrastructure       | Linux, Containers, Kubernetes, Infrastructure as Code, Observability, Incident Response, SRE, Cloud Architecture, Security Engineering, Database Administration                                                                                                                                                  |
+| Quality & Leadership | Test Automation, QA Strategy, Solutions Architecture, People Management, Delivery, Tech Leadership                                                                                                                                                                                                               |
+
+The Data Engineer class has the deepest bank, with 18 topics of its own:
 
 | Topic                         | What it covers                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------- |
@@ -202,3 +221,5 @@ The build uses relative paths, so the `dist/` folder can also be zipped and uplo
 - [x] M8 Polish: deeper AI follow-ups, character select with class sprites, questions read
       aloud, sharp viewport text, music and sound effects, Settings, an accessibility pass and
       Mock Interview
+- [x] M9 Content wave for every class, new core topics (Coding Best Practices, Debugging, CI/CD,
+      Agentic Workflows) and monsters for every guild
