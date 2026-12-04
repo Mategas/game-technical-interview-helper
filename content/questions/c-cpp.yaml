@@ -1,0 +1,278 @@
+topic: c-cpp
+questions:
+  - id: c-cpp-001
+    type: spot_the_bug
+    difficulty: 1
+    prompt: This function sometimes returns garbage. Which line is the bug?
+    writtenPrompt: Why is returning a pointer to a local variable a bug in C?
+    code:
+      language: c
+      source: |
+        char *greeting(const char *name) {
+            char buf[64];
+            snprintf(buf, sizeof buf, "Hello, %s", name);
+            return buf;
+        }
+    bugLines: [4]
+    fix:
+      options:
+        - { text: 'Have the caller pass in a buffer and its size', correct: true }
+        - { text: 'Return &buf[0] instead of returning buf directly from here' }
+        - { text: 'Use sprintf in place of snprintf so the string fits fully' }
+        - { text: 'Make buf larger, for example 4096 bytes, so it is safe' }
+    modelAnswer: |
+      `buf` lives on the stack and is destroyed when the function returns, so the pointer
+      dangles. Have the caller provide the buffer, allocate with malloc (caller frees), or in
+      C++ return a `std::string`.
+    rubric:
+      - point: Stack lifetime ends at return; dangling pointer
+        keywords: [stack, dangling, lifetime, return]
+      - point: Caller buffer / malloc / std::string
+        keywords: [caller, malloc, std::string, buffer]
+    explanation: Compilers warn about this; treat warnings as errors.
+    references:
+      - title: cppreference — Lifetime
+        url: https://en.cppreference.com/w/cpp/language/lifetime
+
+  - id: c-cpp-002
+    type: single_choice
+    difficulty: 1
+    prompt: In modern C++, what should usually own a heap-allocated object with a single owner?
+    writtenPrompt: What is RAII, and which smart pointers should you use in modern C++?
+    options:
+      - { text: 'std::unique_ptr', correct: true }
+      - { text: 'A raw pointer freed with delete when done' }
+      - { text: 'std::shared_ptr in every possible case' }
+      - { text: 'A global variable that is never freed at all' }
+    modelAnswer: |
+      RAII ties a resource's lifetime to an object: the destructor releases it, even on early
+      returns and exceptions. `std::unique_ptr` (created with `make_unique`) expresses single
+      ownership at zero cost; `shared_ptr` is for genuinely shared ownership and has
+      reference-count overhead; raw pointers and references are for non-owning access.
+    rubric:
+      - point: RAII destructors release resources
+        keywords: [raii, destructor]
+      - point: unique_ptr for single ownership
+        keywords: [unique_ptr, make_unique]
+      - point: shared_ptr cost; raw for non-owning
+        keywords: [shared_ptr, reference count, non-owning]
+    explanation: The rule of zero says most classes shouldn't manage resources by hand.
+    references:
+      - title: C++ Core Guidelines — Resource management
+        url: https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-resource
+
+  - id: c-cpp-003
+    type: multi_choice
+    difficulty: 2
+    prompt: Which of the following are undefined behaviour in C or C++? Select all that apply.
+    writtenPrompt: What is undefined behaviour in C/C++, with examples, and why is it dangerous?
+    options:
+      - { text: 'Signed integer overflow', correct: true }
+      - { text: 'Reading an array one past its end', correct: true }
+      - { text: 'Using memory after it has been freed', correct: true }
+      - { text: 'Unsigned integer overflow (wraps around)' }
+      - { text: 'Calling a function through a valid pointer' }
+    modelAnswer: |
+      UB means the standard places no requirements, and optimisers assume it never happens, so
+      it can delete checks or produce baffling behaviour. Examples: signed overflow,
+      out-of-bounds access, use-after-free, null dereference, data races, strict-aliasing
+      violations. Unsigned overflow is defined (modulo arithmetic). Catch it with sanitizers
+      (ASan, UBSan, TSan).
+    rubric:
+      - point: UB lets the optimiser assume it never happens
+        keywords: [undefined, optimi, assume]
+      - point: Examples (signed overflow, OOB, use-after-free)
+        keywords: [signed overflow, out of bounds, use-after-free, 'null']
+      - point: Sanitizers
+        keywords: [sanitizer, asan, ubsan, tsan]
+    explanation: '"It works on my machine" is a classic UB symptom.'
+    references:
+      - title: cppreference — Undefined behavior
+        url: https://en.cppreference.com/w/cpp/language/ub
+
+  - id: c-cpp-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: `std::move(x)` moves the contents of `x` by itself.
+    writtenPrompt: What does std::move actually do, and what is move semantics for?
+    answer: false
+    modelAnswer: |
+      False. `std::move` is only a cast to an rvalue reference; the move happens when that
+      rvalue is passed to a move constructor or move assignment, which steals the resources
+      (for example a vector's buffer) instead of copying. The moved-from object is left valid
+      but unspecified. Mark move constructors `noexcept` so containers use them.
+    rubric:
+      - point: std::move is a cast to rvalue reference
+        keywords: [cast, rvalue]
+      - point: Move constructor steals resources
+        keywords: [move constructor, steal, instead of copy]
+      - point: Valid but unspecified; noexcept
+        keywords: [unspecified, noexcept]
+    explanation: Without noexcept, std::vector copies on reallocation to keep its guarantees.
+    references:
+      - title: cppreference — std::move
+        url: https://en.cppreference.com/w/cpp/utility/move
+
+  - id: c-cpp-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A loop stores pointers to elements of a `std::vector` and then calls `push_back`. Later the
+      program crashes when it uses those pointers. Why?
+    writtenPrompt: What is iterator invalidation in C++, with an example?
+    options:
+      - { text: 'push_back may reallocate, invalidating them', correct: true }
+      - { text: 'Vectors always store their elements in a linked list internally' }
+      - { text: 'Pointers to vector elements become invalid after every single read' }
+      - { text: 'push_back sorts the vector, so the elements move to new positions' }
+    modelAnswer: |
+      When size exceeds capacity, the vector allocates a bigger buffer and moves elements, so
+      pointers, references and iterators to old elements dangle. Reserve capacity up front,
+      store indices instead of pointers, or use a container with stable addresses (std::deque
+      for push_back at ends, std::list, or a pool).
+    rubric:
+      - point: Reallocation on growth
+        keywords: [realloc, capacity, grow]
+      - point: Pointers/iterators invalidated
+        keywords: [invalidat, dangl, iterator]
+      - point: reserve / indices / stable container
+        keywords: [reserve, index, deque, stable]
+    explanation: Erasing elements invalidates iterators after the erased position too.
+    references:
+      - title: cppreference — std::vector iterator invalidation
+        url: https://en.cppreference.com/w/cpp/container/vector
+
+  - id: c-cpp-006
+    type: matching
+    difficulty: 3
+    prompt: Match each C++ cast to when you would use it.
+    writtenPrompt: Explain static_cast, dynamic_cast, const_cast and reinterpret_cast.
+    pairs:
+      - { left: static_cast, right: Well-defined conversions checked at compile time }
+      - { left: dynamic_cast, right: Checked downcast in a polymorphic hierarchy at run time }
+      - { left: const_cast, right: Add or remove const }
+      - { left: reinterpret_cast, right: Reinterpret raw bits, such as pointer to integer }
+    modelAnswer: |
+      Named casts make intent searchable and restrict what each can do, unlike C-style casts,
+      which silently try them all. dynamic_cast needs RTTI and returns nullptr (or throws for
+      references) on failure. Modifying a truly const object after const_cast is UB;
+      reinterpret_cast easily breaks strict aliasing (use std::bit_cast or memcpy instead).
+    rubric:
+      - point: static vs dynamic cast
+        keywords: [static_cast, dynamic_cast, rtti, downcast]
+      - point: const_cast and reinterpret_cast risks
+        keywords: [const_cast, reinterpret_cast, aliasing]
+      - point: Prefer named casts over C-style; bit_cast
+        keywords: [c-style, bit_cast, memcpy]
+    explanation: A C-style cast can silently become a reinterpret_cast.
+    references:
+      - title: cppreference — Explicit type conversion
+        url: https://en.cppreference.com/w/cpp/language/explicit_cast
+
+  - id: c-cpp-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      In C++, a class that manages a resource needs a destructor, copy constructor and copy
+      assignment operator together. This guideline is called the rule of ____ (a number).
+    accepted: [three, '3', five, '5']
+    modelAnswer: |
+      The rule of three (rule of five with the move constructor and move assignment). The rule of
+      zero is better still: let members like unique_ptr and vector manage resources so the
+      compiler-generated special members are correct.
+    rubric:
+      - point: Rule of three/five
+        keywords: [three, five]
+      - point: Rule of zero
+        keywords: [zero, unique_ptr, vector]
+    explanation: Forgetting the copy constructor leads to double frees.
+    references:
+      - title: cppreference — The rule of three/five/zero
+        url: https://en.cppreference.com/w/cpp/language/rule_of_three
+
+  - id: c-cpp-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Two threads each increment their own counter in an array `long counters[2]`. It scales
+      badly: two threads are slower than one. What is the likely cause?
+    writtenPrompt: What is false sharing, and how do you avoid it?
+    options:
+      - { text: 'False sharing; pad counters onto separate cache lines', correct: true }
+      - { text: 'A data race, because the two counters are in the same array object' }
+      - { text: 'The compiler turned the loops into a single thread at compile time' }
+      - { text: 'Increments are atomic by default, and that makes them slow to run' }
+    modelAnswer: |
+      Both counters sit on the same 64-byte cache line. Each write invalidates the other core's
+      copy, so the line ping-pongs between caches. Align each counter to its own line
+      (`alignas(std::hardware_destructive_interference_size)` or padding) or accumulate in
+      locals and combine at the end.
+    rubric:
+      - point: Same cache line ping-pongs
+        keywords: [cache line, false sharing, invalidat]
+      - point: Pad/align to separate lines
+        keywords: [alignas, pad, interference_size, separate]
+      - point: Thread-local accumulation
+        keywords: [local, combine, thread-local]
+    explanation: No data race exists here; it's purely a performance problem.
+    references:
+      - title: cppreference — hardware_destructive_interference_size
+        url: https://en.cppreference.com/w/cpp/thread/hardware_destructive_interference_size
+
+  - id: c-cpp-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain what happens between running the compiler on several .cpp files and getting an
+      executable, and why you'd get "undefined reference" or "multiple definition" errors.
+    modelAnswer: |
+      Each .cpp is preprocessed (includes and macros expanded) into a translation unit, compiled
+      to assembly and assembled into an object file containing symbols defined and referenced.
+      The linker combines object files and libraries, resolving each reference to exactly one
+      definition (the one-definition rule). "Undefined reference" means a declared symbol has
+      no definition linked (missing source/library, wrong link order, mismatched signature or
+      missing extern "C"). "Multiple definition" means a non-inline function or variable is
+      defined in a header included in several units; mark it inline or move it to one .cpp.
+    rubric:
+      - point: Preprocess, compile, assemble per translation unit
+        keywords: [preprocess, translation unit, object file]
+      - point: Linker resolves symbols; ODR
+        keywords: [linker, symbol, one-definition, odr]
+      - point: Undefined reference causes
+        keywords: [undefined reference, missing, link order, extern "c"]
+      - point: Multiple definition fix (inline)
+        keywords: [multiple definition, inline, header]
+    explanation: Name mangling is why C and C++ symbols don't match without extern "C".
+    references:
+      - title: cppreference — Translation phases
+        url: https://en.cppreference.com/w/cpp/language/translation_phases
+
+  - id: c-cpp-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A long-running C++ server's memory grows slowly over days, but leak checkers report no
+      leaks. What could be going on and how do you investigate?
+    modelAnswer: |
+      Candidates: logical leaks (caches or maps that grow without eviction, listeners never
+      removed); shared_ptr cycles (not "leaked" while reachable); heap fragmentation, where freed
+      memory can't be returned to the OS; allocator behaviour (glibc arenas per thread hold
+      memory). Investigate by tracking RSS against heap stats (malloc_info, jemalloc/tcmalloc
+      stats), heap profiling over time (heaptrack, jemalloc prof, massif) and comparing
+      snapshots to see which allocation sites grow, adding metrics for container sizes. Fixes:
+      bounded caches, weak_ptr to break cycles, a different allocator (jemalloc) or arena
+      limits, object pools for long-lived churn.
+    rubric:
+      - point: Logical leaks / unbounded caches
+        keywords: [cache, unbounded, logical, grow]
+      - point: shared_ptr cycles
+        keywords: [cycle, shared_ptr, weak_ptr]
+      - point: Fragmentation / allocator arenas
+        keywords: [fragment, arena, allocator, jemalloc, tcmalloc]
+      - point: Heap profiling snapshots over time
+        keywords: [heaptrack, massif, heap profil, snapshot]
+    explanation: Leak checkers only report memory unreachable at exit.
+    references:
+      - title: heaptrack
+        url: https://github.com/KDE/heaptrack

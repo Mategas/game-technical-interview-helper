@@ -1,0 +1,271 @@
+topic: game-engines
+questions:
+  - id: game-engines-001
+    type: ordering
+    difficulty: 1
+    prompt: Put the steps of one iteration of a typical game loop in order.
+    writtenPrompt: Describe the structure of a game loop.
+    items:
+      - Process input
+      - Update game state (simulation, AI, physics)
+      - Render the frame
+      - Present it and wait for the next frame
+    modelAnswer: |
+      Each frame reads input, advances the simulation by the elapsed time, renders the current
+      state and presents it (often synchronised with the display via vsync). At 60 FPS the
+      whole loop has about 16.7 ms; at 120 FPS about 8.3 ms.
+    rubric:
+      - point: Input, update, render order
+        keywords: [input, update, render]
+      - point: Frame budget (16.7 ms at 60 FPS)
+        keywords: [16.7, frame budget, 60 fps, ms]
+      - point: Vsync / present
+        keywords: [vsync, present, swap]
+    explanation: Robert Nystrom's Game Programming Patterns covers this in depth.
+    references:
+      - title: Game Programming Patterns — Game loop
+        url: https://gameprogrammingpatterns.com/game-loop.html
+
+  - id: game-engines-002
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Physics runs inside the frame loop using the frame's delta time. On slow machines objects
+      tunnel through walls and jumps reach different heights. What is the standard fix?
+    writtenPrompt: Why do games use a fixed timestep for physics, and how do you render smoothly with it?
+    options:
+      - { text: 'A fixed physics timestep with an accumulator, interpolating rendering', correct: true }
+      - { text: 'Multiply every velocity by a random factor to even out the results' }
+      - { text: 'Cap the game at 30 FPS on all machines so that delta time is the same' }
+      - { text: 'Run physics only once a second to save CPU time on slow machines' }
+    modelAnswer: |
+      Variable timesteps make simulation results depend on frame rate, and big steps miss
+      collisions. Accumulate real elapsed time and step physics in fixed increments (e.g.
+      1/60 s) as many times as needed, then render by interpolating between the last two
+      physics states with the leftover fraction. Clamp the accumulator to avoid a "spiral of
+      death" on slow frames.
+    rubric:
+      - point: Variable dt makes results frame-rate dependent
+        keywords: [variable, frame rate, depend, tunnel]
+      - point: Fixed step with accumulator
+        keywords: [fixed, accumulator, step]
+      - point: Interpolate rendering; clamp spiral of death
+        keywords: [interpolat, spiral, clamp]
+    explanation: Determinism from fixed steps is also what makes lockstep multiplayer possible.
+    references:
+      - title: Glenn Fiedler — Fix your timestep!
+        url: https://gafferongames.com/post/fix_your_timestep/
+
+  - id: game-engines-003
+    type: single_choice
+    difficulty: 2
+    prompt: What does an **Entity Component System** (ECS) separate?
+    writtenPrompt: What is an ECS architecture and why do engines use it?
+    options:
+      - { text: 'Entities as IDs, data as components, logic as systems', correct: true }
+      - { text: 'Game code from engine code, using two separate processes' }
+      - { text: 'Server logic from client logic, in multiplayer games only' }
+      - { text: 'Graphics from audio, so that each runs on its own thread' }
+    modelAnswer: |
+      Entities are just IDs; components are plain data (Position, Velocity, Health); systems
+      run logic over all entities with a given set of components. This favours composition
+      over deep inheritance, and storing components in contiguous arrays makes iteration
+      cache-friendly and easy to parallelise. Unity DOTS, Bevy and EnTT use it.
+    rubric:
+      - point: Entities as IDs, components as data, systems as logic
+        keywords: [id, component, system, data]
+      - point: Composition over inheritance
+        keywords: [composition, inheritance]
+      - point: Cache-friendly contiguous storage; parallel
+        keywords: [cache, contiguous, data-oriented, parallel]
+    explanation: Deep GameObject inheritance trees are what ECS was invented to escape.
+    references:
+      - title: Bevy — ECS quick start
+        url: https://bevy.org/learn/quick-start/getting-started/ecs/
+
+  - id: game-engines-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: allocating new objects every frame in a garbage-collected engine (Unity C#,
+      JavaScript) can cause periodic frame hitches.
+    writtenPrompt: Why do game developers avoid per-frame allocations, and what is object pooling?
+    answer: true
+    modelAnswer: |
+      True. Garbage builds up until the collector runs and pauses the game, causing hitches.
+      Avoid per-frame allocations (closures, LINQ, string building, new arrays), reuse buffers,
+      and use object pools for frequently spawned objects like bullets and particles.
+    rubric:
+      - point: GC pauses cause hitches
+        keywords: [garbage, gc, pause, hitch]
+      - point: Avoid per-frame allocations
+        keywords: [per-frame, allocat, reuse]
+      - point: Object pooling
+        keywords: [pool]
+    explanation: The Unity Profiler's GC Alloc column shows these per frame.
+    references:
+      - title: Game Programming Patterns — Object pool
+        url: https://gameprogrammingpatterns.com/object-pool.html
+
+  - id: game-engines-005
+    type: matching
+    difficulty: 3
+    prompt: Match each engine subsystem to its responsibility.
+    writtenPrompt: Describe the main subsystems of a game engine and what each does.
+    pairs:
+      - { left: Scene graph, right: Hierarchy of objects and their transforms }
+      - { left: Physics engine, right: Rigid bodies, collision detection and response }
+      - { left: Asset pipeline, right: Imports and converts art into runtime formats }
+      - { left: Job system, right: Spreads work across CPU cores each frame }
+    modelAnswer: |
+      The scene graph propagates transforms from parents to children. Physics integrates forces
+      and resolves collisions (broad then narrow phase). The asset pipeline cooks textures,
+      meshes and audio into platform-specific formats offline. A job system splits frame work
+      into small tasks with dependencies so all cores stay busy.
+    rubric:
+      - point: Scene graph transforms
+        keywords: [scene graph, transform, hierarchy]
+      - point: Physics collision
+        keywords: [physics, collision, rigid]
+      - point: Asset pipeline and job system
+        keywords: [asset, cook, job, cores]
+    explanation: Most of an engine's code is tools and pipelines, not the runtime.
+    references:
+      - title: Game Engine Architecture (Jason Gregory)
+        url: https://www.gameenginebook.com/
+
+  - id: game-engines-006
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      A game drops to 40 FPS in big battles. Which steps help find the cause? Select all that apply.
+    writtenPrompt: How do you find out why a game's frame rate drops?
+    options:
+      - { text: 'Check whether the frame is CPU-bound or GPU-bound', correct: true }
+      - { text: 'Profile a captured frame with the engine profiler or a GPU tool', correct: true }
+      - { text: 'Look at draw calls, overdraw and per-system CPU time', correct: true }
+      - { text: 'Lower every graphics setting before measuring anything' }
+      - { text: 'Assume it is physics and rewrite the physics engine' }
+    modelAnswer: |
+      First decide where the frame time goes: if the CPU frame takes 25 ms and the GPU 10 ms,
+      it's CPU-bound. Use the engine profiler (Unity Profiler, Unreal Insights) for CPU systems
+      and RenderDoc/PIX/Nsight for GPU passes. Typical culprits: too many draw calls, AI or
+      pathfinding for many units, physics with many contacts, overdraw from particles, GC.
+    rubric:
+      - point: CPU-bound vs GPU-bound
+        keywords: [cpu-bound, gpu-bound, cpu, gpu]
+      - point: Profilers and frame captures
+        keywords: [profil, renderdoc, pix, nsight, insights, capture]
+      - point: Typical culprits
+        keywords: [draw call, overdraw, ai, physics, gc]
+    explanation: Optimising the wrong side of the CPU/GPU split gives nothing.
+    references:
+      - title: Unity — Profiler overview
+        url: https://docs.unity3d.com/Manual/Profiler.html
+
+  - id: game-engines-007
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A competitive online shooter must feel responsive despite 80 ms of latency. Which technique
+      lets the player's own movement react instantly?
+    writtenPrompt: How do multiplayer games hide network latency?
+    options:
+      - { text: 'Client-side prediction with server reconciliation', correct: true }
+      - { text: 'Sending the full game state over TCP every frame' }
+      - { text: 'Letting each client decide the result of its own hits' }
+      - { text: 'Pausing the game until every packet has arrived' }
+    modelAnswer: |
+      The client applies its own inputs immediately (prediction) and sends them with sequence
+      numbers to the authoritative server. When the server's state arrives, the client rewinds
+      to it and replays unacknowledged inputs (reconciliation). Other players are shown
+      slightly in the past with interpolation, and the server uses lag compensation (rewinding
+      hitboxes) to judge shots fairly.
+    rubric:
+      - point: Client-side prediction
+        keywords: [prediction, predict, immediately]
+      - point: Server authoritative reconciliation (replay inputs)
+        keywords: [reconcil, authoritative, replay, sequence]
+      - point: Entity interpolation and lag compensation
+        keywords: [interpolat, lag compensation, rewind]
+    explanation: Trusting clients with hit results invites cheating.
+    references:
+      - title: Gabriel Gambetta — Fast-paced multiplayer
+        url: https://www.gabrielgambetta.com/client-server-game-architecture.html
+
+  - id: game-engines-008
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Physics engines first find candidate pairs cheaply (e.g. with bounding boxes and spatial
+      grids or BVHs) in the ____ phase, then test exact shapes in the narrow phase.
+    accepted: [broad, broad-phase]
+    modelAnswer: |
+      The broad phase uses cheap bounding volumes and spatial structures (sweep and prune,
+      grids, BVH) to avoid testing every pair (O(n²)); the narrow phase runs exact tests (SAT,
+      GJK) on the few candidates.
+    rubric:
+      - point: Broad phase
+        keywords: [broad]
+      - point: Avoid O(n²) with spatial structures
+        keywords: [n², spatial, bvh, grid, sweep]
+    explanation: Spatial partitioning is also how AI finds nearby enemies.
+    references:
+      - title: Wikipedia — Collision detection
+        url: https://en.wikipedia.org/wiki/Collision_detection
+
+  - id: game-engines-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      An open-world game must stream a 50 km² map without loading screens. How do you design
+      world streaming?
+    modelAnswer: |
+      Split the world into cells or chunks with levels of detail. Around the player, keep high
+      detail loaded nearby and lower LODs or impostors further out, loading and unloading cells
+      as the player moves, predicted by speed and direction. Load asynchronously on background
+      threads from packed, compressed files laid out for sequential reads, with a memory
+      budget per category and priorities (what's visible first). Keep gameplay-relevant data
+      separate from visual detail. Handle fast travel with a short transition. Unreal's World
+      Partition and HLODs do this.
+    rubric:
+      - point: Partition into cells/chunks
+        keywords: [cell, chunk, grid, partition]
+      - point: Distance-based LOD/HLOD and prediction
+        keywords: [lod, hlod, distance, predict, impostor]
+      - point: Async background loading with budgets and priorities
+        keywords: [async, background, budget, priorit]
+      - point: Data layout for fast I/O
+        keywords: [pack, compress, sequential, layout]
+    explanation: Console SSDs changed what's possible, but budgets still rule.
+    references:
+      - title: Unreal Engine — World Partition
+        url: https://dev.epicgames.com/documentation/en-us/unreal-engine/world-partition-in-unreal-engine
+
+  - id: game-engines-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain how you would make a game's simulation **deterministic** so that a replay system or
+      lockstep multiplayer works across machines.
+    modelAnswer: |
+      Same inputs plus same initial state must give the same results on every machine. Use a
+      fixed timestep, a seeded deterministic RNG, and the same order of iteration (no iterating
+      hash maps or relying on pointer order). Floating point differs across compilers, CPUs
+      and instruction sets (FMA, x87 vs SSE), so either use fixed-point maths for simulation or
+      lock compiler flags and platforms tightly. Keep rendering and simulation separate so
+      only inputs are recorded. Detect desyncs by exchanging state checksums each tick and log
+      enough to debug them.
+    rubric:
+      - point: Fixed timestep, seeded RNG, stable iteration order
+        keywords: [fixed timestep, seed, rng, order]
+      - point: Floating-point non-determinism; fixed-point
+        keywords: [floating, fixed-point, fma, compiler]
+      - point: Record inputs only; separate simulation from rendering
+        keywords: [input, record, separate]
+      - point: Desync detection with checksums
+        keywords: [checksum, desync, hash]
+    explanation: RTS games have used lockstep since the 1990s to sync thousands of units cheaply.
+    references:
+      - title: Glenn Fiedler — Deterministic lockstep
+        url: https://gafferongames.com/post/deterministic_lockstep/
