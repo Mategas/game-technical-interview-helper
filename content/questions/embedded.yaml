@@ -41,8 +41,8 @@ questions:
         keywords: [atomic, interrupt, register, isr]
     explanation: Volatile is about the compiler, not about CPU caches or ordering between cores.
     references:
-      - title: Embedded.com — Introduction to the volatile keyword
-        url: https://www.embedded.com/introduction-to-the-volatile-keyword/
+      - title: cppreference — volatile type qualifier
+        url: https://en.cppreference.com/w/c/language/volatile
 
   - id: embedded-002
     type: single_choice
@@ -68,8 +68,8 @@ questions:
         keywords: [block, malloc, printf]
     explanation: Long ISRs cause missed interrupts and jitter.
     references:
-      - title: Embedded.com — Interrupts in C
-        url: https://www.embedded.com/interrupts-short-and-simple-part-1-good-programming-practices/
+      - title: Wikipedia — Interrupt handler
+        url: https://en.wikipedia.org/wiki/Interrupt_handler
 
   - id: embedded-003
     type: matching

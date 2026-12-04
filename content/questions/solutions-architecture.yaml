@@ -51,8 +51,8 @@ questions:
         keywords: [operational, sustainab, review]
     explanation: The pillars often conflict, which is why trade-offs must be explicit.
     references:
-      - title: AWS — The pillars of the framework
-        url: https://docs.aws.amazon.com/wellarchitected/latest/framework/the-pillars-of-the-framework.html
+      - title: AWS — Well-Architected
+        url: https://aws.amazon.com/architecture/well-architected/
 
   - id: solutions-architecture-003
     type: single_choice

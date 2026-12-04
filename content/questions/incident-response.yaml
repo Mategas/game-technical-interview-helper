@@ -287,5 +287,5 @@ questions:
         keywords: [game day, chaos, action item, capacity, error budget]
     explanation: Different root causes often share the same contributing factors.
     references:
-      - title: Learning from Incidents
-        url: https://www.learningfromincidents.io/
+      - title: Wikipedia — Postmortem documentation
+        url: https://en.wikipedia.org/wiki/Postmortem_documentation

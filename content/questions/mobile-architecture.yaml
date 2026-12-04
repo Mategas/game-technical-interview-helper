@@ -134,8 +134,8 @@ questions:
         keywords: [throttl, silent, background]
     explanation: Treat notifications as "something changed", not as the data itself.
     references:
-      - title: Firebase — FCM message lifetime and delivery
-        url: https://firebase.google.com/docs/cloud-messaging/concept-options
+      - title: Firebase — Cloud Messaging
+        url: https://firebase.google.com/docs/cloud-messaging
 
   - id: mobile-architecture-006
     type: single_choice

@@ -80,8 +80,8 @@ questions:
         keywords: [segment, platform, version, release]
     explanation: This is the classic product analytics interview question.
     references:
-      - title: Lenny's Newsletter — How to investigate a metric drop
-        url: https://www.lennysnewsletter.com/p/how-to-diagnose-a-metric-drop
+      - title: Wikipedia — Root cause analysis
+        url: https://en.wikipedia.org/wiki/Root_cause_analysis
 
   - id: analytics-004
     type: fill_blank

@@ -23,8 +23,8 @@ questions:
         keywords: [result, measur, learn, outcome]
     explanation: Most weak answers spend too long on Situation and too little on Action.
     references:
-      - title: Amazon Jobs — Interviewing at Amazon (STAR)
-        url: https://www.amazon.jobs/content/en/how-we-hire/interview-prep
+      - title: Amazon Jobs — Leadership principles
+        url: https://www.amazon.jobs/content/en/our-workplace/leadership-principles
 
   - id: behavioral-002
     type: single_choice

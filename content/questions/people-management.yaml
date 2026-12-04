@@ -160,8 +160,8 @@ questions:
         keywords: [behaviour, behavior, follow up]
     explanation: Unaddressed conflict spreads to the rest of the team.
     references:
-      - title: Harvard Business Review — How to manage conflict on your team
-        url: https://hbr.org/2017/03/how-to-manage-conflict-in-your-team
+      - title: Wikipedia — Conflict management
+        url: https://en.wikipedia.org/wiki/Conflict_management
 
   - id: people-management-007
     type: fill_blank
