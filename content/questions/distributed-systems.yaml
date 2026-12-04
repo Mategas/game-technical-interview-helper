@@ -1,0 +1,270 @@
+topic: distributed-systems
+questions:
+  - id: distributed-systems-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Service A calls service B, and the call times out. What does A know about whether B
+      processed the request?
+    writtenPrompt: Why is a timeout ambiguous in a distributed system, and what follows from that?
+    options:
+      - { text: 'Nothing for sure: B may have done it, not done it, or still be doing it', correct: true }
+      - { text: 'B definitely did not process it, because it did not send any response' }
+      - { text: 'B definitely processed it, but the response was lost on the way back' }
+      - { text: 'B crashed, since a timeout always means the remote process is down' }
+    modelAnswer: |
+      A timeout is indistinguishable from a slow service, a lost request or a lost response.
+      So retries may repeat work, which is why operations must be idempotent (idempotency keys,
+      deduplication) and why you can't build exactly-once delivery from retries alone.
+    rubric:
+      - point: Timeout is ambiguous (slow, lost request, lost response)
+        keywords: [ambiguous, lost, slow, unknown]
+      - point: Retries need idempotency
+        keywords: [idempoten, retry, dedup]
+    explanation: This is the heart of the "two generals" problem.
+    references:
+      - title: Wikipedia — Two Generals' Problem
+        url: https://en.wikipedia.org/wiki/Two_Generals%27_Problem
+
+  - id: distributed-systems-002
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      During a network partition, a replicated database must choose. What does the **CAP
+      theorem** say it must give up?
+    writtenPrompt: Explain the CAP theorem and the PACELC extension.
+    options:
+      - { text: 'Either consistency or availability, for the duration of the partition', correct: true }
+      - { text: 'Partition tolerance, because the network can always be made reliable' }
+      - { text: 'Durability, since writes cannot reach disk while the partition lasts' }
+      - { text: 'Nothing at all, if the cluster runs in a single cloud provider region' }
+    modelAnswer: |
+      Partitions happen, so during one a system either refuses some requests to stay consistent
+      (CP: e.g. etcd, ZooKeeper) or answers with possibly stale data (AP: e.g. Cassandra at low
+      consistency levels). PACELC adds: Else (no partition), you trade Latency against
+      Consistency, which matters every day, not just during partitions.
+    rubric:
+      - point: Choose C or A during a partition
+        keywords: [consisten, availab, partition]
+      - point: Examples of CP/AP systems
+        keywords: [etcd, zookeeper, cassandra, dynamo, cp, ap]
+      - point: PACELC latency vs consistency
+        keywords: [pacelc, latency]
+    explanation: '"CA" systems don''t exist once there is a network.'
+    references:
+      - title: Wikipedia — PACELC theorem
+        url: https://en.wikipedia.org/wiki/PACELC_theorem
+
+  - id: distributed-systems-003
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      With N = 3 replicas, choosing read and write quorums so that R + W > N (for example W = 2
+      and R = 2) guarantees every read ____ with the latest write on at least one replica.
+    accepted: [overlaps, overlap, intersects, intersect]
+    modelAnswer: |
+      Any read set overlaps any write set in at least one replica, so a read sees the latest
+      acknowledged write (given versions to pick the newest). W = 3, R = 1 favours reads; W = 1,
+      R = 3 favours writes; R + W ≤ N gives eventual consistency.
+    rubric:
+      - point: Quorums overlap
+        keywords: [overlap, intersect]
+      - point: Trade-offs of R and W
+        keywords: [read, write, latency, trade]
+    explanation: Sloppy quorums and hinted handoff weaken this guarantee in Dynamo-style systems.
+    references:
+      - title: Amazon — Dynamo paper
+        url: https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf
+
+  - id: distributed-systems-004
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: retrying failed calls immediately and without limit makes a system more
+      resilient during an outage.
+    writtenPrompt: How should clients retry failed calls in a distributed system?
+    answer: false
+    modelAnswer: |
+      False. Unbounded immediate retries multiply load on a struggling service (a retry storm),
+      making the outage worse and longer. Retry only idempotent or retry-safe operations, with
+      exponential backoff and jitter, a small maximum, a retry budget per client, and only at
+      one layer of the stack. Circuit breakers stop calls to a failing dependency.
+    rubric:
+      - point: Retry storms amplify load
+        keywords: [storm, amplif, multiply, overload]
+      - point: Exponential backoff with jitter; limits/budgets
+        keywords: [backoff, jitter, budget, limit, max]
+      - point: Circuit breakers; retry at one layer
+        keywords: [circuit breaker, one layer]
+    explanation: Three layers each retrying three times is 27 calls per user request.
+    references:
+      - title: AWS Builders' Library — Timeouts, retries and backoff with jitter
+        url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
+
+  - id: distributed-systems-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An order flow spans payment, inventory and shipping services, each with its own database.
+      How do you keep them consistent without a distributed transaction?
+    writtenPrompt: What is the saga pattern and how does it handle failures?
+    options:
+      - { text: 'A saga of local steps, each with a compensating action on failure', correct: true }
+      - { text: 'Two-phase commit across all three databases on every single order' }
+      - { text: 'One shared database for all three services so they stay in sync' }
+      - { text: 'Nightly reconciliation jobs only, with no other coordination at all' }
+    modelAnswer: |
+      A saga runs local transactions in sequence (reserve stock, charge card, create shipment);
+      if a step fails, earlier steps are undone with compensating actions (refund, release
+      stock). It's coordinated by an orchestrator or by events (choreography). The system is
+      eventually consistent, so intermediate states must be acceptable and steps idempotent.
+    rubric:
+      - point: Sequence of local transactions
+        keywords: [saga, local transaction, sequence]
+      - point: Compensating actions
+        keywords: [compensat, undo, refund]
+      - point: Orchestration vs choreography; idempotent steps
+        keywords: [orchestrat, choreograph, idempot, eventual]
+    explanation: 2PC blocks when the coordinator fails, and many services don't support it.
+    references:
+      - title: microservices.io — Saga pattern
+        url: https://microservices.io/patterns/data/saga.html
+
+  - id: distributed-systems-006
+    type: multi_choice
+    difficulty: 3
+    prompt: What is a consensus algorithm like **Raft** used for? Select all that apply.
+    writtenPrompt: What problem does Raft solve, and where is it used?
+    options:
+      - { text: 'Electing a single leader among replicas', correct: true }
+      - { text: 'Replicating an ordered log that a majority agrees on', correct: true }
+      - { text: 'Storing cluster configuration and locks (etcd, Consul)', correct: true }
+      - { text: 'Making a cluster keep working when most nodes are down' }
+      - { text: 'Speeding up every write by avoiding network round trips' }
+    modelAnswer: |
+      Raft gets a group of nodes to agree on an ordered log despite failures: a leader is
+      elected by majority, appends entries, and commits them once a majority has them. It
+      tolerates f failures with 2f+1 nodes, but stops accepting writes without a majority. It
+      powers etcd (Kubernetes), Consul, CockroachDB ranges and Kafka's KRaft.
+    rubric:
+      - point: Leader election by majority
+        keywords: [leader, elect, majority]
+      - point: Replicated log committed on majority
+        keywords: [log, commit, replicat]
+      - point: 2f+1 nodes; unavailable without majority; real uses
+        keywords: [2f+1, quorum, etcd, consul, kraft]
+    explanation: Consensus costs a round trip to a majority on every write.
+    references:
+      - title: Raft consensus algorithm
+        url: https://raft.github.io/
+
+  - id: distributed-systems-007
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A service holds a distributed lock while writing to storage. It pauses for 30 seconds
+      (garbage collection), its lock expires, another node takes the lock, and then the first
+      node wakes up and writes. How do you make this safe?
+    writtenPrompt: Why are lease-based distributed locks unsafe on their own, and what is a fencing token?
+    options:
+      - { text: 'Fencing tokens: storage rejects writes carrying an older token', correct: true }
+      - { text: 'Make the lock lease ten times longer so pauses never outlast it' }
+      - { text: 'Check the lock is still held right before each write to storage' }
+      - { text: 'Use the wall-clock time on each node to decide who owns the lock' }
+    modelAnswer: |
+      Any check-then-write can be interrupted by a pause after the check. Give each lock grant a
+      monotonically increasing token, send it with every write, and have the storage reject
+      tokens older than the highest it has seen. Correctness then doesn't depend on timing.
+      Locks used only for efficiency (avoid duplicate work) can be simpler.
+    rubric:
+      - point: Pauses make lease checks racy
+        keywords: [pause, gc, expire, check-then]
+      - point: Monotonic fencing token checked by storage
+        keywords: [fencing, token, monoton, reject]
+      - point: Efficiency vs correctness locks
+        keywords: [efficiency, correctness]
+    explanation: Martin Kleppmann's critique of Redlock made this widely known.
+    references:
+      - title: Martin Kleppmann — How to do distributed locking
+        url: https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html
+
+  - id: distributed-systems-008
+    type: matching
+    difficulty: 4
+    prompt: Match each consistency model to its guarantee.
+    writtenPrompt: Explain linearizability, sequential consistency, causal consistency and eventual consistency.
+    pairs:
+      - { left: Linearizability, right: Operations appear to take effect instantly, in real-time order }
+      - { left: Sequential consistency, right: One global order that respects each client's own order }
+      - { left: Causal consistency, right: Effects are seen after their causes; concurrent writes may differ }
+      - { left: Eventual consistency, right: Replicas converge if writes stop }
+    modelAnswer: |
+      From strongest to weakest: linearizable systems behave like a single copy (needed for
+      locks, leader election, uniqueness); sequential drops real-time ordering; causal keeps
+      cause before effect (a reply never appears before its question) and is achievable while
+      available; eventual only promises convergence. Session guarantees (read-your-writes,
+      monotonic reads) are practical middle grounds.
+    rubric:
+      - point: Linearizable = single copy, real-time
+        keywords: [linearizab, real-time, single copy]
+      - point: Causal ordering
+        keywords: [causal, cause, effect]
+      - point: Eventual convergence; session guarantees
+        keywords: [eventual, converge, read-your-writes, monotonic]
+    explanation: Jepsen tests check whether databases really provide what they claim.
+    references:
+      - title: Jepsen — Consistency models
+        url: https://jepsen.io/consistency
+
+  - id: distributed-systems-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Why can't you rely on wall-clock timestamps to order events across machines, and what do
+      you use instead?
+    modelAnswer: |
+      Clocks drift and are adjusted by NTP, sometimes backwards, and skew between machines can
+      be milliseconds or more, so "last write wins" by timestamp can silently drop newer
+      writes. Use logical clocks: Lamport timestamps give a total order consistent with
+      causality; vector clocks detect concurrent updates; hybrid logical clocks combine
+      physical time with a logical counter. Or route ordering through a single leader or
+      sequencer. Spanner uses TrueTime with bounded uncertainty and waits it out.
+    rubric:
+      - point: Clock skew, drift, NTP jumps
+        keywords: [skew, drift, ntp, backwards]
+      - point: Lamport/vector clocks
+        keywords: [lamport, vector clock, logical]
+      - point: Hybrid logical clocks / single sequencer / TrueTime
+        keywords: [hybrid, hlc, sequencer, leader, truetime]
+    explanation: Cassandra's last-write-wins is a common source of lost updates.
+    references:
+      - title: Wikipedia — Lamport timestamp
+        url: https://en.wikipedia.org/wiki/Lamport_timestamp
+
+  - id: distributed-systems-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design a globally unique, roughly time-ordered **ID generator** for a system creating
+      500,000 IDs per second across many data centres, without a central bottleneck.
+    modelAnswer: |
+      Snowflake-style 64-bit IDs: 41 bits of milliseconds since a custom epoch, ~10 bits of
+      worker/data-centre ID, 12 bits of per-millisecond sequence. Each worker generates
+      locally, so there's no coordination per ID; IDs sort roughly by time, which keeps B-tree
+      inserts efficient. Worker IDs are assigned at startup via a coordination service or
+      config. Handle clock going backwards (wait or refuse), and sequence exhaustion within a
+      millisecond (wait for the next). Alternatives: UUIDv7 (128-bit, time-ordered, no worker
+      IDs needed), or ranges leased in blocks from a database.
+    rubric:
+      - point: Timestamp + worker ID + sequence layout
+        keywords: [timestamp, worker, sequence, snowflake, bits]
+      - point: No per-ID coordination; time-ordered for indexes
+        keywords: [coordination, local, ordered, index]
+      - point: Clock-backwards and sequence overflow handling
+        keywords: [backwards, overflow, exhaust, wait]
+      - point: Alternatives (UUIDv7, block leasing)
+        keywords: [uuidv7, uuid, block, range]
+    explanation: Random UUIDv4 primary keys fragment B-tree indexes; time-ordered IDs don't.
+    references:
+      - title: RFC 9562 — UUIDs (including UUIDv7)
+        url: https://www.rfc-editor.org/rfc/rfc9562
