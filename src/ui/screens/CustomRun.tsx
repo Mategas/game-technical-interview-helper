@@ -286,7 +286,12 @@ export function CustomRun() {
         <div className="custom-run__row">
           <div className="field">
             <label htmlFor="cr-role">Role</label>
-            <select id="cr-role" value={form.role} onChange={(e) => set({ role: e.target.value })}>
+            <select
+              id="cr-role"
+              aria-describedby="cr-role-hint"
+              value={form.role}
+              onChange={(e) => set({ role: e.target.value })}
+            >
               <option value="">Any role</option>
               {index?.guilds
                 .filter((g) => g.id !== 'core')
@@ -302,6 +307,10 @@ export function CustomRun() {
                   </optgroup>
                 ))}
             </select>
+            <span id="cr-role-hint" className="small dim">
+              Shapes the questions and tags them with the bank&apos;s topics, so they count toward
+              your mastery.
+            </span>
           </div>
           <fieldset className="field">
             <legend>Seniority</legend>
