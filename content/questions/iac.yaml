@@ -1,0 +1,282 @@
+topic: iac
+questions:
+  - id: iac-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the main benefit of infrastructure as code over clicking in a cloud console?
+    writtenPrompt: Why use infrastructure as code?
+    options:
+      - { text: 'Changes are reviewable and repeatable', correct: true }
+      - { text: 'It makes the cloud provider bill you less for each resource created' }
+      - { text: 'Resources defined in code can never fail or have any outages at all' }
+      - { text: 'It removes the need for anyone on the team to understand the cloud' }
+    modelAnswer: |
+      IaC puts infrastructure in version control: changes go through review, environments can be
+      recreated consistently, drift can be detected, and history explains why things are the
+      way they are. It also enables automation and disaster recovery.
+    rubric:
+      - point: Version control and review
+        keywords: [version control, review, git]
+      - point: Repeatable, consistent environments
+        keywords: [repeatable, consistent, recreate]
+      - point: Drift detection, automation, DR
+        keywords: [drift, automat, disaster]
+    explanation: ClickOps environments are hard to reproduce after an incident.
+    references:
+      - title: Terraform — What is infrastructure as code?
+        url: https://developer.hashicorp.com/terraform/tutorials/aws-get-started/infrastructure-as-code
+
+  - id: iac-002
+    type: ordering
+    difficulty: 1
+    prompt: Put a typical Terraform workflow in order.
+    writtenPrompt: Describe the Terraform workflow from writing code to changing infrastructure.
+    items:
+      - Write or change .tf configuration
+      - terraform init to fetch providers and configure the backend
+      - terraform plan to preview changes
+      - Review the plan in a pull request
+      - terraform apply the reviewed plan
+    modelAnswer: |
+      Init sets up providers and remote state; plan diffs desired configuration against state
+      and real infrastructure; reviewers check the plan (especially destroys and replacements);
+      apply makes the changes, ideally from CI using the saved plan.
+    rubric:
+      - point: init, plan, apply
+        keywords: [init, plan, apply]
+      - point: Review the plan
+        keywords: [review, pull request]
+      - point: Apply saved plan in CI
+        keywords: [ci, saved plan, pipeline]
+    explanation: Tools like Atlantis comment plans on pull requests.
+    references:
+      - title: Terraform — Core workflow
+        url: https://developer.hashicorp.com/terraform/intro/core-workflow
+
+  - id: iac-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Two engineers run `terraform apply` at the same time against the same state file stored on
+      their laptops. What is the right setup?
+    writtenPrompt: How should Terraform state be stored and protected for a team?
+    options:
+      - { text: 'Remote backend with state locking', correct: true }
+      - { text: 'Commit terraform.tfstate into the Git repository after each apply' }
+      - { text: 'Email the state file to the whole team after every single change' }
+      - { text: 'Each engineer keeps a private state file and merges them later on' }
+    modelAnswer: |
+      Use a remote backend (S3 with locking, GCS, Terraform Cloud) so everyone shares one state
+      with locking to prevent concurrent applies. Encrypt it and restrict access since state
+      can contain secrets; enable versioning to recover from mistakes. Never commit state to Git.
+    rubric:
+      - point: Remote shared backend
+        keywords: [remote, backend, s3, gcs]
+      - point: Locking
+        keywords: [lock]
+      - point: Encryption, access control, versioning
+        keywords: [encrypt, secret, version, access]
+    explanation: Corrupted or conflicting state is one of the worst Terraform failure modes.
+    references:
+      - title: Terraform — State
+        url: https://developer.hashicorp.com/terraform/language/state
+
+  - id: iac-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: if someone changes a resource by hand in the console, Terraform's next plan
+      will show the difference and propose reverting it.
+    writtenPrompt: What is configuration drift and how do you deal with it?
+    answer: true
+    modelAnswer: |
+      True for attributes Terraform manages: plan refreshes state from the real resource and
+      proposes changing it back. That's drift. Prevent it by limiting console write access,
+      detect it with scheduled plans, and either revert or codify the change. Resources created
+      by hand outside Terraform are invisible until imported.
+    rubric:
+      - point: Plan detects drift on managed attributes
+        keywords: [drift, refresh, plan]
+      - point: Prevent with access control; detect with scheduled plans
+        keywords: [access, schedul, read-only]
+      - point: Unmanaged resources need import
+        keywords: [import, unmanaged]
+    explanation: Ignore_changes is for attributes legitimately managed elsewhere, like autoscaling counts.
+    references:
+      - title: Terraform — Manage resource drift
+        url: https://developer.hashicorp.com/terraform/tutorials/state/resource-drift
+
+  - id: iac-005
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      Renaming a resource in this code makes Terraform plan to destroy the production database
+      and create a new one. Which line triggered it?
+    writtenPrompt: Why might renaming a Terraform resource destroy it, and how do you avoid that?
+    code:
+      language: hcl
+      source: |
+        resource "aws_db_instance" "main_db" {
+          identifier        = "prod-db"
+          engine            = "postgres"
+          instance_class    = "db.r6g.large"
+          allocated_storage = 200
+        }
+    bugLines: [1]
+    fix:
+      options:
+        - { text: 'Add a moved block from the old address', correct: true }
+        - { text: 'Run terraform apply twice so the second run undoes the first' }
+        - { text: 'Delete the state file and then run terraform import on everything' }
+        - { text: 'Change the identifier as well so the two resources stay matched' }
+    modelAnswer: |
+      Terraform tracks resources by address. Renaming the label changes the address, so it sees
+      one resource removed and one added. Add a `moved { from = aws_db_instance.db
+      to = aws_db_instance.main_db }` block (or `terraform state mv`). Also protect critical
+      resources with `lifecycle { prevent_destroy = true }` and deletion protection.
+    rubric:
+      - point: Address change looks like destroy + create
+        keywords: [address, destroy, create]
+      - point: moved block / state mv
+        keywords: [moved, state mv]
+      - point: prevent_destroy / deletion protection
+        keywords: [prevent_destroy, deletion protection]
+    explanation: Always read plans for "destroy" before approving.
+    references:
+      - title: Terraform — Refactoring with moved blocks
+        url: https://developer.hashicorp.com/terraform/language/modules/develop/refactoring
+
+  - id: iac-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which are good practices for structuring Terraform across environments? Select all that apply.
+    writtenPrompt: How do you structure infrastructure as code for multiple environments and teams?
+    options:
+      - { text: 'Reusable modules with versioned releases', correct: true }
+      - { text: 'Separate state per environment and component', correct: true }
+      - { text: 'Variables for what differs between environments', correct: true }
+      - { text: 'One giant state file for every environment' }
+      - { text: 'Copy-paste the code per environment and edit' }
+    modelAnswer: |
+      Small, focused modules versioned and reused; separate states per environment and layer
+      (network, data, apps) to limit blast radius and speed up plans; environment differences in
+      variables/tfvars; promote module versions dev → staging → prod. Tools like Terragrunt or
+      workspaces can reduce boilerplate.
+    rubric:
+      - point: Versioned modules
+        keywords: [module, version]
+      - point: Separate state to limit blast radius
+        keywords: [separate state, blast radius, layer]
+      - point: Variables for differences; promotion
+        keywords: [variable, tfvars, promot]
+    explanation: A huge single state makes every plan slow and every mistake big.
+    references:
+      - title: Terraform — Module best practices
+        url: https://developer.hashicorp.com/terraform/language/modules/develop
+
+  - id: iac-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Running policy checks (like "no public S3 buckets") on Terraform plans before apply is
+      called policy as ____.
+    accepted: [code]
+    modelAnswer: |
+      Policy as code: tools like OPA/Conftest, Sentinel, Checkov or tfsec evaluate plans in CI
+      and block violations, so security and compliance rules are automatic, versioned and
+      reviewable instead of manual checklists.
+    rubric:
+      - point: Policy as code
+        keywords: [policy as code, code]
+      - point: Tools and CI enforcement
+        keywords: [opa, conftest, sentinel, checkov, tfsec, ci]
+    explanation: Shift-left security catches misconfigurations before they exist.
+    references:
+      - title: Open Policy Agent — Terraform
+        url: https://www.openpolicyagent.org/docs/latest/terraform/
+
+  - id: iac-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A team keeps database passwords as plain variables in Terraform. Which approach is better?
+    writtenPrompt: How should secrets be handled with infrastructure as code?
+    options:
+      - { text: 'Generate in a secrets manager; reference, do not store', correct: true }
+      - { text: 'Base64-encode the passwords before putting them into the tfvars file' }
+      - { text: 'Keep them in a private Git repository that only the team can access' }
+      - { text: 'Put them in comments so Terraform does not process the passwords' }
+    modelAnswer: |
+      Secrets in tfvars or code leak via Git, logs and state. Have a secrets manager (AWS
+      Secrets Manager, Vault) generate and rotate them, and let apps read them at runtime;
+      mark variables sensitive and encrypt state, since any value Terraform handles ends up in
+      state. Newer features like ephemeral values or managed master passwords avoid state
+      entirely. Base64 isn't encryption.
+    rubric:
+      - point: Secrets manager generates/rotates
+        keywords: [secrets manager, vault, rotat]
+      - point: State contains values; encrypt and restrict
+        keywords: [state, encrypt, sensitive]
+      - point: Apps read at runtime; avoid in code
+        keywords: [runtime, ephemeral, not in code, git]
+    explanation: Scan repos for leaked secrets; git history keeps them forever.
+    references:
+      - title: Terraform — Sensitive data in state
+        url: https://developer.hashicorp.com/terraform/language/state/sensitive-data
+
+  - id: iac-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Compare declarative tools like Terraform with general-purpose-language tools like Pulumi or
+      AWS CDK. When would you choose each?
+    modelAnswer: |
+      Terraform's HCL is declarative and constrained: easy to read and review, a huge provider
+      ecosystem, predictable plans, but loops and abstractions are clunky. Pulumi and CDK use
+      real languages (TypeScript, Python, Go): loops, types, testing frameworks and IDE support,
+      good for complex abstractions and teams of developers, but code can become too clever and
+      harder for ops reviewers. CDK synthesises CloudFormation (AWS only); Pulumi is
+      multi-cloud. Choose by team skills, existing ecosystem, need for abstraction and review
+      culture; for Kubernetes-native resources, Crossplane is another option.
+    rubric:
+      - point: Declarative HCL pros/cons
+        keywords: [declarative, hcl, readable, ecosystem]
+      - point: General-purpose language pros/cons
+        keywords: [pulumi, cdk, typescript, loop, test]
+      - point: CloudFormation / multi-cloud distinction
+        keywords: [cloudformation, multi-cloud]
+      - point: Choose by team and context
+        keywords: [team, skill, context, crossplane]
+    explanation: OpenTofu is the open-source fork of Terraform after the licence change.
+    references:
+      - title: Pulumi — Compared to Terraform
+        url: https://www.pulumi.com/docs/iac/comparisons/terraform/
+
+  - id: iac-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your company has hundreds of manually created cloud resources and wants everything managed
+      as code without downtime. How would you plan the migration?
+    modelAnswer: |
+      Inventory resources (cloud asset inventory, tags, cost reports) and prioritise by risk and
+      change frequency. Design the target structure (modules, state layout, ownership). Bring
+      resources under management with `import` blocks (or tools like Terraformer or
+      generated config), then iterate until plan shows no changes; never apply with
+      unexpected diffs. Go incrementally, environment by environment, starting with low-risk
+      resources. Lock down console writes as each area is codified, add drift detection, and
+      move changes to a PR-and-CI workflow. Document and train teams; plan for resources that
+      can't be imported cleanly.
+    rubric:
+      - point: Inventory and prioritise
+        keywords: [inventory, priorit, risk]
+      - point: Import and reach a no-op plan
+        keywords: [import, no changes, no-op, plan]
+      - point: Incremental, low-risk first
+        keywords: [incremental, low-risk, environment by environment]
+      - point: Lock down console, drift detection, CI workflow
+        keywords: [lock down, drift, ci, pull request]
+    explanation: A no-op plan is the proof that code matches reality.
+    references:
+      - title: Terraform — Import
+        url: https://developer.hashicorp.com/terraform/language/import

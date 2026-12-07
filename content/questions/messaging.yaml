@@ -1,0 +1,279 @@
+topic: messaging
+questions:
+  - id: messaging-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the main benefit of putting a **queue** between two services?
+    writtenPrompt: Why put a message queue between two services?
+    options:
+      - { text: 'They are decoupled in time; the consumer can lag behind without loss', correct: true }
+      - { text: 'Messages become faster to deliver than with a direct HTTP request' }
+      - { text: 'It guarantees every message is processed exactly once, automatically' }
+      - { text: 'Neither service ever needs to handle any errors or retries again' }
+    modelAnswer: |
+      The producer doesn't wait for the consumer: spikes are buffered, the consumer can be
+      down for maintenance, and you can scale consumers independently. The cost: eventual
+      consistency, at-least-once delivery (duplicates), monitoring queue depth and handling
+      poison messages.
+    rubric:
+      - point: Temporal decoupling / buffering spikes
+        keywords: [decoupl, buffer, spike, asynchron]
+      - point: Independent scaling and availability
+        keywords: [scale, independent, down]
+      - point: Costs (eventual consistency, duplicates)
+        keywords: [eventual, duplicate, at-least-once]
+    explanation: Queues trade latency and complexity for resilience.
+    references:
+      - title: AWS — What is a message queue?
+        url: https://aws.amazon.com/message-queue/
+
+  - id: messaging-002
+    type: matching
+    difficulty: 2
+    prompt: Match each delivery guarantee to what it means.
+    writtenPrompt: Explain at-most-once, at-least-once and exactly-once delivery.
+    pairs:
+      - { left: At-most-once, right: Messages may be lost but are never duplicated }
+      - { left: At-least-once, right: Messages are never lost but may be duplicated }
+      - { left: Exactly-once processing, right: At-least-once delivery plus idempotent or transactional handling }
+    modelAnswer: |
+      At-most-once acks before processing (fast, lossy). At-least-once acks after processing,
+      so a crash before the ack causes redelivery. "Exactly-once" in practice means the effect
+      happens once: deduplicate by message ID or make processing idempotent, or commit output
+      and offsets in one transaction (Kafka transactions).
+    rubric:
+      - point: At-most-once loses, at-least-once duplicates
+        keywords: [lost, duplicat, ack]
+      - point: Exactly-once = idempotent/transactional processing
+        keywords: [idempot, dedup, transaction]
+    explanation: Ask "exactly-once delivery or exactly-once effect?" when you hear the phrase.
+    references:
+      - title: Confluent — Message delivery guarantees
+        url: https://docs.confluent.io/kafka/design/delivery-semantics.html
+
+  - id: messaging-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      One malformed message makes the consumer crash every time; it is redelivered forever and
+      blocks the queue. What should be in place?
+    writtenPrompt: What is a dead-letter queue and how should it be used?
+    options:
+      - { text: 'A dead-letter queue after a few failed attempts, with alerting', correct: true }
+      - { text: 'Unlimited retries, because the message might succeed next time' }
+      - { text: 'Deleting the whole queue and asking every producer to resend' }
+      - { text: 'A bigger consumer instance with more memory and CPU available' }
+    modelAnswer: |
+      After N failed attempts, move the poison message to a dead-letter queue so the rest keep
+      flowing. Alert on DLQ depth, keep enough context to debug (error, attempts), and have a
+      way to replay messages once fixed. Distinguish transient errors (retry with backoff) from
+      permanent ones (DLQ immediately).
+    rubric:
+      - point: DLQ after max attempts
+        keywords: [dead-letter, dlq, max attempts]
+      - point: Alert, inspect, replay
+        keywords: [alert, replay, inspect, redrive]
+      - point: Transient vs permanent errors
+        keywords: [transient, permanent, backoff]
+    explanation: A DLQ nobody watches is a silent data-loss bin.
+    references:
+      - title: AWS — Amazon SQS dead-letter queues
+        url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html
+
+  - id: messaging-004
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This handler saves an order and publishes an `OrderCreated` event. Sometimes the event is
+      lost although the order exists. Which line is the problem?
+    writtenPrompt: What is the dual-write problem, and how does the transactional outbox solve it?
+    code:
+      language: python
+      source: |
+        def create_order(cmd):
+            with db.transaction():
+                order = Order.create(cmd)
+            broker.publish("OrderCreated", order.to_event())
+            return order
+    bugLines: [4]
+    fix:
+      options:
+        - { text: 'Insert the event into an outbox table in the same transaction; relay it', correct: true }
+        - { text: 'Publish the event before opening the database transaction' }
+        - { text: 'Wrap the publish in a try/except and log any errors' }
+        - { text: 'Retry the publish three times with a short sleep' }
+    modelAnswer: |
+      Writing to the database and the broker are two separate operations: a crash or broker
+      error after the commit loses the event (publishing first risks events for orders that
+      don't exist). Transactional outbox: write the event to an outbox table in the same
+      transaction, and a relay (polling or CDC with Debezium) publishes it, at least once.
+    rubric:
+      - point: Dual write isn't atomic
+        keywords: [dual write, two systems, not atomic, crash]
+      - point: Outbox table in the same transaction
+        keywords: [outbox, same transaction]
+      - point: Relay via polling/CDC; at-least-once
+        keywords: [relay, cdc, debezium, poll, at-least-once]
+    explanation: Retries don't help if the process dies between the two writes.
+    references:
+      - title: microservices.io — Transactional outbox
+        url: https://microservices.io/patterns/data/transactional-outbox.html
+
+  - id: messaging-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: a standard SQS queue or a Kafka topic with many partitions delivers all
+      messages to consumers in the order they were sent.
+    writtenPrompt: What ordering guarantees do message queues give, and how do you get ordering where you need it?
+    answer: false
+    modelAnswer: |
+      False. Standard SQS is best-effort ordering; Kafka orders only within a partition. To keep
+      per-entity order, use a key (order ID) so related messages go to the same partition or
+      FIFO message group, and have one consumer process a key at a time. Global ordering
+      limits throughput to one consumer. Consumers should also tolerate out-of-order events,
+      e.g. with version numbers.
+    rubric:
+      - point: Ordering only per partition/group, not global
+        keywords: [partition, group, per key, not global, best-effort]
+      - point: Key messages by entity
+        keywords: [key, entity, same partition, message group]
+      - point: Global order limits throughput; handle out-of-order
+        keywords: [throughput, version, out-of-order]
+    explanation: Retries can also reorder messages within a partition if not handled carefully.
+    references:
+      - title: Apache Kafka — Introduction
+        url: https://kafka.apache.org/intro
+
+  - id: messaging-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Several services must react when a user signs up (send email, create billing account,
+      update analytics). Which messaging pattern fits?
+    writtenPrompt: Compare a work queue with publish/subscribe. When do you use each?
+    options:
+      - { text: 'Publish/subscribe: each service has its own subscription to the event', correct: true }
+      - { text: 'A single work queue where all three services compete for each message' }
+      - { text: 'The sign-up service calls all three synchronously inside one request' }
+      - { text: 'A shared database table that every service polls every few seconds' }
+    modelAnswer: |
+      Pub/sub: the sign-up service publishes `UserSignedUp` once; each consumer has its own
+      subscription (SNS→SQS per service, a Kafka consumer group per service) and processes
+      every event independently. A work queue distributes tasks so each is handled by one
+      worker, which is for scaling the same job, not fanning out to different jobs.
+    rubric:
+      - point: Pub/sub fan-out, each subscriber gets every event
+        keywords: [pub/sub, publish, subscri, fan-out, every event]
+      - point: Work queue = competing consumers for one job
+        keywords: [work queue, competing, one worker]
+      - point: Independent subscriptions (consumer groups, SNS→SQS)
+        keywords: [consumer group, sns, subscription, independent]
+    explanation: Adding a new reaction then needs no change to the publisher.
+    references:
+      - title: Enterprise Integration Patterns — Publish-subscribe channel
+        url: https://www.enterpriseintegrationpatterns.com/patterns/messaging/PublishSubscribeChannel.html
+
+  - id: messaging-007
+    type: multi_choice
+    difficulty: 4
+    prompt: What should you consider when choosing between **RabbitMQ** and **Kafka**? Select all that apply.
+    writtenPrompt: Compare RabbitMQ and Kafka. When would you choose each?
+    options:
+      - { text: 'Kafka keeps a replayable log; RabbitMQ removes messages once acked', correct: true }
+      - { text: 'RabbitMQ has flexible routing (exchanges, per-message TTLs, priorities)', correct: true }
+      - { text: 'Kafka suits very high-throughput event streams with many consumer groups', correct: true }
+      - { text: 'RabbitMQ cannot be used for asynchronous communication between services' }
+      - { text: 'Kafka guarantees global ordering across all partitions of a topic' }
+    modelAnswer: |
+      Kafka is a distributed append-only log: retention lets consumers replay and new
+      consumers read history; partitioned for huge throughput; ordering per partition. It's
+      ideal for event streams and CDC. RabbitMQ is a broker with rich routing, per-message
+      acknowledgements, priorities and delayed delivery, ideal for task queues and RPC-like
+      work. Managed alternatives (SQS/SNS, Pub/Sub) trade features for no operations.
+    rubric:
+      - point: Log retention and replay vs delete on ack
+        keywords: [log, replay, retention, ack, delete]
+      - point: Routing features of RabbitMQ
+        keywords: [routing, exchange, priority, ttl]
+      - point: Throughput, consumer groups; managed alternatives
+        keywords: [throughput, consumer group, sqs, pub/sub, managed]
+    explanation: '"Do we need replay?" often decides it.'
+    references:
+      - title: RabbitMQ — Documentation
+        url: https://www.rabbitmq.com/docs
+
+  - id: messaging-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How do you design a consumer so that processing a message twice has no extra effect?
+      Give concrete techniques.
+    modelAnswer: |
+      Make the effect idempotent. Natural idempotency: set-style updates (`status = 'shipped'`)
+      or upserts keyed by a business ID. Deduplication: store processed message IDs in a table
+      with a unique constraint, in the same transaction as the side effect, and skip repeats.
+      Conditional writes: version checks or `WHERE status = 'pending'`. For external calls,
+      pass an idempotency key derived from the message ID. Keep the dedup window at least as
+      long as the redelivery window.
+    rubric:
+      - point: Naturally idempotent operations / upserts
+        keywords: [upsert, set, natural, idempot]
+      - point: Processed-ID table in the same transaction
+        keywords: [message id, processed, unique constraint, same transaction, inbox]
+      - point: Conditional/versioned writes
+        keywords: [conditional, version, where status]
+      - point: Idempotency keys for external calls
+        keywords: [idempotency key, external]
+    explanation: This is the "inbox" counterpart to the outbox pattern.
+    references:
+      - title: microservices.io — Idempotent consumer
+        url: https://microservices.io/patterns/communication-style/idempotent-consumer.html
+
+  - id: messaging-009
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      In SQS, after a consumer receives a message it stays invisible to other consumers for the
+      ____ timeout; if not deleted by then, it becomes visible again.
+    accepted: [visibility]
+    modelAnswer: |
+      The visibility timeout. Set it longer than the processing time (or extend it while
+      working); too short causes duplicate processing, too long delays retries after crashes.
+    rubric:
+      - point: Visibility timeout
+        keywords: [visibility]
+      - point: Tuning trade-off
+        keywords: [longer, processing time, duplicate, extend]
+    explanation: Other brokers call this an ack deadline or lease.
+    references:
+      - title: AWS — Amazon SQS visibility timeout
+        url: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html
+
+  - id: messaging-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You are designing an event-driven system with 30 services publishing events. How do you
+      manage event schemas so producers can evolve without breaking consumers?
+    modelAnswer: |
+      Treat events as public contracts. Use a schema format with compatibility rules (Avro,
+      Protobuf or JSON Schema) and a schema registry that enforces backward/forward
+      compatibility on publish, checked in CI. Allow only additive changes (new optional
+      fields with defaults); for breaking changes publish a new versioned event type and run
+      both until consumers migrate. Include metadata (event ID, type, version, timestamp,
+      source) in an envelope such as CloudEvents. Document owners and consumers in a catalog,
+      and distinguish internal from public events so not every change is a contract change.
+    rubric:
+      - point: Schema format and registry with compatibility checks
+        keywords: [schema registry, avro, protobuf, compatib]
+      - point: Additive changes; new versions for breaking ones
+        keywords: [additive, optional, default, new version, breaking]
+      - point: Envelope metadata (CloudEvents)
+        keywords: [envelope, cloudevents, metadata, event id]
+      - point: Ownership, catalog, CI checks
+        keywords: [owner, catalog, ci]
+    explanation: Events outlive the code that produced them, especially with replay.
+    references:
+      - title: CloudEvents — Specification
+        url: https://cloudevents.io/

@@ -1,0 +1,297 @@
+topic: ci-cd
+questions:
+  - id: ci-cd-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the difference between **continuous delivery** and **continuous deployment**?
+    writtenPrompt: Explain continuous integration, continuous delivery and continuous deployment.
+    options:
+      - { text: 'Delivery keeps changes releasable; deployment ships them', correct: true }
+      - { text: 'Delivery is for mobile apps and deployment is for web apps and backends' }
+      - { text: 'They mean the same thing, and the two names are used interchangeably' }
+      - { text: 'Deployment needs a manual approval step, while delivery never has one' }
+    modelAnswer: |
+      CI: everyone merges small changes to the main branch often, and each merge is built and
+      tested automatically. Continuous delivery: every change that passes the pipeline is
+      releasable, and releasing is a button press. Continuous deployment: every passing change
+      goes to production automatically, with no manual gate.
+    rubric:
+      - point: CI = frequent merges, automated build and test
+        keywords: [merge, automat, build, test, integration]
+      - point: Delivery = always releasable, manual trigger
+        keywords: [releasable, button, manual]
+      - point: Deployment = automatic release to production
+        keywords: [automatic, production, no manual]
+    explanation: Continuous deployment needs strong tests, monitoring and safe rollouts.
+    references:
+      - title: Martin Fowler — Continuous delivery
+        url: https://martinfowler.com/bliki/ContinuousDelivery.html
+
+  - id: ci-cd-002
+    type: ordering
+    difficulty: 1
+    prompt: Put the stages of a typical CI/CD pipeline in order.
+    writtenPrompt: Describe the stages of a typical CI/CD pipeline.
+    items:
+      - Checkout and install dependencies
+      - Lint and unit tests
+      - Build the artifact (e.g. a container image)
+      - Integration tests against the built artifact
+      - Deploy to staging and run smoke tests
+      - Deploy to production progressively
+    modelAnswer: |
+      Fast checks first (lint, unit tests) so failures come back in minutes; build one
+      immutable artifact; test that same artifact; promote it through environments; deploy to
+      production gradually with automated health checks and rollback.
+    rubric:
+      - point: Fast checks first
+        keywords: [lint, unit, fast]
+      - point: Build once, test the artifact
+        keywords: [build once, artifact, image]
+      - point: Promote through environments; progressive prod deploy
+        keywords: [staging, promote, progressive, canary, smoke]
+    explanation: Ordering by speed gives developers feedback as soon as possible.
+    references:
+      - title: Google Cloud — DevOps tech, continuous delivery
+        url: https://cloud.google.com/architecture/devops/devops-tech-continuous-delivery
+
+  - id: ci-cd-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: you should rebuild the artifact separately for staging and for production,
+      so each build uses the right settings.
+    writtenPrompt: Why should you build an artifact once and promote it, rather than rebuilding per environment?
+    answer: false
+    modelAnswer: |
+      False. Build once and promote the same immutable artifact (same image digest) through
+      every environment; inject environment-specific config at deploy time. Rebuilding means
+      production runs something that was never tested: dependencies or base images may have
+      changed between builds.
+    rubric:
+      - point: Build once, promote the same artifact
+        keywords: [build once, promote, same artifact, immutable, digest]
+      - point: Config injected at deploy time
+        keywords: [config, environment variable, deploy time]
+      - point: Rebuilds can differ from what was tested
+        keywords: [differ, untested, drift]
+    explanation: This is the twelve-factor separation of build, release and run.
+    references:
+      - title: The Twelve-Factor App — Build, release, run
+        url: https://12factor.net/build-release-run
+
+  - id: ci-cd-004
+    type: matching
+    difficulty: 2
+    prompt: Match each deployment strategy to how it works.
+    writtenPrompt: Compare rolling, blue-green and canary deployments, and feature flags.
+    pairs:
+      - { left: Rolling, right: Replace instances a few at a time }
+      - { left: Blue-green, right: Switch all traffic from the old copy to a full new copy }
+      - { left: Canary, right: Send a small share of traffic to the new version first }
+      - { left: Feature flag, right: Deploy code dark and turn the behaviour on separately }
+    modelAnswer: |
+      Rolling is cheap but mixes versions during the rollout. Blue-green gives an instant
+      switch and rollback at the cost of double capacity. Canary limits the blast radius and
+      compares metrics before going wider. Feature flags separate deploy from release, so you
+      can turn features on per user and off without a deploy.
+    rubric:
+      - point: Rolling vs blue-green trade-offs
+        keywords: [rolling, blue-green, double, instant]
+      - point: Canary limits blast radius with metrics
+        keywords: [canary, small, blast radius, metric]
+      - point: Flags separate deploy from release
+        keywords: [flag, release, dark]
+    explanation: All four can be combined; canary plus flags is common.
+    references:
+      - title: Martin Fowler — Blue-green deployment
+        url: https://martinfowler.com/bliki/BlueGreenDeployment.html
+
+  - id: ci-cd-005
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The CI pipeline takes 45 minutes and developers have started batching changes to avoid it.
+      What usually gives the biggest speed-up?
+    writtenPrompt: How do you make a slow CI pipeline faster?
+    options:
+      - { text: 'Cache dependencies and build layers, and run test shards in parallel', correct: true }
+      - { text: 'Delete the slowest tests without looking at what they actually cover' }
+      - { text: 'Run the pipeline once a night instead of on every single change' }
+      - { text: 'Buy a faster laptop for each developer on the team this quarter' }
+    modelAnswer: |
+      Measure where the time goes first. Then: cache dependency installs and Docker layers,
+      run independent jobs and test shards in parallel, run only what changed (affected
+      targets in a monorepo), split fast checks from slow suites, fix or quarantine flaky tests
+      that cause reruns, and use bigger runners where CPU-bound.
+    rubric:
+      - point: Caching (dependencies, layers)
+        keywords: [cache, layer, dependenc]
+      - point: Parallelism / sharding
+        keywords: [parallel, shard, split]
+      - point: Only build/test what changed; measure first
+        keywords: [affected, changed, measur, incremental]
+    explanation: CI under 10 minutes keeps developers integrating often.
+    references:
+      - title: GitHub Docs — Caching dependencies to speed up workflows
+        url: https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows
+
+  - id: ci-cd-006
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This GitHub Actions workflow runs on pull requests from forks. Which line is dangerous?
+    writtenPrompt: |
+      Why is it dangerous to run a pull_request_target workflow that checks out and runs the
+      pull request's code?
+    code:
+      language: yaml
+      source: |
+        on: pull_request_target
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+                with:
+                  ref: ${{ github.event.pull_request.head.sha }}
+              - run: npm ci && npm test
+                env:
+                  NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    bugLines: [8]
+    fix:
+      options:
+        - { text: 'Use on: pull_request, which gets no secrets for fork PRs', correct: true }
+        - { text: 'Pin actions/checkout to a commit SHA instead of v4' }
+        - { text: 'Run npm install instead of npm ci in the job' }
+        - { text: 'Use ubuntu-22.04 instead of ubuntu-latest' }
+    modelAnswer: |
+      `pull_request_target` runs with the base repository's secrets and write token. Checking
+      out the fork's code (line 8) and running `npm ci && npm test` executes attacker-controlled
+      code (install scripts, tests) with those secrets: anyone can open a PR and steal
+      `NPM_TOKEN`. Use `pull_request` for untrusted code; if you need secrets, split into an
+      unprivileged build and a privileged workflow that never runs PR code.
+    rubric:
+      - point: pull_request_target has secrets/write token
+        keywords: [secret, token, pull_request_target, privilege]
+      - point: Running untrusted fork code
+        keywords: [untrusted, fork, attacker]
+      - point: Use pull_request / split workflows
+        keywords: [pull_request, split, workflow_run]
+    explanation: This "pwn request" pattern has compromised real open-source projects.
+    references:
+      - title: GitHub Security Lab — Preventing pwn requests
+        url: https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/
+
+  - id: ci-cd-007
+    type: multi_choice
+    difficulty: 3
+    prompt: What helps protect the software supply chain in CI/CD? Select all that apply.
+    writtenPrompt: How do you secure a CI/CD pipeline against supply-chain attacks?
+    options:
+      - { text: 'Pin third-party actions and images to digests', correct: true }
+      - { text: 'Short-lived OIDC credentials instead of stored cloud keys', correct: true }
+      - { text: 'Sign artifacts and record build provenance', correct: true }
+      - { text: 'Give the CI token admin rights so builds never fail on permissions' }
+      - { text: 'Let any branch deploy to production to keep things simple' }
+    modelAnswer: |
+      Pin dependencies, actions and base images by digest; use least-privilege tokens and OIDC
+      federation instead of long-lived secrets; sign images (Sigstore/cosign) and generate
+      provenance and SBOMs (SLSA); protect the deploy branch and environments with required
+      reviews; verify signatures at deploy time.
+    rubric:
+      - point: Pinning by digest/SHA
+        keywords: [pin, digest, sha]
+      - point: Least privilege; OIDC short-lived credentials
+        keywords: [oidc, least privilege, short-lived]
+      - point: Signing, provenance, SBOM (SLSA)
+        keywords: [sign, provenance, sbom, slsa, cosign]
+    explanation: The pipeline has the keys to production, so attackers target it.
+    references:
+      - title: SLSA — Supply-chain Levels for Software Artifacts
+        url: https://slsa.dev/
+
+  - id: ci-cd-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A deploy includes a database migration that renames a column. During the rolling deploy,
+      old instances crash. What practice prevents this?
+    writtenPrompt: How do you deploy database schema changes without downtime?
+    options:
+      - { text: 'Expand and contract over several deploys', correct: true }
+      - { text: 'Run the rename migration first and deploy all instances at once' }
+      - { text: 'Stop all traffic during each deploy so versions never overlap' }
+      - { text: 'Keep the column name forever and never change any schema' }
+    modelAnswer: |
+      During a rollout old and new code run together, so every schema change must work with
+      both. Expand: add the new column, write to both, backfill. Switch reads to the new
+      column. Contract: once no running code uses the old column, drop it in a later release.
+      Migrations run separately from code deploys and are backwards compatible.
+    rubric:
+      - point: Old and new code run together
+        keywords: [old and new, both versions, overlap, compatible]
+      - point: Expand/contract (parallel change)
+        keywords: [expand, contract, parallel change]
+      - point: Backfill; drop in a later release
+        keywords: [backfill, later release, drop]
+    explanation: The same idea applies to API and event schema changes.
+    references:
+      - title: Martin Fowler — Parallel change
+        url: https://martinfowler.com/bliki/ParallelChange.html
+
+  - id: ci-cd-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design an automated canary release for a service with 100 instances. How do you decide,
+      without a human, whether to proceed or roll back?
+    modelAnswer: |
+      Deploy the new version to a small slice (1–5%) alongside a baseline of the old version
+      receiving the same traffic. Compare key SLIs between canary and baseline (error rate,
+      latency percentiles, saturation, business metrics like checkout success) using
+      statistical tests over a fixed window. Promote in steps (5%, 25%, 50%, 100%) if within
+      thresholds; roll back automatically on a significant regression. Use tools like Argo
+      Rollouts, Flagger or Spinnaker/Kayenta. Make sure the canary gets enough traffic to be
+      significant and that sessions don't bounce between versions.
+    rubric:
+      - point: Small slice vs baseline with the same traffic
+        keywords: [baseline, small, slice, percent]
+      - point: Compare SLIs statistically
+        keywords: [sli, error rate, latency, statistic, compare]
+      - point: Stepwise promotion with auto rollback
+        keywords: [step, promote, rollback, automat]
+      - point: Tooling / enough traffic
+        keywords: [argo rollouts, flagger, kayenta, spinnaker, enough traffic]
+    explanation: Comparing against a baseline, not yesterday, removes time-of-day noise.
+    references:
+      - title: Google SRE Workbook — Canarying releases
+        url: https://sre.google/workbook/canarying-releases/
+
+  - id: ci-cd-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your org deploys once a month with a two-day manual release process and many failed
+      releases. Leadership wants daily deploys. How would you get there, and how would you
+      measure progress?
+    modelAnswer: |
+      Measure the DORA metrics first: deployment frequency, lead time for changes, change
+      failure rate and time to restore. Then shrink batch size step by step: trunk-based
+      development with feature flags, automate the manual release steps one at a time,
+      invest in fast reliable tests and a single pipeline that builds once and promotes, make
+      deploys boring with progressive delivery and automatic rollback, and improve
+      observability so failures are caught quickly. Go monthly → weekly → daily, fixing what
+      breaks at each step, and make deploys owned by the teams rather than a release team.
+    rubric:
+      - point: DORA metrics as the yardstick
+        keywords: [dora, deployment frequency, lead time, change failure, restore]
+      - point: Smaller batches (trunk-based, flags)
+        keywords: [batch, trunk, flag, small]
+      - point: Automate pipeline and tests
+        keywords: [automat, pipeline, test]
+      - point: Progressive delivery, rollback, observability; incremental cadence
+        keywords: [progressive, rollback, observab, weekly, canary]
+    explanation: Deploying more often usually lowers the change failure rate, because each change is smaller.
+    references:
+      - title: DORA — Four key metrics
+        url: https://dora.dev/guides/dora-metrics-four-keys/

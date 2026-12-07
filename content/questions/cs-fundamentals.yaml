@@ -1,0 +1,306 @@
+topic: cs-fundamentals
+questions:
+  - id: cs-fundamentals-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the time complexity of looking up a key in a **hash map**, on average?
+    writtenPrompt: What is the average and worst-case cost of a hash map lookup, and why?
+    options:
+      - { text: 'O(1)', correct: true }
+      - { text: 'O(log n)' }
+      - { text: 'O(n)' }
+      - { text: 'O(n log n)' }
+    modelAnswer: |
+      O(1) on average: the key is hashed to a bucket and only that bucket is checked. The worst
+      case is O(n) when many keys collide into one bucket (a bad hash or an adversarial input);
+      good hash functions, resizing when the load factor grows and tree-ified buckets keep that
+      rare.
+    rubric:
+      - point: Average O(1) via hashing to a bucket
+        keywords: [o(1), constant, bucket, hash]
+      - point: Worst case O(n) on collisions
+        keywords: [collision, worst, o(n)]
+      - point: Load factor / resizing
+        keywords: [load factor, resiz, rehash]
+    explanation: Interviewers often follow up with "and the worst case?", so say both.
+    references:
+      - title: Wikipedia — Hash table
+        url: https://en.wikipedia.org/wiki/Hash_table
+
+  - id: cs-fundamentals-002
+    type: matching
+    difficulty: 1
+    prompt: Match each data structure to the operation it is best at.
+    writtenPrompt: |
+      When would you choose an array, a hash map, a heap, a queue and a balanced binary search
+      tree? Name the operation each is best at.
+    pairs:
+      - { left: Array, right: Read the element at index i }
+      - { left: Hash map, right: Look up a value by its key }
+      - { left: Min-heap, right: Take out the smallest element repeatedly }
+      - { left: Queue, right: Process items in the order they arrived }
+      - { left: Balanced BST, right: Iterate keys in sorted order and find ranges }
+    modelAnswer: |
+      Arrays give O(1) indexed access. Hash maps give O(1) average key lookup but no order.
+      Heaps give O(1) peek and O(log n) pop of the min or max, which is what priority queues
+      need. Queues give FIFO order. Balanced BSTs (or B-trees) keep keys sorted, so range
+      queries and ordered iteration are O(log n + k).
+    rubric:
+      - point: Array indexed access / hash map key lookup
+        keywords: [index, key, lookup]
+      - point: Heap for repeated min/max (priority queue)
+        keywords: [heap, priority, min, max]
+      - point: BST for sorted order and ranges
+        keywords: [sorted, range, order, tree]
+    explanation: Picking the structure from the operation you need most is the whole skill.
+    references:
+      - title: Wikipedia — Data structure
+        url: https://en.wikipedia.org/wiki/Data_structure
+
+  - id: cs-fundamentals-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      You need the **10 largest** values from a stream of 100 million numbers, using little
+      memory. What is the best approach?
+    writtenPrompt: How do you find the k largest values in a huge stream with limited memory?
+    options:
+      - { text: 'Keep a min-heap of size 10, replacing the root when a bigger value arrives', correct: true }
+      - { text: 'Store every number in a list, sort the list descending, then take the first ten' }
+      - { text: 'Keep a max-heap of all 100 million numbers and then pop it ten times' }
+      - { text: 'Run a binary search over the stream to find the ten largest positions' }
+    modelAnswer: |
+      Keep a min-heap of size k. For each value, if it is larger than the heap's minimum, pop
+      the minimum and push the value. The heap always holds the k largest seen so far: O(n log k)
+      time and O(k) memory, and it works on a stream you can read only once.
+    rubric:
+      - point: Min-heap of size k
+        keywords: [min-heap, min heap, heap, size k]
+      - point: Replace the minimum when a larger value arrives
+        keywords: [replace, pop, smallest, minimum]
+      - point: O(n log k) time, O(k) memory
+        keywords: [log k, o(k), memory]
+    explanation: The counter-intuitive part is using a *min*-heap to find the *largest* values.
+    references:
+      - title: Python — heapq
+        url: https://docs.python.org/3/library/heapq.html
+
+  - id: cs-fundamentals-004
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Binary search on a sorted array of n elements takes O(____) comparisons in the worst case.
+    accepted: [log n, logn, log(n), lg n]
+    modelAnswer: |
+      O(log n): each comparison halves the remaining range, so a million elements need about
+      20 comparisons.
+    rubric:
+      - point: Logarithmic, because the range halves each step
+        keywords: [log, halv, half]
+    explanation: It only works on sorted data, or more generally on a monotonic condition.
+    references:
+      - title: Wikipedia — Binary search
+        url: https://en.wikipedia.org/wiki/Binary_search
+
+  - id: cs-fundamentals-005
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This binary search sometimes loops forever. Which line is wrong?
+    writtenPrompt: |
+      Why can a binary search that sets `lo = mid` loop forever, and how do you write the loop
+      so it always terminates?
+    code:
+      language: python
+      source: |
+        def first_at_least(xs, target):
+            lo, hi = 0, len(xs)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if xs[mid] < target:
+                    lo = mid
+                else:
+                    hi = mid
+            return lo
+    bugLines: [6]
+    fix:
+      options:
+        - { text: 'lo = mid + 1', correct: true }
+        - { text: 'hi = mid - 1' }
+        - { text: 'mid = (lo + hi + 1) // 2' }
+        - { text: 'while lo <= hi:' }
+    modelAnswer: |
+      When `hi = lo + 1`, `mid` equals `lo`, and if `xs[mid] < target` the code sets `lo = mid`
+      again, so the range never shrinks. Since `xs[mid]` is known to be too small, it can be
+      excluded: `lo = mid + 1`. Every branch must shrink the range.
+    rubric:
+      - point: mid can equal lo, so the range does not shrink
+        keywords: [mid equals lo, shrink, infinite, never]
+      - point: Exclude mid with lo = mid + 1
+        keywords: [mid + 1, mid+1, exclude]
+      - point: Invariant / every branch shrinks the range
+        keywords: [invariant, every branch, terminate]
+    explanation: Off-by-one bugs in binary search are a classic; reason with an invariant.
+    references:
+      - title: Python — bisect
+        url: https://docs.python.org/3/library/bisect.html
+
+  - id: cs-fundamentals-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which problems are naturally solved with **breadth-first search** (BFS)? Select all that apply.
+    writtenPrompt: When would you use breadth-first search rather than depth-first search?
+    options:
+      - { text: 'Shortest path in an unweighted graph', correct: true }
+      - { text: 'Finding everyone within 2 hops in a social graph', correct: true }
+      - { text: 'Level-order traversal of a tree', correct: true }
+      - { text: 'Shortest path when edges have different positive weights' }
+      - { text: 'Topologically sorting a DAG using finishing times' }
+    modelAnswer: |
+      BFS explores level by level, so the first time it reaches a node is by the fewest edges:
+      shortest paths in unweighted graphs, k-hop neighbourhoods and level-order traversals.
+      Weighted shortest paths need Dijkstra (a priority queue), and finishing-time topological
+      sort is a DFS technique (Kahn's algorithm is the BFS-like alternative).
+    rubric:
+      - point: BFS explores level by level / fewest edges
+        keywords: [level, fewest edges, layer, hop]
+      - point: Weighted paths need Dijkstra
+        keywords: [dijkstra, weight, priority queue]
+      - point: DFS for finishing-time topological sort, cycles
+        keywords: [dfs, depth, topolog]
+    explanation: '"Unweighted shortest path" is the phrase that should make you think BFS.'
+    references:
+      - title: Wikipedia — Breadth-first search
+        url: https://en.wikipedia.org/wiki/Breadth-first_search
+
+  - id: cs-fundamentals-007
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: appending to a dynamic array (Python list, Java ArrayList, C++ vector)
+      is O(1) amortised, even though some appends copy the whole array.
+    writtenPrompt: Why is appending to a dynamic array O(1) amortised?
+    answer: true
+    modelAnswer: |
+      True. When the array is full it grows by a constant factor (often 1.5× or 2×) and copies
+      everything, which is O(n), but that happens so rarely that the total cost of n appends is
+      O(n), so O(1) per append on average. Growing by a constant amount instead would make it
+      O(n) per append.
+    rubric:
+      - point: Grows by a constant factor
+        keywords: [factor, double, 2x, geometric]
+      - point: Copy cost spread over many appends (amortised)
+        keywords: [amortis, amortiz, spread, average]
+      - point: Constant-size growth would be O(n)
+        keywords: [constant amount, linear, o(n)]
+    explanation: Amortised is not average-case over inputs; it is the average over a sequence.
+    references:
+      - title: Wikipedia — Dynamic array
+        url: https://en.wikipedia.org/wiki/Dynamic_array
+
+  - id: cs-fundamentals-008
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A recursive Fibonacci function takes minutes for n = 50. What turns it into a linear-time
+      algorithm?
+    writtenPrompt: Why is naive recursive Fibonacci slow, and how does dynamic programming fix it?
+    options:
+      - { text: 'Cache each result so every subproblem is solved once', correct: true }
+      - { text: 'Run the two recursive calls on two separate threads' }
+      - { text: 'Use a faster language so each recursive call is cheaper' }
+      - { text: 'Sort the inputs first so that recursion can stop early' }
+    modelAnswer: |
+      The naive version recomputes the same subproblems exponentially many times (O(φⁿ)).
+      Memoisation (top-down) or a bottom-up table solves each subproblem once: O(n) time, and
+      only the last two values need keeping, so O(1) space. That is dynamic programming:
+      overlapping subproblems plus optimal substructure.
+    rubric:
+      - point: Overlapping subproblems recomputed exponentially
+        keywords: [overlapping, recompute, exponential]
+      - point: Memoisation or bottom-up table
+        keywords: [memo, cache, bottom-up, table]
+      - point: O(n) time, O(1) space possible
+        keywords: [o(n), linear, o(1) space, two values]
+    explanation: Parallelism doesn't fix an exponential algorithm.
+    references:
+      - title: Wikipedia — Dynamic programming
+        url: https://en.wikipedia.org/wiki/Dynamic_programming
+
+  - id: cs-fundamentals-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design an **LRU cache** with `get` and `put` in O(1). Which data structures do you use,
+      and how do the operations work?
+    modelAnswer: |
+      Combine a hash map from key to node with a doubly linked list ordered by recency. `get`
+      looks up the node, moves it to the front and returns it. `put` updates or inserts at the
+      front; if the cache is over capacity it removes the tail node and deletes its key from the
+      map. Both are O(1) because the map finds nodes and the list moves or removes them without
+      scanning. (Python's `OrderedDict.move_to_end` and `popitem(last=False)` do the same.)
+    rubric:
+      - point: Hash map for O(1) lookup
+        keywords: [hash map, dictionary, map]
+      - point: Doubly linked list ordered by recency
+        keywords: [doubly linked, linked list, recency]
+      - point: Move to front on access, evict the tail
+        keywords: [move to front, evict, tail, least recently]
+    explanation: This is a favourite because it needs two structures working together.
+    references:
+      - title: Wikipedia — Cache replacement policies (LRU)
+        url: https://en.wikipedia.org/wiki/Cache_replacement_policies#LRU
+
+  - id: cs-fundamentals-010
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      You must check whether a username is **probably taken** across 2 billion names, using a few
+      hundred MB of memory. False positives are acceptable (you then check the database); false
+      negatives are not. What fits?
+    writtenPrompt: What is a Bloom filter, and when would you use one?
+    options:
+      - { text: 'A Bloom filter', correct: true }
+      - { text: 'A sorted array with binary search' }
+      - { text: 'A HyperLogLog sketch' }
+      - { text: 'A trie of every username' }
+    modelAnswer: |
+      A Bloom filter: k hash functions set k bits per item in a bit array. A lookup that finds
+      any bit unset means "definitely not present"; all bits set means "probably present". At
+      about 10 bits per item it gives roughly a 1% false-positive rate, far smaller than storing
+      the names. It can't delete items (counting Bloom or cuckoo filters can).
+    rubric:
+      - point: Bit array and k hash functions
+        keywords: [bit, hash functions, k hash]
+      - point: No false negatives, tunable false positives
+        keywords: [false positive, false negative, probably]
+      - point: Memory per item; no deletes
+        keywords: [bits per, memory, delet, cuckoo]
+    explanation: HyperLogLog counts distinct items; it can't answer membership.
+    references:
+      - title: Wikipedia — Bloom filter
+        url: https://en.wikipedia.org/wiki/Bloom_filter
+
+  - id: cs-fundamentals-011
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You must sort a **2 TB** file of records on a machine with 16 GB of RAM. Walk through the
+      algorithm and its cost.
+    modelAnswer: |
+      External merge sort. Pass 1: read chunks that fit in memory (say 12 GB), sort each in RAM
+      and write ~170 sorted runs to disk. Pass 2: k-way merge the runs with a min-heap holding
+      the head of each run, reading each run through a buffer and writing the output
+      sequentially. Cost is dominated by I/O: roughly two reads and two writes of the data,
+      all sequential. If there are too many runs for the buffers, merge in multiple passes.
+      Compression, larger runs (replacement selection) and parallel disks reduce passes.
+    rubric:
+      - point: Sort memory-sized chunks into runs
+        keywords: [chunk, run, fit in memory]
+      - point: K-way merge with a heap
+        keywords: [k-way, merge, heap]
+      - point: I/O dominates; sequential passes; multi-pass if needed
+        keywords: [i/o, sequential, pass, disk]
+    explanation: Every database and big-data engine sorts this way when data exceeds memory.
+    references:
+      - title: Wikipedia — External sorting
+        url: https://en.wikipedia.org/wiki/External_sorting

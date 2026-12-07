@@ -1,0 +1,284 @@
+topic: browser
+questions:
+  - id: browser-001
+    type: ordering
+    difficulty: 1
+    prompt: Put the browser's rendering steps in order.
+    writtenPrompt: Describe the critical rendering path from HTML to pixels.
+    items:
+      - Parse HTML into the DOM
+      - Parse CSS into the CSSOM
+      - Combine them into the render tree
+      - Layout (compute geometry)
+      - Paint and composite
+    modelAnswer: |
+      The browser builds the DOM and CSSOM, combines visible nodes with their styles, computes
+      layout, paints into layers and composites them on screen. CSS is render-blocking and
+      parser-blocking scripts pause DOM building, which is why critical CSS and deferred
+      scripts speed up first paint.
+    rubric:
+      - point: DOM and CSSOM
+        keywords: [dom, cssom]
+      - point: Render tree and layout
+        keywords: [render tree, layout]
+      - point: Paint, composite; blocking resources
+        keywords: [paint, composit, blocking]
+    explanation: DOM and CSSOM are actually built in parallel; the order shows dependencies.
+    references:
+      - title: MDN — How browsers work
+        url: https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work
+
+  - id: browser-002
+    type: matching
+    difficulty: 1
+    prompt: Match each browser storage option to its best fit.
+    writtenPrompt: Compare cookies, localStorage, sessionStorage and IndexedDB.
+    pairs:
+      - { left: Cookies, right: Small data the server needs on every request }
+      - { left: localStorage, right: Small string settings kept across sessions }
+      - { left: sessionStorage, right: Data for one tab that is cleared when it closes }
+      - { left: IndexedDB, right: Large structured data and blobs for offline use }
+    modelAnswer: |
+      Cookies are sent with requests (keep them small; HttpOnly ones are invisible to JS).
+      localStorage and sessionStorage are synchronous, string-only and ~5 MB, so avoid big
+      data and never store secrets there (XSS can read them). IndexedDB is async, transactional
+      and large, the basis for offline apps (with the Cache API for responses).
+    rubric:
+      - point: Cookies sent with requests
+        keywords: [cookie, request, server]
+      - point: Web Storage limits and XSS exposure
+        keywords: [localstorage, synchronous, string, xss, 5 mb]
+      - point: IndexedDB for large/async/offline
+        keywords: [indexeddb, async, offline, large]
+    explanation: This game keeps progress in IndexedDB.
+    references:
+      - title: MDN — Client-side storage
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Client-side_APIs/Client-side_storage
+
+  - id: browser-003
+    type: single_choice
+    difficulty: 2
+    prompt: Which pair of URLs has the **same origin**?
+    writtenPrompt: What is an origin, and what does the same-origin policy restrict?
+    options:
+      - { text: 'https://a.com/x and https://a.com:443/y', correct: true }
+      - { text: 'http://a.com and https://a.com' }
+      - { text: 'https://a.com and https://api.a.com' }
+      - { text: 'https://a.com:443 and https://a.com:8443' }
+    modelAnswer: |
+      Origin = scheme + host + port. Paths don't matter, and 443 is the default HTTPS port, so
+      the first pair matches. The same-origin policy stops scripts from reading responses,
+      DOM or storage of other origins; CORS, postMessage and cookies' domain rules are the
+      controlled exceptions. "Site" (registrable domain) is a looser notion used by SameSite.
+    rubric:
+      - point: Scheme + host + port
+        keywords: [scheme, host, port]
+      - point: Same-origin policy restricts reading across origins
+        keywords: [same-origin, read, restrict]
+      - point: Site vs origin; CORS/postMessage exceptions
+        keywords: [site, samesite, cors, postmessage]
+    explanation: Subdomains are different origins but the same site.
+    references:
+      - title: MDN — Same-origin policy
+        url: https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy
+
+  - id: browser-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      You need to parse a 50 MB CSV in the browser without freezing the page. What should you use?
+    writtenPrompt: When would you use a Web Worker, and what are its limitations?
+    options:
+      - { text: 'A Web Worker, sending results back with postMessage', correct: true }
+      - { text: 'A setTimeout of zero around the whole parsing function' }
+      - { text: 'An async function, which runs on another thread for you' }
+      - { text: 'A service worker that parses it on every network fetch' }
+    modelAnswer: |
+      Web Workers run JavaScript on a separate thread, so the main thread stays responsive. They
+      have no DOM access and communicate by messages (structured clone, or transferable
+      objects like ArrayBuffers to avoid copying). Async functions still run on the main thread;
+      they only help with waiting, not computation.
+    rubric:
+      - point: Worker runs on a separate thread
+        keywords: [worker, thread, off the main]
+      - point: No DOM; postMessage / transferables
+        keywords: [no dom, postmessage, transfer]
+      - point: async doesn't move CPU work off the main thread
+        keywords: [async, main thread]
+    explanation: Streaming the file in chunks also helps memory.
+    references:
+      - title: MDN — Using Web Workers
+        url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers
+
+  - id: browser-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: an event listener on a parent element can handle clicks on children that are
+      added to the page later.
+    writtenPrompt: Explain event bubbling and event delegation.
+    answer: true
+    modelAnswer: |
+      True. Most events bubble from the target up through its ancestors, so one listener on a
+      container can handle clicks for all current and future children by checking
+      `event.target.closest('li')`. This is event delegation: fewer listeners, no re-binding
+      for dynamic content. Capturing runs top-down before bubbling; `stopPropagation` stops it.
+    rubric:
+      - point: Events bubble up through ancestors
+        keywords: [bubble, ancestor, propagat]
+      - point: Delegation via a parent listener and target
+        keywords: [delegat, target, closest]
+      - point: Capture phase / stopPropagation
+        keywords: [captur, stoppropagation]
+    explanation: Some events, like focus, don't bubble (use focusin instead).
+    references:
+      - title: MDN — Event bubbling
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Event_bubbling
+
+  - id: browser-006
+    type: single_choice
+    difficulty: 3
+    prompt: What does a **service worker** make possible?
+    writtenPrompt: What is a service worker and what is it used for?
+    options:
+      - { text: 'Intercepting network requests, so the app can work offline', correct: true }
+      - { text: 'Running JavaScript faster by compiling it into native code' }
+      - { text: 'Reading and writing any file on the user’s hard drive freely' }
+      - { text: 'Rendering the DOM in parallel on multiple CPU cores at once' }
+    modelAnswer: |
+      A service worker is a background script that sits between the page and the network for
+      its scope: it can serve responses from the Cache API (offline, cache-first or
+      stale-while-revalidate strategies), handle push notifications and background sync. It
+      needs HTTPS, has its own lifecycle (install, activate, update) and a buggy one can serve
+      stale content until it updates, so plan versioning.
+    rubric:
+      - point: Intercepts fetches / programmable proxy
+        keywords: [intercept, fetch, proxy, network]
+      - point: Offline caching strategies; push
+        keywords: [offline, cache, push, background sync]
+      - point: Lifecycle and update pitfalls; HTTPS
+        keywords: [lifecycle, update, version, https]
+    explanation: Workbox wraps the common caching strategies.
+    references:
+      - title: MDN — Service Worker API
+        url: https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+
+  - id: browser-007
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This code makes scrolling stutter. Which line forces layout over and over?
+    writtenPrompt: What is layout thrashing and how do you avoid it?
+    code:
+      language: js
+      source: |
+        const items = document.querySelectorAll('.item');
+        for (const el of items) {
+          const h = el.parentElement.offsetHeight;
+          el.style.height = h / 2 + 'px';
+        }
+    bugLines: [3]
+    fix:
+      options:
+        - { text: 'Read all heights first in one loop, then write all styles in another', correct: true }
+        - { text: 'Use getElementsByClassName instead of querySelectorAll' }
+        - { text: 'Use var instead of const in the loop' }
+        - { text: 'Set the height in em instead of px' }
+    modelAnswer: |
+      Reading `offsetHeight` after writing a style forces the browser to recompute layout
+      synchronously, on every iteration. Batch reads, then writes (or use
+      `requestAnimationFrame`, or a pure CSS solution). The Performance panel shows these as
+      "Forced reflow" warnings.
+    rubric:
+      - point: Interleaved read/write forces synchronous layout
+        keywords: [forced, synchronous layout, reflow, interleav]
+      - point: Batch reads then writes
+        keywords: [batch, read first, then write]
+      - point: requestAnimationFrame / CSS alternative
+        keywords: [requestanimationframe, css]
+    explanation: Libraries like FastDOM were built to batch reads and writes.
+    references:
+      - title: web.dev — Avoid large, complex layouts and layout thrashing
+        url: https://web.dev/articles/avoid-large-complex-layouts-and-layout-thrashing
+
+  - id: browser-008
+    type: multi_choice
+    difficulty: 4
+    prompt: Which are true about the **back/forward cache** (bfcache)? Select all that apply.
+    writtenPrompt: What is the back/forward cache and what prevents a page from using it?
+    options:
+      - { text: 'It keeps a full snapshot of the page, JS heap included, for instant back navigation', correct: true }
+      - { text: 'An unload event listener can make a page ineligible', correct: true }
+      - { text: 'Pages restored from it fire pageshow with persisted set to true', correct: true }
+      - { text: 'It is the same thing as the HTTP cache for HTML documents' }
+      - { text: 'Pages using Cache-Control no-cache can never be stored in it, anywhere' }
+    modelAnswer: |
+      The bfcache freezes the whole page in memory when you navigate away, making back/forward
+      instant. `unload` handlers, open connections or some APIs block it. Use `pagehide`
+      instead of `unload`, and refresh stale data on `pageshow` when `event.persisted` is true.
+      DevTools has a bfcache tester listing blocking reasons.
+    rubric:
+      - point: Whole page snapshot in memory
+        keywords: [snapshot, memory, frozen, instant]
+      - point: unload blocks it; use pagehide
+        keywords: [unload, pagehide]
+      - point: pageshow persisted for refreshing data
+        keywords: [pageshow, persisted]
+    explanation: Back/forward navigations are a big share of mobile navigations.
+    references:
+      - title: web.dev — Back/forward cache
+        url: https://web.dev/articles/bfcache
+
+  - id: browser-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Modern browsers run each site in its own process (site isolation). Explain why, and what
+      Spectre had to do with it.
+    modelAnswer: |
+      Spectre showed that code in a process can read memory it shouldn't via speculative
+      execution side channels, so JavaScript from a malicious page could read data from another
+      site loaded in the same process. Site isolation puts each site in a separate renderer
+      process (protected by the OS), and blocks cross-site documents from being loaded into the
+      wrong process (CORB/ORB). Features like SharedArrayBuffer and high-resolution timers now
+      require cross-origin isolation (COOP and COEP headers). The cost is more memory.
+    rubric:
+      - point: Spectre side channels read same-process memory
+        keywords: [spectre, side channel, speculative, same process]
+      - point: Per-site renderer processes
+        keywords: [process, site isolation, renderer]
+      - point: CORB/ORB and COOP/COEP cross-origin isolation
+        keywords: [corb, orb, coop, coep, sharedarraybuffer]
+    explanation: The process boundary became the security boundary.
+    references:
+      - title: Chromium — Site isolation
+        url: https://www.chromium.org/Home/chromium-security/site-isolation/
+
+  - id: browser-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain how a browser's JavaScript engine (e.g. V8) executes code fast, and what kinds of
+      code make it slow.
+    modelAnswer: |
+      Code is parsed (lazily for functions not yet called), compiled to bytecode and run by an
+      interpreter (Ignition) that collects type feedback. Hot functions are compiled by
+      optimising compilers (Maglev, TurboFan) into machine code specialised for the types seen,
+      using hidden classes (shapes) and inline caches for fast property access. If assumptions
+      break (a different object shape, a number becomes a string), the code deoptimises back to
+      the interpreter. Slow patterns: objects whose shapes vary (adding properties in different
+      orders, `delete`), polymorphic call sites, arrays with mixed element kinds or holes, and
+      huge functions. Garbage collection is generational, so short-lived allocations are cheap
+      but allocation pressure still causes pauses.
+    rubric:
+      - point: Interpreter, bytecode, tiered JIT with type feedback
+        keywords: [interpreter, bytecode, jit, ignition, turbofan, feedback]
+      - point: Hidden classes and inline caches
+        keywords: [hidden class, shape, inline cache]
+      - point: Deoptimisation when assumptions break
+        keywords: [deopt]
+      - point: Slow patterns and GC
+        keywords: [polymorph, delete, holes, garbage, generational]
+    explanation: Consistent object shapes are the single most useful habit for hot code.
+    references:
+      - title: V8 — Blog
+        url: https://v8.dev/blog

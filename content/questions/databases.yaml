@@ -1,0 +1,317 @@
+topic: databases
+questions:
+  - id: databases-001
+    type: matching
+    difficulty: 1
+    prompt: Match each ACID property to what it guarantees.
+    writtenPrompt: Explain the four ACID properties of a database transaction.
+    pairs:
+      - { left: Atomicity, right: All of the transaction's changes happen, or none do }
+      - { left: Consistency, right: Constraints hold before and after every transaction }
+      - { left: Isolation, right: Concurrent transactions don't see each other's partial work }
+      - { left: Durability, right: Committed data survives a crash }
+    modelAnswer: |
+      Atomicity: no half-done transfers. Consistency: constraints (foreign keys, checks) are
+      never violated. Isolation: concurrent transactions behave as if run in some order, to a
+      degree set by the isolation level. Durability: once committed, it's on disk (write-ahead
+      log) and survives crashes.
+    rubric:
+      - point: Atomicity and durability
+        keywords: [all or nothing, atomic, crash, durab, wal]
+      - point: Consistency (constraints)
+        keywords: [constraint, consisten, invariant]
+      - point: Isolation and isolation levels
+        keywords: [isolation, concurrent, level]
+    explanation: Isolation is the property with the most nuance; expect follow-ups.
+    references:
+      - title: PostgreSQL — Transactions
+        url: https://www.postgresql.org/docs/current/tutorial-transactions.html
+
+  - id: databases-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      `SELECT * FROM orders WHERE customer_id = 42` is slow on a 50-million-row table. What is the
+      first thing to check?
+    writtenPrompt: How does an index speed up a query, and what does it cost?
+    options:
+      - { text: 'Whether there is an index on customer_id', correct: true }
+      - { text: 'Whether the server has enough disk space left' }
+      - { text: 'Whether the table uses the newest data types' }
+      - { text: 'Whether SELECT * is allowed by the style guide' }
+    modelAnswer: |
+      Without an index the database scans every row. A B-tree index on `customer_id` finds the
+      matching rows in O(log n). Confirm with `EXPLAIN`. Indexes cost storage and slow down
+      writes, since every insert or update must maintain them, so add them for real query
+      patterns.
+    rubric:
+      - point: Index avoids a full table scan
+        keywords: [index, full scan, table scan, b-tree]
+      - point: Verify with EXPLAIN
+        keywords: [explain, plan]
+      - point: Write and storage cost
+        keywords: [write, insert, storage, cost]
+    explanation: Selecting only needed columns can also allow index-only scans.
+    references:
+      - title: Use The Index, Luke
+        url: https://use-the-index-luke.com/
+
+  - id: databases-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A table has a composite index on `(last_name, first_name)`. Which query can use it efficiently?
+    writtenPrompt: How does column order in a composite index affect which queries can use it?
+    options:
+      - { text: "WHERE last_name = 'Lee'", correct: true }
+      - { text: "WHERE first_name = 'Ana'" }
+      - { text: "WHERE first_name LIKE '%na'" }
+      - { text: "WHERE UPPER(last_name) = 'LEE'" }
+    modelAnswer: |
+      A composite B-tree is sorted by the first column, then the second, so it serves filters
+      on a leftmost prefix (`last_name`, or `last_name` and `first_name`). Filtering only on
+      `first_name`, leading wildcards and functions on the column (without an expression index)
+      can't seek in it. Put equality columns first, then range or sort columns.
+    rubric:
+      - point: Leftmost prefix rule
+        keywords: [leftmost, prefix, first column]
+      - point: Functions/leading wildcards prevent use
+        keywords: [function, wildcard, expression index]
+      - point: Order columns by query pattern (equality, then range)
+        keywords: [equality, range, order]
+    explanation: Think of a phone book sorted by surname, then first name.
+    references:
+      - title: Use The Index, Luke — Concatenated indexes
+        url: https://use-the-index-luke.com/sql/where-clause/the-equals-operator/concatenated-keys
+
+  - id: databases-004
+    type: matching
+    difficulty: 3
+    prompt: Match each concurrency anomaly to its description.
+    writtenPrompt: |
+      Explain dirty reads, non-repeatable reads, phantom reads and write skew, and which
+      isolation levels prevent them.
+    pairs:
+      - { left: Dirty read, right: Reading another transaction's uncommitted changes }
+      - { left: Non-repeatable read, right: Reading the same row twice and getting different values }
+      - { left: Phantom read, right: Re-running a query and getting new matching rows }
+      - { left: Write skew, right: Two transactions check a rule, then both write and break it }
+    modelAnswer: |
+      Read committed stops dirty reads. Repeatable read / snapshot isolation stops
+      non-repeatable reads (and phantoms in Postgres's implementation). Write skew (two doctors
+      both go off call after each sees the other on call) slips through snapshot isolation;
+      only serializable isolation, or explicit locks (`SELECT ... FOR UPDATE`), prevents it.
+    rubric:
+      - point: Dirty and non-repeatable reads
+        keywords: [dirty, uncommitted, non-repeatable]
+      - point: Phantoms
+        keywords: [phantom, new rows]
+      - point: Write skew needs serializable/locks
+        keywords: [write skew, serializable, for update, lock]
+    explanation: Default isolation in Postgres and MySQL is weaker than serializable.
+    references:
+      - title: PostgreSQL — Transaction isolation
+        url: https://www.postgresql.org/docs/current/transaction-iso.html
+
+  - id: databases-005
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This code loads 100 orders with their customers and runs very slowly. Which line causes it?
+    writtenPrompt: What is the N+1 query problem and how do you fix it?
+    code:
+      language: python
+      source: |
+        orders = Order.objects.filter(status="paid")[:100]
+        result = []
+        for order in orders:
+            result.append({"id": order.id, "customer": order.customer.name})
+        return result
+    bugLines: [4]
+    fix:
+      options:
+        - { text: 'Use Order.objects.select_related("customer") on line 1', correct: true }
+        - { text: 'Add an index on the status column of the orders table' }
+        - { text: 'Cache the result list in a global variable' }
+        - { text: 'Loop over orders in reverse order' }
+    modelAnswer: |
+      `order.customer` lazily runs a query per order: 1 query for orders + 100 for customers.
+      Load related data in bulk: a join (`select_related`), or a second query with
+      `WHERE id IN (...)` (`prefetch_related`, DataLoader in GraphQL). Spot it with query
+      logging or an APM showing many identical queries per request.
+    rubric:
+      - point: One query per row (lazy loading)
+        keywords: [n+1, lazy, per order, one query each]
+      - point: Eager load via join or IN query
+        keywords: [select_related, prefetch, join, in (, eager]
+      - point: Detect with query logs / APM
+        keywords: [log, apm, detect]
+    explanation: ORMs make N+1 easy to write and hard to see.
+    references:
+      - title: Django — select_related
+        url: https://docs.djangoproject.com/en/stable/ref/models/querysets/#select-related
+
+  - id: databases-006
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      You read your own profile right after updating it, but see the old value. The app reads
+      from replicas. What is going on?
+    writtenPrompt: What is replication lag and how do you handle read-your-writes consistency?
+    options:
+      - { text: 'Asynchronous replication lag; the replica hasn’t applied the write yet', correct: true }
+      - { text: 'The update failed silently on the primary and was rolled back later' }
+      - { text: 'The database cached the old value forever and needs a restart now' }
+      - { text: 'Two users edited the same profile at the very same moment as you' }
+    modelAnswer: |
+      Replicas apply the primary's changes after a delay. To give read-your-writes: read from
+      the primary for a short time after a user writes, route by session, or wait until the
+      replica has reached the write's log position. Monitor lag and remove lagging replicas from
+      the pool.
+    rubric:
+      - point: Replication lag (async)
+        keywords: [lag, asynchronous, async, replica]
+      - point: Read-your-writes strategies
+        keywords: [primary, read-your-writes, session, log position, lsn]
+      - point: Monitor lag
+        keywords: [monitor]
+    explanation: Synchronous replication avoids it at the cost of write latency.
+    references:
+      - title: PostgreSQL — High availability, load balancing and replication
+        url: https://www.postgresql.org/docs/current/high-availability.html
+
+  - id: databases-007
+    type: multi_choice
+    difficulty: 3
+    prompt: When is a document or key-value **NoSQL** store a better fit than a relational database? Select all that apply.
+    writtenPrompt: When would you choose a NoSQL database over a relational one?
+    options:
+      - { text: 'Huge scale on simple key-based access patterns known upfront', correct: true }
+      - { text: 'Flexible, nested data that is read as a whole document', correct: true }
+      - { text: 'Predictable single-digit-millisecond latency at any size', correct: true }
+      - { text: 'Many ad-hoc queries joining several entities' }
+      - { text: 'Multi-row transactions with complex constraints across tables' }
+    modelAnswer: |
+      DynamoDB-style stores shine when access patterns are known, keyed and huge, giving
+      predictable latency and horizontal scale; document stores fit self-contained aggregates.
+      Relational databases win for ad-hoc queries, joins, constraints and transactions, and
+      modern Postgres covers JSON well. Choose by access patterns, not hype.
+    rubric:
+      - point: Known key-based access at scale
+        keywords: [access pattern, key, scale, partition]
+      - point: Document aggregates / flexible schema
+        keywords: [document, nested, flexible, aggregate]
+      - point: Relational for joins, ad-hoc, transactions
+        keywords: [join, ad-hoc, transaction, constraint]
+    explanation: Single-table DynamoDB design starts from the query list.
+    references:
+      - title: AWS — DynamoDB best practices
+        url: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/best-practices.html
+
+  - id: databases-008
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: in PostgreSQL, an UPDATE writes a new version of the row and leaves the old
+      one in place until VACUUM cleans it up.
+    writtenPrompt: How does MVCC work in PostgreSQL, and why does VACUUM matter?
+    answer: true
+    modelAnswer: |
+      True. Multi-version concurrency control keeps old row versions so readers see a
+      consistent snapshot without blocking writers. Dead versions accumulate (bloat) until
+      VACUUM reclaims them; autovacuum must keep up, and long-running transactions prevent
+      cleanup. VACUUM also freezes old transaction IDs to avoid wraparound.
+    rubric:
+      - point: MVCC keeps row versions; readers don't block writers
+        keywords: [mvcc, version, snapshot, block]
+      - point: Dead tuples / bloat cleaned by VACUUM
+        keywords: [dead, bloat, vacuum, autovacuum]
+      - point: Long transactions hinder cleanup; wraparound
+        keywords: [long-running, long transaction, wraparound]
+    explanation: An idle-in-transaction session can bloat a busy table in hours.
+    references:
+      - title: PostgreSQL — Routine vacuuming
+        url: https://www.postgresql.org/docs/current/routine-vacuuming.html
+
+  - id: databases-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A single Postgres instance is reaching its write limits. Explain how you would **shard** the
+      data, and what gets harder once you do.
+    modelAnswer: |
+      First exhaust cheaper options: tune queries and indexes, scale vertically, move reads to
+      replicas, archive cold data, split unrelated domains into separate databases. To shard,
+      pick a key that matches the main access pattern and spreads load (tenant or user ID, not
+      a timestamp), map keys to shards via hash or a directory/lookup service so shards can be
+      moved, and route queries in the app or a proxy (Citus, Vitess). Harder afterwards:
+      cross-shard queries and joins, transactions spanning shards (sagas or 2PC), global unique
+      IDs, rebalancing hot shards, schema migrations on every shard, and backups.
+    rubric:
+      - point: Try cheaper scaling options first
+        keywords: [vertical, replica, tune, partition, archive]
+      - point: Shard key choice and distribution
+        keywords: [shard key, tenant, hash, hot]
+      - point: Routing / directory / tools (Citus, Vitess)
+        keywords: [routing, directory, lookup, citus, vitess]
+      - point: Costs (cross-shard queries, transactions, rebalancing)
+        keywords: [cross-shard, transaction, rebalanc, join, migration]
+    explanation: Sharding is a one-way door; interviewers want to hear you delay it.
+    references:
+      - title: Citus — Choosing the distribution column
+        url: https://docs.citusdata.com/en/stable/sharding/data_modeling.html
+
+  - id: databases-010
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Two transactions transfer money between the same two accounts in opposite directions and the
+      database aborts one with "deadlock detected". What is the standard prevention?
+    writtenPrompt: How do deadlocks happen in a database, and how do you prevent them?
+    options:
+      - { text: 'Lock rows in a consistent order, e.g. by account ID', correct: true }
+      - { text: 'Turn off deadlock detection in the database settings' }
+      - { text: 'Use READ UNCOMMITTED so transactions never wait at all' }
+      - { text: 'Retry forever without a limit until both succeed' }
+    modelAnswer: |
+      A locks account 1 then waits for 2, while B locks 2 then waits for 1. Always acquire locks
+      in the same order (lowest ID first), keep transactions short, and still retry the
+      aborted transaction with backoff, since the database will occasionally pick a victim.
+    rubric:
+      - point: Circular wait explanation
+        keywords: [circular, waits, each other, opposite order]
+      - point: Consistent lock ordering
+        keywords: [order, same order, lowest id, consistent]
+      - point: Short transactions; retry victim
+        keywords: [short, retry]
+    explanation: The same rule prevents deadlocks with mutexes in application code.
+    references:
+      - title: PostgreSQL — Explicit locking (deadlocks)
+        url: https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS
+
+  - id: databases-011
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain how a database guarantees durability with a **write-ahead log**, and how the same
+      log enables replication and point-in-time recovery.
+    modelAnswer: |
+      Before changing data pages, the database appends a record of the change to the WAL and
+      flushes it to disk at commit (fsync). Data pages are written lazily; after a crash, redo
+      replays the WAL from the last checkpoint to rebuild committed changes. Because the WAL is
+      a complete ordered history, streaming it to replicas keeps them in sync (physical
+      replication), decoding it gives logical replication and CDC, and archiving it alongside
+      base backups lets you restore a backup and replay to any moment (PITR). Trade-offs:
+      fsync latency per commit (group commit helps) and WAL volume.
+    rubric:
+      - point: Log record flushed before commit; pages written later
+        keywords: [append, flush, fsync, before, commit]
+      - point: Crash recovery by replay from checkpoint
+        keywords: [replay, redo, checkpoint, crash]
+      - point: Replication and CDC from the WAL
+        keywords: [replica, stream, logical, cdc]
+      - point: PITR with base backup plus archived WAL
+        keywords: [pitr, point-in-time, base backup, archive]
+    explanation: Kafka, etcd and most databases are logs at heart.
+    references:
+      - title: PostgreSQL — Write-ahead logging
+        url: https://www.postgresql.org/docs/current/wal-intro.html

@@ -1,0 +1,275 @@
+topic: deep-learning
+questions:
+  - id: deep-learning-001
+    type: single_choice
+    difficulty: 1
+    prompt: What does **backpropagation** compute?
+    writtenPrompt: Explain how a neural network is trained with backpropagation and gradient descent.
+    options:
+      - { text: 'The gradient of the loss with respect to every weight', correct: true }
+      - { text: 'The best network architecture for a particular dataset' }
+      - { text: 'The output of the network for a new, unseen input example' }
+      - { text: 'The learning rate to use at each step during the training' }
+    modelAnswer: |
+      A forward pass computes predictions and the loss. Backpropagation applies the chain rule
+      backwards through the layers to get the gradient of the loss with respect to each weight.
+      An optimiser (SGD, Adam) then moves each weight a small step against its gradient. Repeat
+      over mini-batches.
+    rubric:
+      - point: Forward pass and loss
+        keywords: [forward, loss]
+      - point: Chain rule gives gradients per weight
+        keywords: [chain rule, gradient, backward]
+      - point: Optimiser step (SGD/Adam), mini-batches
+        keywords: [sgd, adam, optimi, step, batch]
+    explanation: Frameworks do it automatically with autodiff.
+    references:
+      - title: 3Blue1Brown — Neural networks
+        url: https://www.3blue1brown.com/topics/neural-networks
+
+  - id: deep-learning-002
+    type: matching
+    difficulty: 2
+    prompt: Match each architecture to the data it is classically used for.
+    writtenPrompt: When would you use a CNN, an RNN/LSTM, a transformer and an autoencoder?
+    pairs:
+      - { left: Convolutional network (CNN), right: Images, using local patterns shared across positions }
+      - { left: RNN / LSTM, right: Sequences processed one step at a time }
+      - { left: Transformer, right: Sequences where every token attends to every other }
+      - { left: Autoencoder, right: Learning a compressed representation to reconstruct the input }
+    modelAnswer: |
+      CNNs exploit locality and weight sharing for images and audio. RNNs/LSTMs carry a hidden
+      state through a sequence but are slow to train and forget long ranges. Transformers use
+      self-attention, parallelise well and dominate language and increasingly vision.
+      Autoencoders learn embeddings, denoise or detect anomalies.
+    rubric:
+      - point: CNN for images (locality, weight sharing)
+        keywords: [cnn, convolution, image, local]
+      - point: RNN sequential vs transformer attention
+        keywords: [rnn, lstm, transformer, attention]
+      - point: Autoencoder compression
+        keywords: [autoencoder, compress, reconstruct, embedding]
+    explanation: Transformers have replaced RNNs in most new work.
+    references:
+      - title: Dive into Deep Learning
+        url: https://d2l.ai/
+
+  - id: deep-learning-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The training loss jumps around wildly and then becomes NaN in the first few hundred steps.
+      What is the most likely fix?
+    writtenPrompt: Training loss explodes or becomes NaN. What do you check?
+    options:
+      - { text: 'Lower the learning rate, or add warm-up and gradient clipping', correct: true }
+      - { text: 'Train for many more epochs so that the loss settles down by itself' }
+      - { text: 'Add more layers to the network so it can represent the problem better' }
+      - { text: 'Remove the validation set so training has more data to learn from' }
+    modelAnswer: |
+      Too high a learning rate makes updates overshoot until values overflow. Lower it, add a
+      warm-up schedule and gradient clipping. Also check inputs for NaNs or unnormalised
+      features, numerically unstable code (log of zero; use the framework's fused
+      softmax-cross-entropy), and mixed-precision loss scaling.
+    rubric:
+      - point: Learning rate too high
+        keywords: [learning rate, too high, overshoot]
+      - point: Warm-up and gradient clipping
+        keywords: [warm-up, warmup, clipping]
+      - point: Check data and numerical stability
+        keywords: [nan, normali, log, stable, precision]
+    explanation: A learning-rate sweep is the first debugging step for unstable training.
+    references:
+      - title: Google — Deep learning tuning playbook
+        url: https://github.com/google-research/tuning_playbook
+
+  - id: deep-learning-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: dropout should stay active at inference time, so that predictions match
+      what the network saw during training.
+    writtenPrompt: How does dropout work during training and at inference?
+    answer: false
+    modelAnswer: |
+      False. Dropout randomly zeroes activations during training so the network can't rely on
+      any single unit, which regularises it. At inference it is switched off (`model.eval()` in
+      PyTorch), and activations are scaled (usually during training, "inverted dropout") so
+      their expected values match. Keeping it on gives noisy predictions; it's only done on
+      purpose for Monte Carlo uncertainty estimates.
+    rubric:
+      - point: Off at inference (eval mode)
+        keywords: [off, eval, inference, disable]
+      - point: Regularises by random zeroing in training
+        keywords: [random, zero, regulari, co-adapt]
+      - point: Scaling keeps expectations equal; MC dropout exception
+        keywords: [scale, inverted, monte carlo]
+    explanation: Forgetting `model.eval()` is a classic PyTorch bug (BatchNorm is affected too).
+    references:
+      - title: PyTorch — Dropout
+        url: https://docs.pytorch.org/docs/stable/generated/torch.nn.Dropout.html
+
+  - id: deep-learning-005
+    type: single_choice
+    difficulty: 3
+    prompt: What problem do **residual connections** (as in ResNet and transformers) solve?
+    writtenPrompt: Why do deep networks use residual (skip) connections?
+    options:
+      - { text: 'They let gradients flow through very deep networks during training', correct: true }
+      - { text: 'They reduce the number of parameters the network needs by half' }
+      - { text: 'They replace the activation functions in each of the layers' }
+      - { text: 'They make the network run on CPUs as quickly as on GPUs' }
+    modelAnswer: |
+      A residual block outputs `x + f(x)`, so each layer learns a change to its input, and
+      gradients have a direct path backwards through the additions. This avoids vanishing
+      gradients and the degradation where deeper plain networks train worse, enabling hundreds
+      of layers. Normalisation layers (BatchNorm, LayerNorm) help for related reasons.
+    rubric:
+      - point: x + f(x); learns a residual
+        keywords: [x + f(x), residual, identity, skip]
+      - point: Gradient flows directly; avoids vanishing gradients
+        keywords: [gradient, vanishing, flow]
+      - point: Enables much deeper networks
+        keywords: [deep, layers, degradation]
+    explanation: Every transformer block has two residual connections.
+    references:
+      - title: He et al. — Deep Residual Learning for Image Recognition
+        url: https://arxiv.org/abs/1512.03385
+
+  - id: deep-learning-006
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      You have 2,000 labelled X-ray images. Which techniques help train a good classifier?
+      Select all that apply.
+    writtenPrompt: How do you train a good deep learning model with only a small labelled dataset?
+    options:
+      - { text: 'Fine-tune a model pretrained on a large dataset', correct: true }
+      - { text: 'Data augmentation such as flips, crops and contrast changes', correct: true }
+      - { text: 'Freeze early layers and train only the top layers at first', correct: true }
+      - { text: 'Train a very large network from random weights for longer' }
+      - { text: 'Tune hyperparameters directly on the test set' }
+    modelAnswer: |
+      Transfer learning: start from pretrained weights (ImageNet or, better, a medical-imaging
+      model), train the head first, then unfreeze gradually with a low learning rate.
+      Augmentation enlarges the effective dataset (only transformations that keep labels valid).
+      Use a proper validation set, early stopping, and consider self-supervised pretraining on
+      unlabelled scans.
+    rubric:
+      - point: Transfer learning / fine-tuning
+        keywords: [transfer, pretrain, fine-tun]
+      - point: Augmentation (label-preserving)
+        keywords: [augment, flip, crop]
+      - point: Freeze then unfreeze; validation discipline
+        keywords: [freeze, unfreeze, validation, early stop]
+    explanation: Horizontal flips are wrong if the label depends on side (left vs right lung).
+    references:
+      - title: PyTorch — Transfer learning tutorial
+        url: https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html
+
+  - id: deep-learning-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      In a transformer, attention weights are computed as softmax(QKᵀ / √d) where Q, K and V
+      stand for query, key and ____.
+    accepted: [value, values]
+    modelAnswer: |
+      Value. Each token's query is compared with every key; the softmax of those scores weights
+      the values, which are summed into the output. Scaling by √d keeps the softmax from
+      saturating. Multi-head attention runs this several times in parallel subspaces.
+    rubric:
+      - point: Value vectors are weighted and summed
+        keywords: [value, weighted, sum]
+      - point: Scaling and multi-head
+        keywords: [scale, saturat, multi-head]
+    explanation: Attention is O(n²) in sequence length, which drives long-context research.
+    references:
+      - title: Vaswani et al. — Attention Is All You Need
+        url: https://arxiv.org/abs/1706.03762
+
+  - id: deep-learning-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A 7-billion-parameter model doesn't fit in GPU memory for fine-tuning. What is the most
+      practical approach on a single GPU?
+    writtenPrompt: How do you fine-tune a large model when GPU memory is limited?
+    options:
+      - { text: 'LoRA adapters on a quantised base model (QLoRA)', correct: true }
+      - { text: 'Full fine-tuning in float64 for better numeric accuracy' }
+      - { text: 'Increase the batch size to make each step more efficient' }
+      - { text: 'Remove the attention layers to save the most memory' }
+    modelAnswer: |
+      Parameter-efficient fine-tuning: freeze the base weights (optionally quantised to 4-bit)
+      and train small low-rank adapter matrices, cutting optimiser state and gradients
+      dramatically. Combine with gradient checkpointing, mixed precision (bf16) and gradient
+      accumulation for an effective larger batch. Multi-GPU options are FSDP/ZeRO sharding.
+    rubric:
+      - point: LoRA / PEFT adapters, frozen base
+        keywords: [lora, adapter, peft, low-rank]
+      - point: Quantisation (QLoRA)
+        keywords: [quantis, quantiz, 4-bit, qlora]
+      - point: Memory tricks (checkpointing, bf16, accumulation, FSDP)
+        keywords: [checkpoint, bf16, mixed precision, accumulation, fsdp, zero]
+    explanation: Optimiser state (Adam keeps two values per parameter) is often the biggest memory cost.
+    references:
+      - title: Dettmers et al. — QLoRA
+        url: https://arxiv.org/abs/2305.14314
+
+  - id: deep-learning-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Training and validation loss both stop improving early at a high value. Walk through how
+      you'd debug it.
+    modelAnswer: |
+      This looks like underfitting or a bug. First, overfit a single small batch: if the model
+      can't drive its loss to near zero, something is broken (labels misaligned with inputs,
+      wrong loss for the output, frozen layers, a bad preprocessing step, data not shuffled).
+      Visualise inputs and labels as the model sees them. Then do a learning-rate range test,
+      check gradient norms per layer (vanishing or dead ReLUs), check normalisation, and only
+      then try a bigger model or longer training.
+    rubric:
+      - point: Overfit one batch as a sanity check
+        keywords: [overfit, single batch, one batch, sanity]
+      - point: Check data/labels/loss pipeline
+        keywords: [label, data, loss function, preprocess, visuali]
+      - point: Learning rate and gradient diagnostics
+        keywords: [learning rate, gradient norm, dead relu, vanishing]
+      - point: Capacity only after bugs are ruled out
+        keywords: [capacity, bigger model, longer]
+    explanation: Andrej Karpathy's "recipe" starts with exactly these steps.
+    references:
+      - title: Andrej Karpathy — A recipe for training neural networks
+        url: https://karpathy.github.io/2019/04/25/recipe/
+
+  - id: deep-learning-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain how you would train a model across 64 GPUs. Compare data, tensor and pipeline
+      parallelism, and when you'd use each.
+    modelAnswer: |
+      Data parallelism: every GPU holds a full model copy, processes a different batch and
+      gradients are averaged with all-reduce. Simple and efficient, but the model must fit on
+      one GPU; ZeRO/FSDP shards optimiser state, gradients and parameters to relax that. Tensor
+      parallelism splits individual layers' matrices across GPUs; it needs very fast
+      interconnect (within a node, NVLink). Pipeline parallelism puts different layers on
+      different GPUs and streams micro-batches through to reduce idle "bubbles". Large models
+      combine all three (3D parallelism): tensor within a node, pipeline across nodes, data
+      across replicas. Watch communication overhead, the global batch size's effect on the
+      learning rate, and checkpointing for fault tolerance.
+    rubric:
+      - point: Data parallel with all-reduce; FSDP/ZeRO sharding
+        keywords: [data parallel, all-reduce, fsdp, zero, shard]
+      - point: Tensor parallel splits layers; needs fast interconnect
+        keywords: [tensor parallel, split, nvlink, interconnect]
+      - point: Pipeline parallel with micro-batches/bubbles
+        keywords: [pipeline, micro-batch, bubble]
+      - point: Combination and practical concerns
+        keywords: [3d, combin, communication, batch size, checkpoint]
+    explanation: Most teams only need data parallelism with FSDP.
+    references:
+      - title: Hugging Face — The Ultra-Scale Playbook
+        url: https://huggingface.co/spaces/nanotron/ultrascale-playbook

@@ -1,0 +1,273 @@
+topic: tech-leadership
+questions:
+  - id: tech-leadership-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      As a new tech lead, you notice you're writing most of the hard code yourself while the
+      team waits on you. What should you change?
+    writtenPrompt: How does the job change when an engineer becomes a tech lead?
+    options:
+      - { text: 'Delegate and pair so others grow; unblock instead', correct: true }
+      - { text: 'Work longer hours so that you can write even more of the code' }
+      - { text: 'Stop coding entirely and only attend meetings from now onwards' }
+      - { text: 'Hire a contractor to write the difficult parts for the team' }
+    modelAnswer: |
+      A tech lead's output is the team's output. Delegate meaningful work (including hard
+      parts) with support, pair and review to share knowledge, keep yourself off the critical
+      path, and spend time on direction, unblocking and quality. Keep coding, but on things that
+      don't block others.
+    rubric:
+      - point: Team output over personal output
+        keywords: [team output, multipl, leverage]
+      - point: Delegate and grow others
+        keywords: [delegat, pair, grow, mentor]
+      - point: Stay off the critical path
+        keywords: [critical path, bottleneck, unblock]
+    explanation: The hero tech lead becomes the team's bottleneck.
+    references:
+      - title: Pat Kua — Talking with tech leads
+        url: https://www.patkua.com/
+
+  - id: tech-leadership-002
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The team argues for weeks about two databases for a new service. Both would work. How do
+      you move forward?
+    writtenPrompt: How do you help a team make technical decisions when there's disagreement?
+    options:
+      - { text: 'Set criteria and a deadline, then decide and commit', correct: true }
+      - { text: 'Keep the discussion going until every single person fully agrees' }
+      - { text: 'Choose whichever database has more stars on GitHub this month' }
+      - { text: 'Let each half of the team use the database they prefer for now' }
+    modelAnswer: |
+      Agree on decision criteria (requirements, team experience, operations, cost), time-box the
+      discussion, name who decides, and document the outcome in an ADR. For reversible
+      ("two-way door") decisions, deciding quickly matters more than the perfect choice; aim
+      for "disagree and commit".
+    rubric:
+      - point: Criteria and time-box
+        keywords: [criteria, time-box, deadline]
+      - point: Clear decider; document (ADR)
+        keywords: [decide, owner, adr, document]
+      - point: Reversible decisions; disagree and commit
+        keywords: [reversible, two-way door, disagree and commit]
+    explanation: Not deciding is also a decision, usually the worst one.
+    references:
+      - title: Amazon — 2016 letter to shareholders (two-way doors)
+        url: https://www.aboutamazon.com/news/company-news/2016-letter-to-shareholders
+
+  - id: tech-leadership-003
+    type: matching
+    difficulty: 2
+    prompt: Match each type of technical debt to an example.
+    writtenPrompt: What kinds of technical debt are there, and how do you decide which to pay down?
+    pairs:
+      - { left: Deliberate debt, right: A shortcut taken knowingly to hit a launch date }
+      - { left: Accidental debt, right: A design that made sense until requirements changed }
+      - { left: Bit rot, right: Dependencies left years out of date }
+      - { left: Missing tests, right: Code nobody dares change because nothing checks it }
+    modelAnswer: |
+      Debt is anything making future change slower or riskier. Prioritise by interest paid:
+      debt in code that changes often or causes incidents costs most. Pay it down continuously
+      (a share of each sprint, "leave it better" refactoring) and make the case to product with
+      concrete costs (delays, incidents).
+    rubric:
+      - point: Types of debt
+        keywords: [deliberate, accidental, rot, outdated]
+      - point: Prioritise by interest (change frequency, incidents)
+        keywords: [interest, change often, hotspot, incident]
+      - point: Continuous paydown; business case
+        keywords: [continuous, sprint, business case, product]
+    explanation: Ward Cunningham's debt metaphor is about the interest, not the principal.
+    references:
+      - title: Martin Fowler — Technical debt quadrant
+        url: https://martinfowler.com/bliki/TechnicalDebtQuadrant.html
+
+  - id: tech-leadership-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a design doc is mainly useful as documentation after the system has been
+      built.
+    writtenPrompt: Why write design documents, and what makes a good one?
+    answer: false
+    modelAnswer: |
+      False. A design doc's main value is before building: it forces clear thinking, surfaces
+      problems and alternatives cheaply, and gathers feedback from people with context. Good
+      ones state goals and non-goals, context, the proposal, alternatives considered, risks and
+      open questions, and are short enough to be read.
+    rubric:
+      - point: Value is before building
+        keywords: [before, early, cheap, thinking]
+      - point: Feedback and alignment
+        keywords: [feedback, review, align]
+      - point: Goals, non-goals, alternatives, risks
+        keywords: [goal, non-goal, alternative, risk]
+    explanation: Changing a doc is far cheaper than changing a system.
+    references:
+      - title: Malte Ubl — Design docs at Google
+        url: https://www.industrialempathy.com/posts/design-docs-at-google/
+
+  - id: tech-leadership-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which help a tech lead raise code quality across a team? Select all that apply.
+    writtenPrompt: How does a tech lead improve code quality without being a bottleneck?
+    options:
+      - { text: 'Shared coding standards enforced by linters', correct: true }
+      - { text: 'Review guidelines so anyone can review well', correct: true }
+      - { text: 'Pairing and sharing examples of good design', correct: true }
+      - { text: 'Requiring the tech lead to approve every PR' }
+      - { text: 'Publicly criticising bad PRs in team chat' }
+    modelAnswer: |
+      Automate what can be (formatters, linters, CI checks), document conventions and review
+      expectations, spread knowledge through pairing, design reviews and examples, and let
+      everyone review. Lead by example and give feedback privately and constructively.
+    rubric:
+      - point: Automated standards
+        keywords: [lint, format, automat, standard]
+      - point: Distributed review with guidelines
+        keywords: [review, guideline, everyone]
+      - point: Pairing and examples; constructive feedback
+        keywords: [pair, example, constructive, private]
+    explanation: Gatekeeping every PR doesn't scale and disempowers the team.
+    references:
+      - title: Google — Engineering practices (code review)
+        url: https://google.github.io/eng-practices/review/
+
+  - id: tech-leadership-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Product wants features every sprint; you believe the codebase needs a month of
+      refactoring. How do you make the case?
+    writtenPrompt: How do you convince product stakeholders to invest in technical work?
+    options:
+      - { text: 'Show its business cost and propose an incremental plan', correct: true }
+      - { text: 'Stop shipping features until the refactoring has been completed' }
+      - { text: 'Hide the refactoring work inside feature tickets without telling them' }
+      - { text: 'Tell product that engineers know best and they must simply trust you' }
+    modelAnswer: |
+      Translate debt into business terms: slower delivery (lead times for changes in that
+      area), incidents, onboarding pain, blocked features. Propose incremental refactoring tied
+      to upcoming features, with measurable outcomes, rather than a long freeze. Build trust by
+      showing results.
+    rubric:
+      - point: Business terms and data
+        keywords: [business, cost, data, lead time, incident]
+      - point: Incremental, tied to features
+        keywords: [incremental, tied, feature]
+      - point: Measurable outcomes and trust
+        keywords: [measur, outcome, trust]
+    explanation: '"Refactor for a month" rarely gets approved; "make checkout changes 2× faster" does.'
+    references:
+      - title: Martin Fowler — Is high quality software worth the cost?
+        url: https://martinfowler.com/articles/is-quality-worth-cost.html
+
+  - id: tech-leadership-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      The observation that systems tend to mirror the communication structure of the
+      organisation that builds them is ____'s law.
+    accepted: [conway, "conway's", conways]
+    modelAnswer: |
+      Conway's law. The "inverse Conway manoeuvre" shapes teams to match the architecture you
+      want: e.g. stream-aligned teams owning services end to end, with platform teams providing
+      self-service capabilities.
+    rubric:
+      - point: Conway's law
+        keywords: [conway]
+      - point: Inverse Conway manoeuvre / team design
+        keywords: [inverse, team, topolog]
+    explanation: Architecture and org design have to be done together.
+    references:
+      - title: Martin Fowler — Conway's law
+        url: https://martinfowler.com/bliki/ConwaysLaw.html
+
+  - id: tech-leadership-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A staff engineer wants to drive a migration across 15 teams but has no authority over
+      them. Which approach works best?
+    writtenPrompt: How do you lead a cross-team technical initiative without formal authority?
+    options:
+      - { text: 'Build a clear case, sponsors and an easy path', correct: true }
+      - { text: 'Email each of the teams a deadline and report anyone who misses it' }
+      - { text: 'Do all of the migration work for every team personally, alone' }
+      - { text: 'Wait until leadership mandates it, then make teams comply with it' }
+    modelAnswer: |
+      Influence without authority: a written proposal showing the problem and benefits in each
+      team's terms, early input from those teams, executive sponsorship to prioritise it,
+      and making adoption cheap (tooling, codemods, documentation, migrating a pilot team
+      together). Track progress publicly and celebrate early adopters.
+    rubric:
+      - point: Clear written case in teams' terms
+        keywords: [proposal, case, benefit, written]
+      - point: Early input and sponsorship
+        keywords: [input, sponsor, buy-in, early]
+      - point: Make it easy (tooling, pilot); track progress
+        keywords: [tooling, codemod, pilot, easy, track]
+    explanation: Make the right thing the easy thing.
+    references:
+      - title: Tanya Reilly — The staff engineer's path
+        url: https://www.oreilly.com/library/view/the-staff-engineers/9781098118723/
+
+  - id: tech-leadership-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How do you define and communicate a technical vision or strategy for your team for the
+      next year?
+    modelAnswer: |
+      Start from business goals and current pain (incidents, delivery speed, costs, upcoming
+      product needs). Diagnose the core challenges, then choose a few guiding policies and
+      concrete actions (Rumelt's kernel of strategy), saying what you won't do. Gather input
+      from engineers and stakeholders while drafting. Write it down concisely, with milestones
+      and how you'll measure progress. Communicate repeatedly in different forms (doc, talks,
+      linking decisions back to it), and revisit it quarterly as things change.
+    rubric:
+      - point: Grounded in business goals and current pain
+        keywords: [business, goal, pain, current]
+      - point: Diagnosis, guiding policy, actions; trade-offs
+        keywords: [diagnos, guiding, action, won't, trade-off]
+      - point: Input from others; written with milestones
+        keywords: [input, written, milestone, measure]
+      - point: Repeated communication and revisiting
+        keywords: [communicat, repeat, revisit, quarterly]
+    explanation: A strategy that doesn't rule anything out isn't a strategy.
+    references:
+      - title: Will Larson — Writing an engineering strategy
+        url: https://lethain.com/eng-strategies/
+
+  - id: tech-leadership-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A critical system was built by one engineer who is now leaving the company in four weeks.
+      How do you reduce the risk?
+    modelAnswer: |
+      Prioritise knowledge transfer by risk: what breaks most often, what's undocumented, what
+      only they can do (deploys, credentials, vendor contacts). Pair them with two engineers on
+      real work, including on-call shifts and an incident drill. Record walkthroughs and write
+      runbooks and architecture docs with them reviewing, not authoring everything. Transfer
+      access and ownership of accounts, secrets and vendor relationships. Simplify where you
+      can (remove one-off scripts, automate deploys). After they leave, keep a contact channel
+      if possible and schedule follow-ups. Longer term, prevent single points of knowledge with
+      rotation, pairing and shared ownership.
+    rubric:
+      - point: Risk-based inventory of unique knowledge
+        keywords: [risk, inventory, only they, undocumented]
+      - point: Pairing on real work, on-call shadowing
+        keywords: [pair, shadow, on-call, drill]
+      - point: Runbooks, docs, access and ownership transfer
+        keywords: [runbook, document, access, credential, ownership]
+      - point: Simplify and prevent future bus-factor risks
+        keywords: [simplif, bus factor, rotation, shared ownership]
+    explanation: Bus factor 1 is a leadership problem, not just a staffing one.
+    references:
+      - title: Wikipedia — Bus factor
+        url: https://en.wikipedia.org/wiki/Bus_factor

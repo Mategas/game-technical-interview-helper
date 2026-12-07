@@ -1,0 +1,267 @@
+topic: typescript
+questions:
+  - id: typescript-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the difference between `any` and `unknown` in TypeScript?
+    writtenPrompt: When would you use unknown instead of any?
+    options:
+      - { text: 'unknown must be narrowed before use; any turns off type checking', correct: true }
+      - { text: 'any is only for numbers and strings; unknown is for all objects' }
+      - { text: 'They behave identically; unknown is just the newer name for any' }
+      - { text: 'unknown is erased at runtime, while any is kept in the JavaScript' }
+    modelAnswer: |
+      `any` opts out of checking: you can call anything on it and errors surface at runtime.
+      `unknown` accepts any value but forces you to narrow it (typeof, instanceof, a schema
+      validator like Zod) before using it. Use `unknown` for untrusted input such as
+      `JSON.parse` results and caught errors.
+    rubric:
+      - point: any disables checking
+        keywords: [any, disable, opt out, no check]
+      - point: unknown requires narrowing
+        keywords: [unknown, narrow, typeof, validat]
+      - point: Use for untrusted input
+        keywords: [untrusted, json.parse, input, catch]
+    explanation: '`useUnknownInCatchVariables` makes caught errors unknown under strict mode.'
+    references:
+      - title: TypeScript handbook — unknown
+        url: https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown
+
+  - id: typescript-002
+    type: matching
+    difficulty: 2
+    prompt: Match each utility type to what it produces.
+    writtenPrompt: Explain Partial, Pick, Omit, Record and ReturnType with examples.
+    pairs:
+      - { left: 'Partial<T>', right: All properties of T made optional }
+      - { left: 'Pick<T, K>', right: Only the properties K of T }
+      - { left: 'Omit<T, K>', right: T without the properties K }
+      - { left: 'Record<K, V>', right: An object type with keys K and values V }
+      - { left: 'ReturnType<F>', right: The type a function F returns }
+    modelAnswer: |
+      `Partial<User>` for update payloads, `Pick<User, 'id' | 'name'>` for summaries,
+      `Omit<User, 'password'>` for public views, `Record<Status, string>` for lookup tables,
+      `ReturnType<typeof fn>` to reuse inferred types. They're built from mapped and
+      conditional types.
+    rubric:
+      - point: Partial, Pick, Omit
+        keywords: [partial, pick, omit]
+      - point: Record and ReturnType
+        keywords: [record, returntype]
+      - point: Built on mapped/conditional types
+        keywords: [mapped, conditional]
+    explanation: Deriving types keeps them in sync with their source.
+    references:
+      - title: TypeScript handbook — Utility types
+        url: https://www.typescriptlang.org/docs/handbook/utility-types.html
+
+  - id: typescript-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A `Shape` is `{ kind: 'circle'; r: number } | { kind: 'square'; side: number }`. How do you
+      make TypeScript report an error when a new shape kind is added but not handled?
+    writtenPrompt: What is a discriminated union and how do you check exhaustiveness?
+    options:
+      - { text: "switch on kind; assign the default case to never", correct: true }
+      - { text: "Use 'as Shape' casts in every branch so the compiler knows the type" }
+      - { text: "Add an index signature to Shape so any kind of shape is allowed" }
+      - { text: "Make kind a plain string instead, so that new kinds can be added" }
+    modelAnswer: |
+      A discriminated union has a literal tag (`kind`) that TypeScript narrows on. In a
+      `switch (s.kind)`, after handling every case, `s` is `never` in the default branch;
+      `const _exhaustive: never = s` fails to compile when a new member is added.
+      `satisfies never` works the same way.
+    rubric:
+      - point: Literal discriminant narrows the union
+        keywords: [discriminant, literal, narrow, kind]
+      - point: never in the default case for exhaustiveness
+        keywords: [never, exhaustive, default]
+    explanation: It turns "forgot to handle a case" into a compile error.
+    references:
+      - title: TypeScript handbook — Narrowing (exhaustiveness checking)
+        url: https://www.typescriptlang.org/docs/handbook/2/narrowing.html#exhaustiveness-checking
+
+  - id: typescript-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: TypeScript types are checked at runtime, so a function typed to receive a
+      `User` will reject an API response with missing fields.
+    writtenPrompt: Why do you still need runtime validation in a TypeScript application?
+    answer: false
+    modelAnswer: |
+      False. Types are erased when compiling to JavaScript. Data from the network, storage or
+      users can be anything, and a cast (`as User`) just tells the compiler to trust you.
+      Validate at the boundaries with a schema library (Zod, Valibot, io-ts) and infer the
+      static type from the schema so they can't drift.
+    rubric:
+      - point: Types are erased at runtime
+        keywords: [erased, compile time, no runtime]
+      - point: Casts don't validate
+        keywords: [cast, as user, trust]
+      - point: Validate at boundaries with schemas
+        keywords: [zod, schema, validat, boundar]
+    explanation: '"Parse, don''t validate" is the usual slogan.'
+    references:
+      - title: Zod — Documentation
+        url: https://zod.dev/
+
+  - id: typescript-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      What does `function first<T>(xs: T[]): T | undefined` give you that `function first(xs: any[]): any`
+      doesn't?
+    writtenPrompt: What are generics in TypeScript and why use them?
+    options:
+      - { text: 'The return type follows the input type', correct: true }
+      - { text: 'Faster code at runtime, because generics are compiled specially' }
+      - { text: 'It lets the function accept arrays and objects interchangeably' }
+      - { text: 'Nothing; generics are only for documentation and are ignored' }
+    modelAnswer: |
+      Generics relate types across a signature: the element type of the input becomes the
+      return type, so callers keep type safety without the function knowing the concrete type.
+      Constraints (`<T extends { id: string }>`) let the body use known properties. With `any`
+      the type information is lost.
+    rubric:
+      - point: Relates input and output types
+        keywords: [relat, input, output, preserve]
+      - point: Keeps type safety vs any
+        keywords: [type safety, any, lost]
+      - point: Constraints with extends
+        keywords: [extends, constraint]
+    explanation: A generic used only once is often a sign it isn't needed.
+    references:
+      - title: TypeScript handbook — Generics
+        url: https://www.typescriptlang.org/docs/handbook/2/generics.html
+
+  - id: typescript-006
+    type: multi_choice
+    difficulty: 3
+    prompt: "What does turning on `\"strict\": true` in tsconfig enable? Select all that apply."
+    writtenPrompt: What does TypeScript's strict mode do, and why should new projects enable it?
+    options:
+      - { text: 'strictNullChecks: null and undefined must be handled explicitly', correct: true }
+      - { text: 'noImplicitAny: untyped parameters are errors', correct: true }
+      - { text: 'strictFunctionTypes: safer checking of function parameters', correct: true }
+      - { text: 'Runtime checks that every function receives valid arguments' }
+      - { text: 'Automatic conversion of JavaScript files into TypeScript files' }
+    modelAnswer: |
+      `strict` turns on a family of checks: strictNullChecks (the biggest win: no more "cannot
+      read property of undefined"), noImplicitAny, strictFunctionTypes, strictBindCallApply,
+      strictPropertyInitialization, useUnknownInCatchVariables and more. It changes nothing at
+      runtime. Extra flags like `noUncheckedIndexedAccess` go further.
+    rubric:
+      - point: strictNullChecks
+        keywords: [strictnullchecks, 'null', undefined]
+      - point: noImplicitAny and other checks
+        keywords: [noimplicitany, strictfunctiontypes, family]
+      - point: Compile-time only
+        keywords: [compile, no runtime]
+    explanation: Turning strict on late in a big codebase is painful; start strict.
+    references:
+      - title: TypeScript — tsconfig strict
+        url: https://www.typescriptlang.org/tsconfig/#strict
+
+  - id: typescript-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      `const config = { port: 3000 } ____ Config;` checks that the object matches `Config` while
+      keeping its narrower inferred type, unlike a type annotation.
+    accepted: [satisfies]
+    modelAnswer: |
+      `satisfies` validates the expression against a type without widening it: `config.port` is
+      still known as a number literal object shape, and extra or wrong properties are errors.
+      An annotation (`const config: Config`) widens to `Config`; `as Config` skips checks.
+    rubric:
+      - point: satisfies checks without widening
+        keywords: [satisfies, widen, inferred]
+      - point: Contrast with annotation and as
+        keywords: [annotation, as, cast]
+    explanation: Added in TypeScript 4.9.
+    references:
+      - title: TypeScript 4.9 release notes — satisfies
+        url: https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html
+
+  - id: typescript-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      `type ElementType<T> = T extends (infer U)[] ? U : T;` What is `ElementType<string[]>`?
+    writtenPrompt: Explain conditional types and the infer keyword.
+    options:
+      - { text: 'string', correct: true }
+      - { text: 'string[]' }
+      - { text: 'unknown' }
+      - { text: 'never' }
+    modelAnswer: |
+      Conditional types choose a branch by assignability; `infer U` captures part of the
+      matched type. For `string[]`, `U` is inferred as `string`. For a non-array it returns `T`.
+      Conditional types distribute over unions (`ElementType<string[] | number>` is
+      `string | number`) unless wrapped in brackets.
+    rubric:
+      - point: Conditional type branches on extends
+        keywords: [conditional, extends, branch]
+      - point: infer captures a type
+        keywords: [infer, capture]
+      - point: Distribution over unions
+        keywords: [distribut, union]
+    explanation: ReturnType and Awaited are built this way.
+    references:
+      - title: TypeScript handbook — Conditional types
+        url: https://www.typescriptlang.org/docs/handbook/2/conditional-types.html
+
+  - id: typescript-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain **structural typing** in TypeScript. Why can a `UserId` (a string) be passed where
+      an `OrderId` (also a string) is expected, and how can you prevent it?
+    modelAnswer: |
+      TypeScript compares types by shape, not by name: any value with the required members is
+      assignable. Two aliases of `string` are the same type, so IDs get mixed up silently. Use
+      branded (nominal-style) types: `type UserId = string & { readonly __brand: 'UserId' }`,
+      created only through a constructor or validator function. The brand exists only at
+      compile time.
+    rubric:
+      - point: Types compared by shape, not name
+        keywords: [shape, structural, not name]
+      - point: Aliases of the same primitive are interchangeable
+        keywords: [alias, same type, interchangeable]
+      - point: Branded types created via a constructor
+        keywords: [brand, nominal, constructor]
+    explanation: Zod's .brand() generates these for you.
+    references:
+      - title: TypeScript handbook — Type compatibility
+        url: https://www.typescriptlang.org/docs/handbook/type-compatibility.html
+
+  - id: typescript-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A large TypeScript monorepo takes 4 minutes to type-check, and the editor is sluggish.
+      How do you speed it up?
+    modelAnswer: |
+      Measure first with `--extendedDiagnostics` and `--generateTrace` to find slow files and
+      types. Split the code into project references with `composite` and `incremental` builds
+      (`tsc -b`) so only changed projects are rechecked, and publish `.d.ts` boundaries between
+      packages. Simplify expensive types (deep recursive conditional types, huge unions,
+      inferred return types of complex functions: add explicit annotations). Use
+      `skipLibCheck`, `isolatedModules`, and transpile with a fast tool (esbuild, swc) while
+      type-checking separately in CI. TypeScript's native Go compiler offers another big
+      speed-up where it can be adopted.
+    rubric:
+      - point: Measure (diagnostics, trace)
+        keywords: [extendeddiagnostics, generatetrace, measur, trace]
+      - point: Project references / incremental builds
+        keywords: [project reference, composite, incremental, tsc -b]
+      - point: Simplify expensive types; explicit annotations
+        keywords: [recursive, union, annotation, expensive type]
+      - point: skipLibCheck, isolatedModules, separate transpile
+        keywords: [skiplibcheck, isolatedmodules, esbuild, swc]
+    explanation: One accidental exponential type can dominate a whole build.
+    references:
+      - title: TypeScript wiki — Performance
+        url: https://github.com/microsoft/TypeScript/wiki/Performance

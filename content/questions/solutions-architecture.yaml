@@ -1,0 +1,274 @@
+topic: solutions-architecture
+questions:
+  - id: solutions-architecture-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A customer asks for "a highly scalable system". What should you do before designing
+      anything?
+    writtenPrompt: How do you gather requirements before proposing an architecture?
+    options:
+      - { text: 'Clarify measurable requirements and constraints', correct: true }
+      - { text: 'Choose the most popular cloud services and propose them straight away' }
+      - { text: 'Start drawing the architecture diagram in the very first meeting' }
+      - { text: 'Assume the customer needs to handle one billion users from day one' }
+    modelAnswer: |
+      Turn vague goals into numbers: users, requests per second, data volume, growth, latency
+      and availability targets, plus constraints like budget, compliance, existing systems,
+      team skills and deadlines. Also find the business drivers. These decide the design.
+    rubric:
+      - point: Quantify non-functional requirements
+        keywords: [measurable, number, latency, availability, throughput]
+      - point: Constraints (budget, compliance, skills)
+        keywords: [budget, compliance, skill, constraint, existing]
+      - point: Business drivers
+        keywords: [business, goal, driver]
+    explanation: '"Scalable" means nothing until it has a number.'
+    references:
+      - title: AWS Well-Architected Framework
+        url: https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html
+
+  - id: solutions-architecture-002
+    type: matching
+    difficulty: 2
+    prompt: Match each Well-Architected pillar to its focus.
+    writtenPrompt: Name the pillars of a well-architected cloud framework and what each covers.
+    pairs:
+      - { left: Reliability, right: Recovering from failures and meeting demand }
+      - { left: Security, right: Protecting data, systems and assets }
+      - { left: Cost optimisation, right: Delivering value at the lowest price point }
+      - { left: Operational excellence, right: Running and improving systems through automation }
+    modelAnswer: |
+      AWS's pillars: operational excellence, security, reliability, performance efficiency,
+      cost optimisation and sustainability (Azure and Google have similar frameworks). Reviews
+      against them surface trade-offs and risks systematically.
+    rubric:
+      - point: Reliability and security
+        keywords: [reliab, security]
+      - point: Cost and performance efficiency
+        keywords: [cost, performance]
+      - point: Operational excellence, sustainability; reviews
+        keywords: [operational, sustainab, review]
+    explanation: The pillars often conflict, which is why trade-offs must be explicit.
+    references:
+      - title: AWS — Well-Architected
+        url: https://aws.amazon.com/architecture/well-architected/
+
+  - id: solutions-architecture-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A legacy monolith must be modernised without a risky big-bang rewrite. Which pattern fits?
+    writtenPrompt: What is the strangler fig pattern for modernising legacy systems?
+    options:
+      - { text: 'Strangler fig: replace pieces behind a facade', correct: true }
+      - { text: 'Freeze all features for two years while the team rewrites it all' }
+      - { text: 'Copy the monolith into containers and call it microservices now' }
+      - { text: 'Write the new system in parallel, then switch over in one weekend' }
+    modelAnswer: |
+      Route traffic through a facade (proxy or API gateway); build new functionality and
+      migrate slices one at a time to new services, redirecting routes as each is ready, until
+      the old system can be retired. It delivers value continuously and limits risk; an
+      anti-corruption layer keeps legacy models from leaking in.
+    rubric:
+      - point: Facade routes traffic
+        keywords: [facade, proxy, gateway, route]
+      - point: Incremental replacement
+        keywords: [incremental, slice, piece, gradual]
+      - point: Lower risk; anti-corruption layer
+        keywords: [risk, anti-corruption]
+    explanation: Big-bang rewrites famously overrun and often fail.
+    references:
+      - title: Martin Fowler — Strangler fig application
+        url: https://martinfowler.com/bliki/StranglerFigApplication.html
+
+  - id: solutions-architecture-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: an architecture decision record (ADR) should capture the context, the
+      decision and its consequences, including options that were rejected.
+    writtenPrompt: What is an architecture decision record and why write one?
+    answer: true
+    modelAnswer: |
+      True. ADRs are short documents stored with the code: context and forces, the decision,
+      alternatives considered, and consequences (good and bad). They explain "why" to future
+      engineers and stop decisions being re-litigated without new information.
+    rubric:
+      - point: Context, decision, consequences
+        keywords: [context, decision, consequence]
+      - point: Alternatives considered
+        keywords: [alternative, rejected, option]
+      - point: Future readers; stored with code
+        keywords: [future, why, repository, code]
+    explanation: Michael Nygard's ADR template is the common starting point.
+    references:
+      - title: Michael Nygard — Documenting architecture decisions
+        url: https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions
+
+  - id: solutions-architecture-005
+    type: multi_choice
+    difficulty: 3
+    prompt: |
+      A client wants to connect their on-premises ERP with a new cloud platform. Which
+      integration approaches are reasonable? Select all that apply.
+    writtenPrompt: What are the options for integrating on-premises systems with cloud services?
+    options:
+      - { text: 'Event streaming via CDC and a message broker', correct: true }
+      - { text: 'APIs exposed through a secure gateway', correct: true }
+      - { text: 'Scheduled batch file transfers for bulk data', correct: true }
+      - { text: 'Cloud apps querying the ERP database over the internet' }
+      - { text: 'Manual CSV exports emailed to the cloud team' }
+    modelAnswer: |
+      Choose by latency need, volume and coupling: batch transfers for large periodic data,
+      APIs for request/response, events (CDC, messaging) for near-real-time decoupled flows.
+      Connect privately (VPN, Direct Connect/ExpressRoute), secure with authentication and
+      encryption, and add an integration layer or iPaaS for transformations and monitoring.
+    rubric:
+      - point: Batch, API, events by need
+        keywords: [batch, api, event, cdc]
+      - point: Private secure connectivity
+        keywords: [vpn, direct connect, expressroute, private]
+      - point: Integration layer / monitoring
+        keywords: [integration, ipaas, transform, monitor]
+    explanation: Direct database access couples systems tightly and is a security risk.
+    references:
+      - title: Enterprise Integration Patterns
+        url: https://www.enterpriseintegrationpatterns.com/
+
+  - id: solutions-architecture-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A SaaS product serves 2,000 small customers and 5 large enterprises with strict data
+      isolation requirements. Which tenancy model fits best?
+    writtenPrompt: Compare multi-tenancy models for SaaS products.
+    options:
+      - { text: 'Pooled for most; dedicated for enterprises', correct: true }
+      - { text: 'A dedicated full stack for every single one of the 2,000 customers' }
+      - { text: 'One shared database with no tenant ID columns to keep it simpler' }
+      - { text: 'Refuse the enterprise customers because their needs are too complex' }
+    modelAnswer: |
+      Pooled (shared infrastructure with tenant IDs and row-level security) is cheapest for
+      many small tenants; siloed (dedicated databases or stacks) gives isolation, custom
+      residency and noisy-neighbour protection at higher cost. A hybrid tiered model offers
+      both, with automation so dedicated tenants don't become snowflakes.
+    rubric:
+      - point: Pooled model, cheap, tenant IDs
+        keywords: [pool, shared, tenant id, row-level]
+      - point: Siloed for isolation/compliance
+        keywords: [silo, dedicated, isolat, residency]
+      - point: Hybrid tiers with automation
+        keywords: [hybrid, tier, automat]
+    explanation: Tenant-aware observability and cost tracking matter in every model.
+    references:
+      - title: AWS — SaaS tenant isolation strategies
+        url: https://docs.aws.amazon.com/whitepapers/latest/saas-tenant-isolation-strategies/saas-tenant-isolation-strategies.html
+
+  - id: solutions-architecture-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Total cost of ____ (TCO) includes licences and infrastructure plus operations, staff,
+      training and migration costs over the system's life.
+    accepted: [ownership]
+    modelAnswer: |
+      Total cost of ownership. Comparing build vs buy or on-prem vs cloud needs TCO over several
+      years, not just sticker prices: people and operations often dominate, and exit costs
+      (lock-in, data egress) matter too.
+    rubric:
+      - point: Ownership
+        keywords: [ownership]
+      - point: Ops/staff costs, multi-year, exit costs
+        keywords: [staff, operation, year, egress, lock-in]
+    explanation: Cheap licences can hide expensive operations.
+    references:
+      - title: Wikipedia — Total cost of ownership
+        url: https://en.wikipedia.org/wiki/Total_cost_of_ownership
+
+  - id: solutions-architecture-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      The customer's CTO prefers a design you believe won't meet their availability needs.
+      What is the best way to handle it?
+    writtenPrompt: How do you handle disagreement with a client about an architecture decision?
+    options:
+      - { text: 'Lay out options with risks and costs; let them decide', correct: true }
+      - { text: 'Build exactly what the CTO wants and say nothing about the concern' }
+      - { text: 'Refuse to continue the project until the CTO accepts your design' }
+      - { text: 'Quietly build your own design anyway without telling the client' }
+    modelAnswer: |
+      Understand their reasons first (cost, familiarity, strategy). Then present options with
+      evidence: how each meets the requirements, risks, costs, and what failure would look like.
+      Let the accountable person decide, record the decision and accepted risks in an ADR, and
+      add mitigations or checkpoints.
+    rubric:
+      - point: Understand their reasoning
+        keywords: [understand, reason, listen, why]
+      - point: Options with evidence, risks and costs
+        keywords: [option, evidence, risk, cost, trade-off]
+      - point: Record decision and accepted risk
+        keywords: [record, adr, document, accepted risk]
+    explanation: Your job is informed decisions, not winning arguments.
+    references:
+      - title: Gregor Hohpe — The software architect elevator
+        url: https://architectelevator.com/book/
+
+  - id: solutions-architecture-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain how you would decide between building a capability in-house and buying a SaaS
+      product, using identity management as an example.
+    modelAnswer: |
+      Is it a differentiator? Identity is critical but rarely differentiating, and it's
+      security-sensitive and complex (MFA, SSO, SAML/OIDC, compliance), so buying (Auth0,
+      Okta, Cognito, Entra) is usually right. Compare TCO (licences vs engineering and
+      on-call), time to market, security and compliance capabilities, fit to requirements,
+      integration effort, data residency, vendor lock-in and exit strategy (data export,
+      standards), and vendor viability. Build when it's core differentiation, vendors can't
+      meet requirements, or scale makes licensing prohibitive. Prototype and check references
+      before committing.
+    rubric:
+      - point: Core vs differentiating
+        keywords: [differentiat, core, context]
+      - point: TCO and time to market
+        keywords: [tco, cost, time to market]
+      - point: Security/compliance, lock-in, exit strategy
+        keywords: [security, compliance, lock-in, exit, standard]
+      - point: When to build instead; validate
+        keywords: [build, prototype, reference, poc]
+    explanation: Standards like OIDC reduce lock-in when buying.
+    references:
+      - title: Martin Fowler — Utility vs strategic dichotomy
+        url: https://martinfowler.com/bliki/UtilityVsStrategicDichotomy.html
+
+  - id: solutions-architecture-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A retailer wants to move 200 on-premises applications to the cloud in 18 months. How do
+      you plan the migration?
+    modelAnswer: |
+      Discovery: inventory applications, dependencies (network flows), data, licences and
+      owners. Classify each with the 7 Rs (retire, retain, rehost, replatform, repurchase,
+      refactor, relocate) by business value and effort. Build a landing zone first (accounts,
+      network, identity, security guardrails). Group apps into waves by dependency, starting with
+      low-risk ones to build skills and a repeatable factory. Plan data migration and cutover
+      with rollback, and testing per wave. Set up operations (monitoring, backups, cost
+      management) and train teams. Govern with a programme office, metrics and business
+      communication, and optimise after move (rightsizing, modernising high-value apps).
+    rubric:
+      - point: Discovery and dependency mapping
+        keywords: [inventory, discovery, dependenc]
+      - point: 7 Rs classification
+        keywords: [rehost, replatform, refactor, retire, 7 r]
+      - point: Landing zone and wave planning
+        keywords: [landing zone, wave, low-risk]
+      - point: Cutover/rollback, operations, governance, optimisation
+        keywords: [cutover, rollback, operations, governance, optimi]
+    explanation: Retiring unused apps is the cheapest migration of all.
+    references:
+      - title: AWS — Migration strategies (the 7 Rs)
+        url: https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html

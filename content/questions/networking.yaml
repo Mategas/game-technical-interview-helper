@@ -1,0 +1,271 @@
+topic: networking
+questions:
+  - id: networking-001
+    type: ordering
+    difficulty: 1
+    prompt: You type `https://example.com` into a browser. Put what happens in order.
+    writtenPrompt: What happens, step by step, when you type a URL into a browser and press Enter?
+    items:
+      - DNS resolves example.com to an IP address
+      - A TCP connection is opened to port 443
+      - The TLS handshake sets up an encrypted session
+      - The browser sends an HTTP GET request
+      - The server responds and the browser renders the page
+    modelAnswer: |
+      The browser checks its caches, then DNS (resolver, root, TLD, authoritative) returns an
+      IP. It opens a TCP connection (three-way handshake) to port 443, then TLS negotiates keys
+      and checks the certificate. It sends the HTTP request, receives the response, parses HTML
+      and fetches CSS, JS and images, often reusing the connection. HTTP/3 replaces TCP+TLS with
+      QUIC over UDP.
+    rubric:
+      - point: DNS lookup
+        keywords: [dns, resolve, ip]
+      - point: TCP and TLS handshakes
+        keywords: [tcp, handshake, tls, certificate]
+      - point: HTTP request/response and rendering
+        keywords: [http, request, render, response]
+    explanation: Interviewers let you go as deep as you like; pick one layer to go deep on.
+    references:
+      - title: MDN — How the web works
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works
+
+  - id: networking-002
+    type: single_choice
+    difficulty: 1
+    prompt: Which is a good reason to choose **UDP** over TCP?
+    writtenPrompt: Compare TCP and UDP. When would you use UDP?
+    options:
+      - { text: 'Low-latency real-time media where late packets are useless', correct: true }
+      - { text: 'Transferring a file that must arrive complete and in order' }
+      - { text: 'Any situation where security and encryption are important' }
+      - { text: 'Web pages, since browsers can only speak UDP by default' }
+    modelAnswer: |
+      TCP gives ordered, reliable delivery with congestion control, at the cost of handshakes
+      and head-of-line blocking. UDP sends independent datagrams with no guarantees, so it suits
+      voice, video, games and DNS, where a retransmitted packet arrives too late to matter, or
+      protocols like QUIC that build their own reliability on top.
+    rubric:
+      - point: TCP is reliable and ordered; UDP is not
+        keywords: [reliable, ordered, guarantee]
+      - point: UDP for real-time / latency-sensitive traffic
+        keywords: [real-time, latency, voice, video, game, dns]
+      - point: QUIC builds on UDP
+        keywords: [quic, http/3]
+    explanation: Encryption is independent of TCP vs UDP (TLS vs DTLS/QUIC).
+    references:
+      - title: MDN — Transport layer
+        url: https://developer.mozilla.org/en-US/docs/Glossary/TCP
+
+  - id: networking-003
+    type: matching
+    difficulty: 2
+    prompt: Match each HTTP status code to its meaning.
+    writtenPrompt: What do the status codes 201, 304, 401, 403, 429 and 503 mean?
+    pairs:
+      - { left: '201', right: Created }
+      - { left: '304', right: Not modified; use your cached copy }
+      - { left: '401', right: Not authenticated }
+      - { left: '403', right: Authenticated but not allowed }
+      - { left: '429', right: Too many requests; slow down }
+      - { left: '503', right: Service unavailable; try again later }
+    modelAnswer: |
+      2xx success (201 Created), 3xx redirection or caching (304 Not Modified), 4xx client
+      errors (401 needs credentials, 403 has them but lacks permission, 429 rate limited, often
+      with Retry-After), 5xx server errors (503 temporarily unavailable). Clients should retry
+      429/503 with backoff, but not most 4xx.
+    rubric:
+      - point: 401 vs 403
+        keywords: [401, 403, authenticat, permission]
+      - point: 429 rate limiting / Retry-After
+        keywords: [429, rate, retry-after]
+      - point: 4xx client vs 5xx server; which to retry
+        keywords: [client, server, retry]
+    explanation: 401 vs 403 is the pair candidates mix up most.
+    references:
+      - title: MDN — HTTP response status codes
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
+
+  - id: networking-004
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      A DNS record that maps a name to another name (for example `www.example.com` to
+      `example.netlify.app`) is a ____ record.
+    accepted: [cname]
+    modelAnswer: |
+      CNAME. A records map to IPv4, AAAA to IPv6, MX to mail servers, TXT holds verification and
+      SPF data. A CNAME can't sit at the zone apex, which is why providers offer ALIAS/ANAME.
+    rubric:
+      - point: CNAME maps a name to a name
+        keywords: [cname, alias]
+    explanation: TTLs on these records decide how long a change takes to spread.
+    references:
+      - title: Cloudflare — DNS records
+        url: https://www.cloudflare.com/learning/dns/dns-records/
+
+  - id: networking-005
+    type: single_choice
+    difficulty: 3
+    prompt: What is the main difference between a **layer 4** and a **layer 7** load balancer?
+    writtenPrompt: Compare layer 4 and layer 7 load balancing and when you'd use each.
+    options:
+      - { text: 'L7 routes on HTTP details; L4 sees only IPs and ports', correct: true }
+      - { text: 'L4 balancers terminate TLS, while L7 balancers never can do so' }
+      - { text: 'L7 balancers work only with UDP and L4 balancers only with TCP' }
+      - { text: 'L4 is for internal traffic and L7 is only for traffic from the internet' }
+    modelAnswer: |
+      An L4 balancer forwards TCP/UDP connections by address and port: very fast, protocol-
+      agnostic, can't see requests. An L7 balancer terminates the connection and understands
+      HTTP, so it routes by host, path or header, does TLS termination, retries, sticky sessions
+      and per-request balancing (important for HTTP/2 and gRPC, where one connection carries many
+      requests).
+    rubric:
+      - point: L4 sees connections (IP/port) only
+        keywords: [ip, port, connection, tcp]
+      - point: L7 understands HTTP, routes by path/header
+        keywords: [http, path, header, host]
+      - point: Per-request balancing matters for HTTP/2 / gRPC
+        keywords: [http/2, grpc, per-request, multiplex]
+    explanation: gRPC behind an L4 balancer often sends all traffic to one backend.
+    references:
+      - title: NGINX — What is layer 7 load balancing?
+        url: https://www.f5.com/glossary/layer-7-load-balancing
+
+  - id: networking-006
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: TLS protects the request path and headers from an on-path observer, but the
+      server's hostname is usually still visible.
+    writtenPrompt: What does TLS hide from someone watching the network, and what does it leave visible?
+    answer: true
+    modelAnswer: |
+      True. Paths, query strings, headers and bodies are encrypted, but the destination IP, the
+      timing and size of traffic, and usually the hostname (in the SNI field of the
+      ClientHello, and in DNS lookups) are visible. Encrypted Client Hello and encrypted DNS
+      (DoH/DoT) close those gaps where supported.
+    rubric:
+      - point: Content, path, headers encrypted
+        keywords: [path, header, body, encrypt]
+      - point: SNI / DNS / IP reveal the hostname
+        keywords: [sni, dns, ip, hostname]
+      - point: ECH / DoH mitigate
+        keywords: [ech, encrypted client hello, doh, dot]
+    explanation: Metadata leaks are why "it's HTTPS" isn't the end of a privacy discussion.
+    references:
+      - title: Cloudflare — What is SNI?
+        url: https://www.cloudflare.com/learning/ssl/what-is-sni/
+
+  - id: networking-007
+    type: multi_choice
+    difficulty: 3
+    prompt: What does **HTTP/2** improve over HTTP/1.1? Select all that apply.
+    writtenPrompt: What did HTTP/2 and HTTP/3 change compared with HTTP/1.1?
+    options:
+      - { text: 'Many requests multiplexed over one connection', correct: true }
+      - { text: 'Header compression (HPACK)', correct: true }
+      - { text: 'Binary framing instead of text', correct: true }
+      - { text: 'No head-of-line blocking when a TCP packet is lost' }
+      - { text: 'Requests no longer need TLS or any certificates' }
+    modelAnswer: |
+      HTTP/2 multiplexes streams over one TCP connection with binary frames and compressed
+      headers, which removes the need for domain sharding and sprite hacks. But a lost TCP
+      packet still stalls every stream (TCP head-of-line blocking). HTTP/3 runs over QUIC on
+      UDP, where streams are independent and connection setup is faster.
+    rubric:
+      - point: Multiplexing and binary framing
+        keywords: [multiplex, binary, stream]
+      - point: Header compression
+        keywords: [hpack, header compression]
+      - point: TCP head-of-line blocking remains; HTTP/3/QUIC fixes it
+        keywords: [head-of-line, quic, http/3]
+    explanation: HTTP/2 fixed HTTP-level head-of-line blocking, not TCP-level.
+    references:
+      - title: MDN — Evolution of HTTP
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP
+
+  - id: networking-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A service makes thousands of short outbound HTTPS calls per second and starts failing with
+      `EADDRNOTAVAIL` / "cannot assign requested address". What is the likely cause?
+    writtenPrompt: |
+      A service making many short-lived outbound connections starts failing to open new ones.
+      What is going on and how do you fix it?
+    options:
+      - { text: 'Ephemeral ports used up by TIME_WAIT', correct: true }
+      - { text: 'The DNS resolver is returning IPv6 addresses only' }
+      - { text: 'The remote TLS certificate has expired overnight' }
+      - { text: 'The server has run out of RAM for its page cache' }
+    modelAnswer: |
+      Each outbound connection uses a local ephemeral port, and closed connections linger in
+      TIME_WAIT (often 60 s). At thousands of new connections a second to the same destination,
+      the ~28k port range runs out. Reuse connections with keep-alive and a connection pool (or
+      HTTP/2), then widen the port range or add source IPs if still needed.
+    rubric:
+      - point: Ephemeral port exhaustion
+        keywords: [ephemeral, port, exhaust]
+      - point: TIME_WAIT after close
+        keywords: [time_wait, time wait]
+      - point: Connection pooling / keep-alive
+        keywords: [pool, keep-alive, reuse]
+    explanation: Connection pooling also saves a TCP and TLS handshake per call.
+    references:
+      - title: Cloudflare blog — How to stop running out of ephemeral ports
+        url: https://blog.cloudflare.com/how-to-stop-running-out-of-ephemeral-ports-and-start-to-love-long-lived-connections/
+
+  - id: networking-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Users in Sydney say your API (hosted in Virginia) is slow, even though server time is 20 ms.
+      Explain where the time goes and what you can do.
+    modelAnswer: |
+      Round-trip time Sydney–Virginia is about 200 ms. A fresh HTTPS request needs DNS, a TCP
+      handshake (1 RTT), TLS 1.2 (2 RTTs) or 1.3 (1 RTT), then the request (1 RTT): 600–800 ms
+      before the 20 ms of work. Fixes: keep connections alive and reuse them, TLS 1.3 and
+      0-RTT resumption, HTTP/3, terminate TLS at a nearby edge/CDN PoP, cache responses at the
+      edge, reduce round trips (batch requests), and if needed run read replicas or the service
+      itself in a closer region.
+    rubric:
+      - point: Latency is dominated by round trips, not server time
+        keywords: [round trip, rtt, latency]
+      - point: Handshakes cost RTTs (TCP, TLS)
+        keywords: [handshake, tls, tcp]
+      - point: Connection reuse, edge termination, CDN caching
+        keywords: [keep-alive, reuse, edge, cdn, cache]
+      - point: Regional deployment / fewer requests
+        keywords: [region, replica, batch, fewer requests]
+    explanation: The speed of light is a hard limit; you can only remove round trips or move closer.
+    references:
+      - title: High Performance Browser Networking — Primer on latency
+        url: https://hpbn.co/primer-on-latency-and-bandwidth/
+
+  - id: networking-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain how TCP **congestion control** works, and why a single TCP connection may not use
+      the full bandwidth of a fast, long-distance link.
+    modelAnswer: |
+      The sender limits data in flight to a congestion window. Slow start doubles it each RTT
+      until loss or a threshold; then congestion avoidance grows it linearly and halves it on
+      loss (Reno/CUBIC), or BBR paces to the measured bottleneck bandwidth and RTT. Throughput
+      is at most window / RTT, so a long link needs a big window (bandwidth-delay product: 1
+      Gbit/s × 200 ms = 25 MB). Small receive windows, buffers, or random loss misread as
+      congestion keep one connection below capacity; fixes are window scaling, larger buffers,
+      BBR, or parallel streams.
+    rubric:
+      - point: Congestion window; slow start then congestion avoidance
+        keywords: [congestion window, cwnd, slow start, avoidance]
+      - point: Loss-based (Reno/CUBIC) vs model-based (BBR)
+        keywords: [cubic, reno, bbr, loss]
+      - point: Bandwidth-delay product limits throughput
+        keywords: [bandwidth-delay, window / rtt, bdp]
+      - point: Fixes (window scaling, buffers, parallel streams)
+        keywords: [window scaling, buffer, parallel]
+    explanation: This is why tools like aws s3 cp use many parallel connections.
+    references:
+      - title: Wikipedia — TCP congestion control
+        url: https://en.wikipedia.org/wiki/TCP_congestion_control

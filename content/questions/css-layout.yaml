@@ -1,0 +1,274 @@
+topic: css-layout
+questions:
+  - id: css-layout-001
+    type: single_choice
+    difficulty: 1
+    prompt: "With `box-sizing: border-box`, what does `width: 200px` include?"
+    writtenPrompt: Explain the CSS box model and the difference between content-box and border-box.
+    options:
+      - { text: 'Content, padding and border, but not the margin', correct: true }
+      - { text: 'Only the content, with padding and border added on' }
+      - { text: 'Content, padding, border and the margin together' }
+      - { text: 'Only the padding and border, not the content itself' }
+    modelAnswer: |
+      Every box has content, padding, border and margin. With the default `content-box`, width
+      sets the content only, so padding and border make the box bigger. With `border-box`,
+      width includes padding and border, which makes layouts predictable; most resets apply it
+      to everything.
+    rubric:
+      - point: Box model layers
+        keywords: [content, padding, border, margin]
+      - point: border-box includes padding and border
+        keywords: [border-box, include]
+      - point: content-box default adds them
+        keywords: [content-box, default, bigger]
+    explanation: Margins are never part of the width.
+    references:
+      - title: MDN — The box model
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model
+
+  - id: css-layout-002
+    type: single_choice
+    difficulty: 1
+    prompt: Which is the simplest modern way to centre a box both horizontally and vertically in its parent?
+    writtenPrompt: How do you centre an element horizontally and vertically in CSS?
+    options:
+      - { text: 'display: grid; place-items: center on the parent', correct: true }
+      - { text: 'position: absolute with top: 50% only on the child' }
+      - { text: 'text-align: center on the parent and nothing else' }
+      - { text: 'margin: auto on the child of a block-level parent' }
+    modelAnswer: |
+      `display: grid; place-items: center` (or flexbox with `justify-content: center;
+      align-items: center`) on the parent centres the child both ways. `margin: auto` centres
+      horizontally in normal flow; absolute positioning needs `top/left: 50%` plus a
+      `translate(-50%, -50%)`.
+    rubric:
+      - point: Grid place-items or flex centering
+        keywords: [grid, place-items, flex, justify-content, align-items]
+      - point: Other techniques and their limits
+        keywords: [margin, translate, absolute]
+    explanation: Centring used to be a meme; grid made it one line.
+    references:
+      - title: MDN — Center an element
+        url: https://developer.mozilla.org/en-US/docs/Web/CSS/How_to/Layout_cookbook/Center_an_element
+
+  - id: css-layout-003
+    type: ordering
+    difficulty: 2
+    prompt: Order these selectors from **lowest** to **highest** specificity.
+    writtenPrompt: How does CSS specificity work, and how do you avoid specificity wars?
+    items:
+      - p
+      - .card p
+      - .card .title
+      - '#main .title'
+      - Inline style attribute
+    modelAnswer: |
+      Specificity counts IDs, then classes/attributes/pseudo-classes, then elements: `p` (0,0,1),
+      `.card p` (0,1,1), `.card .title` (0,2,0), `#main .title` (1,1,0), and inline styles beat
+      them all (`!important` beats inline). Ties go to the later rule. Keep specificity low and
+      flat (single classes, `:where()`, cascade layers) instead of escalating.
+    rubric:
+      - point: IDs > classes > elements
+        keywords: [id, class, element]
+      - point: Inline and !important; later rule wins ties
+        keywords: [inline, important, later, order]
+      - point: Keep specificity low (layers, :where)
+        keywords: [layer, :where, low, flat]
+    explanation: Cascade layers (@layer) let you order whole stylesheets regardless of specificity.
+    references:
+      - title: MDN — Specificity
+        url: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_cascade/Specificity
+
+  - id: css-layout-004
+    type: single_choice
+    difficulty: 2
+    prompt: When should you choose **CSS Grid** over **Flexbox**?
+    writtenPrompt: Compare Flexbox and Grid. When do you use each?
+    options:
+      - { text: 'When you lay out in two dimensions, rows and columns together', correct: true }
+      - { text: 'When you have only a single row of navigation links to align' }
+      - { text: 'Never; Flexbox has fully replaced Grid in all modern browsers' }
+      - { text: 'Only when the page must also support Internet Explorer 6' }
+    modelAnswer: |
+      Flexbox is one-dimensional and content-driven: items in a row or column share space
+      (nav bars, toolbars, centring). Grid is two-dimensional and layout-driven: you define
+      tracks and place items in rows and columns (page layouts, card galleries). They combine
+      well: grid for the page, flex inside components.
+    rubric:
+      - point: Grid two-dimensional, Flexbox one-dimensional
+        keywords: [two-dimensional, one-dimensional, rows and columns, 2d, 1d]
+      - point: Use cases for each
+        keywords: [nav, gallery, page layout, toolbar]
+      - point: Combine them
+        keywords: [combine, inside, both]
+    explanation: Subgrid now lets nested grids align to the parent's tracks.
+    references:
+      - title: MDN — Relationship of grid layout to other layout methods
+        url: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout/Relationship_of_grid_layout_with_other_layout_methods
+
+  - id: css-layout-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: `z-index: 9999` always puts an element above every other element on the page.
+    writtenPrompt: What is a stacking context, and why does a high z-index sometimes not work?
+    answer: false
+    modelAnswer: |
+      False. z-index only orders elements within the same stacking context. Properties like
+      `position` with a z-index, `opacity` below 1, `transform`, `filter` and `isolation:
+      isolate` create a new stacking context; a child with z-index 9999 inside a parent context
+      ranked below a sibling stays below it. Fix by changing the parent's stacking, or render
+      overlays in a top-level layer (portal, `<dialog>`, popover).
+    rubric:
+      - point: z-index is relative to a stacking context
+        keywords: [stacking context, within]
+      - point: What creates a stacking context
+        keywords: [transform, opacity, position, filter, isolation]
+      - point: Fix via portal / top layer / parent
+        keywords: [portal, dialog, top layer, popover, parent]
+    explanation: Modals rendered inside a transformed container are the classic case.
+    references:
+      - title: MDN — Stacking context
+        url: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context
+
+  - id: css-layout-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which techniques help build a **responsive** layout? Select all that apply.
+    writtenPrompt: How do you build responsive layouts in modern CSS?
+    options:
+      - { text: 'Fluid sizing with %, fr, clamp() and min()/max()', correct: true }
+      - { text: 'Grid with repeat(auto-fit, minmax(16rem, 1fr))', correct: true }
+      - { text: 'Container queries for components that adapt to their space', correct: true }
+      - { text: 'Fixed pixel widths for every element on the page' }
+      - { text: 'Separate HTML pages for each specific phone model' }
+    modelAnswer: |
+      Start mobile-first with fluid units, intrinsic layouts (auto-fit grids, flex-wrap) that
+      adapt without breakpoints, `clamp()` for fluid type and spacing, media queries for
+      page-level changes and container queries for components. Include the viewport meta tag
+      and responsive images (`srcset`, `sizes`).
+    rubric:
+      - point: Fluid units and clamp
+        keywords: [fluid, clamp, fr, percent, min(]
+      - point: Intrinsic grids (auto-fit/minmax)
+        keywords: [auto-fit, minmax, intrinsic]
+      - point: Media and container queries; responsive images
+        keywords: [media query, container quer, srcset, viewport]
+    explanation: Container queries make truly reusable components possible.
+    references:
+      - title: MDN — Container queries
+        url: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries
+
+  - id: css-layout-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Two block elements have `margin-bottom: 20px` and `margin-top: 30px`, one above the other.
+      How much space is between them?
+    writtenPrompt: What is margin collapsing and when does it happen?
+    options:
+      - { text: '30px, because vertical margins collapse to the larger one', correct: true }
+      - { text: '50px, because the two margins are simply added together' }
+      - { text: '20px, because the first element’s margin wins out' }
+      - { text: '0px, because adjacent margins cancel each other out' }
+    modelAnswer: |
+      Adjacent vertical margins of block elements in normal flow collapse into the larger one.
+      It doesn't happen in flex or grid containers, with padding or borders between, or for
+      horizontal margins. Using `gap` in flex/grid layouts avoids the surprise entirely.
+    rubric:
+      - point: Vertical margins collapse to the larger
+        keywords: [collapse, larger, max]
+      - point: Not in flex/grid or with padding/border
+        keywords: [flex, grid, padding, border]
+      - point: Use gap instead
+        keywords: [gap]
+    explanation: Parent and first-child margins can collapse through the parent too.
+    references:
+      - title: MDN — Mastering margin collapsing
+        url: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_model/Mastering_margin_collapsing
+
+  - id: css-layout-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      An animation of `top` and `left` on 50 elements makes scrolling janky on mobile. What is
+      the better approach?
+    writtenPrompt: Which CSS properties are cheap to animate and why?
+    options:
+      - { text: 'Animate transform and opacity, which the compositor can handle', correct: true }
+      - { text: 'Animate width and height instead, since they are more precise' }
+      - { text: 'Use JavaScript setInterval at 1 ms to move the elements smoothly' }
+      - { text: 'Add will-change to every element on the page, just to be safe' }
+    modelAnswer: |
+      Changing `top`/`left`/`width` triggers layout and paint every frame. `transform` and
+      `opacity` can be animated on the compositor thread without layout or paint, staying
+      smooth even when the main thread is busy. Use `will-change` sparingly on elements about to
+      animate, and respect `prefers-reduced-motion`.
+    rubric:
+      - point: Layout/paint triggered by top/left/width
+        keywords: [layout, paint, reflow]
+      - point: transform/opacity on compositor
+        keywords: [transform, opacity, composit]
+      - point: will-change sparingly; reduced motion
+        keywords: [will-change, reduced-motion, sparingly]
+    explanation: Too many promoted layers cost GPU memory, so will-change isn't free.
+    references:
+      - title: web.dev — Animations guide
+        url: https://web.dev/articles/animations-guide
+
+  - id: css-layout-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How would you organise CSS for a large application with many teams so that styles don't
+      leak or conflict?
+    modelAnswer: |
+      Scope styles to components: CSS Modules, a naming convention like BEM, framework-scoped
+      styles, or utility-first CSS (Tailwind) to avoid writing global selectors at all. Define
+      design tokens (colours, spacing, typography) as CSS custom properties and use them
+      everywhere. Order layers with `@layer` (reset, base, components, utilities) so precedence
+      doesn't depend on specificity or load order. Lint (Stylelint), keep global styles minimal,
+      and document components in a shared design system.
+    rubric:
+      - point: Component scoping (modules, BEM, utilities)
+        keywords: [css modules, bem, scope, tailwind, utility]
+      - point: Design tokens as custom properties
+        keywords: [token, custom propert, variable]
+      - point: Cascade layers for precedence
+        keywords: ['@layer', layer, cascade]
+      - point: Linting and a design system
+        keywords: [stylelint, lint, design system]
+    explanation: Global CSS scales badly with team count, not with file count.
+    references:
+      - title: MDN — Cascade layers
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Cascade_layers
+
+  - id: css-layout-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Explain what happens in the browser between CSS being parsed and pixels appearing: style
+      calculation, layout, paint and composite. How does this help you diagnose a slow page?
+    modelAnswer: |
+      Style: match selectors to elements and compute final values (cost grows with DOM size and
+      selector complexity). Layout: compute every box's geometry; changes to sizes or positions
+      can invalidate large parts of the tree, and reading layout properties right after writing
+      styles forces synchronous layout (layout thrashing). Paint: record drawing commands into
+      layers. Composite: the GPU combines layers, which is where transform/opacity changes can
+      happen alone. In DevTools Performance, long purple (style/layout) or green (paint) blocks
+      point to the stage to fix: batch DOM reads and writes, reduce DOM size, use
+      `content-visibility: auto`, and animate compositor-only properties.
+    rubric:
+      - point: Style calculation
+        keywords: [style, selector, computed]
+      - point: Layout and layout thrashing
+        keywords: [layout, reflow, thrash, forced]
+      - point: Paint and composite layers
+        keywords: [paint, composit, layer, gpu]
+      - point: Diagnosis with DevTools and fixes
+        keywords: [devtools, performance panel, content-visibility, batch]
+    explanation: Knowing which stage is slow tells you which fix to reach for.
+    references:
+      - title: web.dev — Rendering performance
+        url: https://web.dev/articles/rendering-performance

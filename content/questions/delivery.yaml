@@ -1,0 +1,270 @@
+topic: delivery
+questions:
+  - id: delivery-001
+    type: matching
+    difficulty: 1
+    prompt: Match each DORA metric to what it measures.
+    writtenPrompt: What are the DORA metrics, and what do they tell you?
+    pairs:
+      - { left: Deployment frequency, right: How often code reaches production }
+      - { left: Lead time for changes, right: Time from commit to running in production }
+      - { left: Change failure rate, right: Share of deployments causing failures }
+      - { left: Failed deployment recovery time, right: How quickly service is restored after a bad change }
+    modelAnswer: |
+      Two throughput and two stability metrics. DORA research shows high performers do well on
+      all four: speed and stability go together. Use them for team improvement, not for
+      comparing or ranking teams.
+    rubric:
+      - point: Throughput metrics
+        keywords: [deployment frequency, lead time]
+      - point: Stability metrics
+        keywords: [change failure, recovery, restore]
+      - point: Speed and stability together; not for ranking
+        keywords: [together, stability, not rank, improvement]
+    explanation: Gaming metrics is easy when they're used as targets.
+    references:
+      - title: DORA — Software delivery performance metrics
+        url: https://dora.dev/guides/dora-metrics-four-keys/
+
+  - id: delivery-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Your team has 12 tickets "in progress" for 5 engineers, and little gets finished. What is
+      the most effective change?
+    writtenPrompt: Why does limiting work in progress speed up delivery?
+    options:
+      - { text: 'Limit work in progress; finish before starting', correct: true }
+      - { text: 'Start even more tickets so there is always something to do' }
+      - { text: 'Assign each engineer their own separate project to work on' }
+      - { text: 'Hold an extra status meeting each day to track all the tickets' }
+    modelAnswer: |
+      Little's law: cycle time = WIP / throughput. More parallel work means longer waits,
+      context switching and late feedback. Set WIP limits, swarm on the oldest items, and
+      split work smaller. "Stop starting, start finishing."
+    rubric:
+      - point: Little's law / queueing
+        keywords: [little, queue, cycle time]
+      - point: Context switching cost
+        keywords: [context switch, parallel]
+      - point: WIP limits, swarming, smaller work
+        keywords: [wip, limit, swarm, smaller]
+    explanation: Kanban makes WIP visible and limited.
+    references:
+      - title: Wikipedia — Little's law
+        url: https://en.wikipedia.org/wiki/Little%27s_law
+
+  - id: delivery-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A stakeholder asks "When will the new reporting feature be done?" The work is still
+      uncertain. What is the best answer?
+    writtenPrompt: How do you give estimates and delivery dates under uncertainty?
+    options:
+      - { text: 'A range with confidence, updated as you learn', correct: true }
+      - { text: 'An exact date, so that the stakeholder has something to plan around' }
+      - { text: 'Refuse to give any estimate until the work has been completely done' }
+      - { text: 'The most optimistic date, to keep the stakeholder happy for now' }
+    modelAnswer: |
+      Give a range with a confidence level ("likely 4–6 weeks, 85% by week 7"), based on
+      historical throughput or forecasting, state assumptions and risks, reduce uncertainty
+      early with spikes, and update regularly. Offer options: a smaller first version sooner.
+    rubric:
+      - point: Range and confidence
+        keywords: [range, confidence, probab]
+      - point: Assumptions, risks, data-based forecast
+        keywords: [assumption, risk, historical, forecast]
+      - point: Update and offer scope options
+        keywords: [update, scope, smaller, option]
+    explanation: Single-point estimates are almost always wrong.
+    references:
+      - title: Troy Magennis — Forecasting using data
+        url: https://www.focusedobjective.com/
+
+  - id: delivery-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: adding more engineers to a late project usually makes it finish sooner.
+    writtenPrompt: What is Brooks's law, and what should you do when a project is late?
+    answer: false
+    modelAnswer: |
+      False, usually. Brooks's law: adding people to a late software project makes it later,
+      because of onboarding time and growing communication overhead. Better levers are cutting
+      or deferring scope, removing blockers and dependencies, and reducing WIP. Extra people help
+      only on well-separated work and early enough.
+    rubric:
+      - point: Brooks's law
+        keywords: [brooks]
+      - point: Onboarding and communication overhead
+        keywords: [onboard, communication, overhead]
+      - point: Scope cuts and other levers
+        keywords: [scope, cut, defer, blocker]
+    explanation: Nine women can't make a baby in one month.
+    references:
+      - title: Wikipedia — Brooks's law
+        url: https://en.wikipedia.org/wiki/Brooks%27s_law
+
+  - id: delivery-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices reduce risk when delivering a large feature? Select all that apply.
+    writtenPrompt: How do you deliver a large feature with low risk?
+    options:
+      - { text: 'Thin vertical slices delivered end to end', correct: true }
+      - { text: 'Feature flags to ship code dark', correct: true }
+      - { text: 'Early feedback from real users on a small version', correct: true }
+      - { text: 'One release when everything is complete' }
+      - { text: 'A long-lived branch merged at the very end' }
+    modelAnswer: |
+      Slice vertically so each piece works end to end and can be shown; integrate continuously
+      behind flags; release to small audiences first; get feedback and adjust; tackle the
+      riskiest unknowns early. Big-bang releases concentrate risk and delay learning.
+    rubric:
+      - point: Vertical slices
+        keywords: [vertical, slice, end to end]
+      - point: Flags and continuous integration
+        keywords: [flag, dark, continuous integration]
+      - point: Early feedback; risky parts first
+        keywords: [feedback, user, risk, early]
+    explanation: An MVP is about learning, not cutting quality.
+    references:
+      - title: Martin Fowler — Feature toggles
+        url: https://martinfowler.com/articles/feature-toggles.html
+
+  - id: delivery-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A project depends on three other teams, and every week something is blocked waiting for
+      one of them. What helps most?
+    writtenPrompt: How do you manage cross-team dependencies in delivery?
+    options:
+      - { text: 'Map dependencies early and agree interfaces and dates', correct: true }
+      - { text: 'Wait until each other team finishes completely before starting' }
+      - { text: 'Escalate every single delay straight to the CTO by email' }
+      - { text: 'Build copies of the other teams’ systems inside your own team' }
+    modelAnswer: |
+      Identify dependencies at planning, agree interfaces (API contracts) so work can proceed
+      in parallel with mocks, align priorities and dates with the other teams' leads, track them
+      visibly, and escalate early with options. Longer term, reduce dependencies through team
+      boundaries and self-service platforms.
+    rubric:
+      - point: Map early; agree contracts
+        keywords: [early, map, contract, interface]
+      - point: Parallel work with mocks; tracking
+        keywords: [mock, parallel, track, visible]
+      - point: Early escalation; reduce structurally
+        keywords: [escalat, team topolog, self-service, boundar]
+    explanation: Team Topologies addresses dependencies through team design.
+    references:
+      - title: Team Topologies
+        url: https://teamtopologies.com/key-concepts
+
+  - id: delivery-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      In agile, a ____ is a time-boxed investigation to reduce uncertainty before committing to
+      an estimate or approach.
+    accepted: [spike]
+    modelAnswer: |
+      A spike: a short, time-boxed experiment (prototype, proof of concept, research) answering
+      a specific question, ending with a decision or estimate rather than production code.
+    rubric:
+      - point: Spike
+        keywords: [spike]
+      - point: Time-boxed; answers a question
+        keywords: [time-box, question, prototype, decision]
+    explanation: Name the question before starting the spike.
+    references:
+      - title: Scaled Agile — Spikes
+        url: https://scaledagileframework.com/spikes/
+
+  - id: delivery-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Halfway through a quarter, it's clear the team will deliver only 60% of the committed
+      roadmap. What should the engineering manager do?
+    writtenPrompt: How do you handle a project that is going to miss its commitments?
+    options:
+      - { text: 'Tell stakeholders now with options and trade-offs', correct: true }
+      - { text: 'Ask the team to work every weekend until all the work is finished' }
+      - { text: 'Say nothing and hope the team catches up by the end of the quarter' }
+      - { text: 'Quietly lower the quality bar so that everything can still be shipped' }
+    modelAnswer: |
+      Raise it early with data: what's done, what's left, why (scope growth, estimates,
+      interruptions). Offer options: cut or defer lower-value scope, move dates, add focus by
+      dropping other work. Let stakeholders choose based on priorities. Afterwards, reflect on
+      planning (over-commitment, unplanned work) to improve.
+    rubric:
+      - point: Early, transparent communication with data
+        keywords: [early, transparen, data, communicat]
+      - point: Options and trade-offs
+        keywords: [option, trade-off, cut, defer, scope]
+      - point: Reflect to improve planning
+        keywords: [retro, reflect, planning, improve]
+    explanation: Bad news gets worse with age.
+    references:
+      - title: Will Larson — An elegant puzzle
+        url: https://lethain.com/elegant-puzzle/
+
+  - id: delivery-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Your team's lead time from commit to production is two weeks. How would you find what to
+      improve and bring it down?
+    modelAnswer: |
+      Map the value stream: trace changes from commit through review, CI, test environments,
+      approvals and release, measuring waiting vs working time at each step. Common culprits:
+      slow code review, long or flaky CI, manual QA phases, batch releases on a schedule,
+      change approval boards, environment contention. Fix the biggest wait first: review SLAs
+      and smaller PRs, faster parallel CI, automated tests replacing manual stages, trunk-based
+      development with feature flags, automated deployment. Measure before and after, and
+      iterate.
+    rubric:
+      - point: Value stream mapping; wait vs work time
+        keywords: [value stream, wait, measure, step]
+      - point: Common bottlenecks
+        keywords: [review, ci, manual, approval, batch]
+      - point: Targeted fixes (small PRs, automation, trunk-based)
+        keywords: [small pr, automat, trunk, flag]
+      - point: Measure and iterate
+        keywords: [before and after, iterate, measure]
+    explanation: Most lead time is waiting, not working.
+    references:
+      - title: DORA — Value stream management
+        url: https://dora.dev/guides/value-stream-management/
+
+  - id: delivery-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You lead delivery for a 60-engineer organisation where every team uses its own process
+      and leadership can't see progress. How do you improve predictability without imposing
+      heavy process?
+    modelAnswer: |
+      Agree on outcomes and a small set of shared conventions rather than one process: common
+      definitions (what "done" means), a shared planning cadence for cross-team work (quarterly
+      goals, OKRs), visible dependency tracking, and a consistent way to report status and risk
+      (lightweight weekly updates, roadmap with confidence levels). Use flow metrics (throughput,
+      cycle time, WIP) and DORA metrics for forecasting, pulled from tools automatically rather
+      than manual reports. Leave teams free in their internal practices. Pilot with a few teams,
+      gather feedback, and iterate; explain the why to teams. Measure success by
+      predictability (plan vs actual) and team sentiment.
+    rubric:
+      - point: Minimal shared conventions over uniform process
+        keywords: [convention, minimal, shared, definition]
+      - point: Planning cadence and dependency visibility
+        keywords: [cadence, okr, quarterly, dependenc]
+      - point: Flow/DORA metrics from tools for forecasting
+        keywords: [flow, cycle time, throughput, dora, forecast, automat]
+      - point: Pilot, feedback, team autonomy
+        keywords: [pilot, feedback, autonom, iterate]
+    explanation: Visibility doesn't require identical processes.
+    references:
+      - title: Daniel Vacanti — Actionable agile metrics
+        url: https://actionableagile.com/books/aamfp/

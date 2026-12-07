@@ -1,0 +1,279 @@
+topic: mlops
+questions:
+  - id: mlops-001
+    type: single_choice
+    difficulty: 1
+    prompt: What does a **model registry** give an ML team?
+    writtenPrompt: What is a model registry and why use one?
+    options:
+      - { text: 'Versioned models with their metadata, stage and lineage', correct: true }
+      - { text: 'A cheaper way to store the raw training data than a lake' }
+      - { text: 'A service that trains models automatically every night' }
+      - { text: 'A list of all of the ML engineers allowed to deploy models' }
+    modelAnswer: |
+      A central place for model versions with their metrics, training data and code version,
+      and lifecycle stage (staging, production, archived). Deployment pulls a specific version,
+      rollback is choosing the previous one, and you can always answer "which model made this
+      prediction and how was it trained?"
+    rubric:
+      - point: Versioned models with metadata/lineage
+        keywords: [version, metadata, lineage, metric]
+      - point: Stages and promotion
+        keywords: [stage, staging, production, promot]
+      - point: Reproducibility and rollback
+        keywords: [reproduc, rollback, audit]
+    explanation: MLflow, Vertex AI and SageMaker all include one.
+    references:
+      - title: MLflow — Model Registry
+        url: https://mlflow.org/docs/latest/ml/model-registry/
+
+  - id: mlops-002
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A model performs well offline but poorly in production. The team computes features in
+      pandas for training and in Java for serving. What is the likely cause?
+    writtenPrompt: What is training-serving skew and how do you prevent it?
+    options:
+      - { text: 'Training-serving skew: the features differ between the two paths', correct: true }
+      - { text: 'The model is too small and needs to be retrained at a larger size' }
+      - { text: 'Production traffic is too low for the model to make predictions' }
+      - { text: 'Java is less precise than Python for floating-point arithmetic' }
+    modelAnswer: |
+      Two implementations of the same feature drift apart (different defaults, time zones,
+      rounding, missing-value handling). Share one feature definition (a feature store or a
+      shared library), log the features actually used at serving time and train on those, and
+      compare training and serving feature distributions continuously.
+    rubric:
+      - point: Training-serving skew from duplicate logic
+        keywords: [skew, two implementations, differ, mismatch]
+      - point: Single feature definition / feature store
+        keywords: [feature store, shared, single definition]
+      - point: Log serving features; monitor distributions
+        keywords: [log, monitor, distribution]
+    explanation: Logging features at serving time is the most reliable fix.
+    references:
+      - title: Google — Rules of ML (Rule 29, training-serving skew)
+        url: https://developers.google.com/machine-learning/guides/rules-of-ml
+
+  - id: mlops-003
+    type: matching
+    difficulty: 2
+    prompt: Match each kind of drift to its description.
+    writtenPrompt: Explain data drift, concept drift and label drift with examples.
+    pairs:
+      - { left: Data (covariate) drift, right: The input distribution changes }
+      - { left: Concept drift, right: The relationship between inputs and the target changes }
+      - { left: Label (prior) drift, right: The share of each class changes }
+      - { left: Upstream schema change, right: A feature's meaning or units change in the source }
+    modelAnswer: |
+      Data drift: more mobile users than in training. Concept drift: fraudsters change tactics,
+      so the same features now mean something else. Label drift: fraud rate doubles. Schema
+      changes: a field switches from dollars to cents. Monitor input distributions (PSI, KS
+      tests), prediction distributions and, when labels arrive, actual performance.
+    rubric:
+      - point: Data drift vs concept drift
+        keywords: [input distribution, concept, relationship]
+      - point: Label drift
+        keywords: [label, class balance, prior]
+      - point: Monitoring methods (PSI, KS, performance)
+        keywords: [psi, ks, monitor, performance]
+    explanation: Data drift doesn't always hurt; concept drift almost always does.
+    references:
+      - title: Evidently — Data drift explained
+        url: https://www.evidentlyai.com/ml-in-production/data-drift
+
+  - id: mlops-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: to reproduce a model, it is enough to keep the training code in Git.
+    writtenPrompt: What do you need to version to reproduce a trained model?
+    answer: false
+    modelAnswer: |
+      False. You also need the exact training data snapshot, the feature code version,
+      hyperparameters, random seeds, library and hardware environment (container image), and
+      the resulting artefact. Experiment tracking (MLflow, W&B) plus data versioning (DVC,
+      lakeFS, table snapshots) ties them together.
+    rubric:
+      - point: Data snapshot versioned
+        keywords: [data, snapshot, dvc, version]
+      - point: Hyperparameters, seeds, environment
+        keywords: [hyperparameter, seed, environment, container]
+      - point: Experiment tracking ties it together
+        keywords: [experiment tracking, mlflow, w&b, weights]
+    explanation: '"Which data did we train on?" is the question that usually has no answer.'
+    references:
+      - title: DVC — Documentation
+        url: https://dvc.org/doc
+
+  - id: mlops-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      You have a new recommendation model. What is the safest way to find out whether it is
+      better in production?
+    writtenPrompt: How do you roll out a new model version safely?
+    options:
+      - { text: 'Shadow it first, then canary and A/B test it against the old model', correct: true }
+      - { text: 'Replace the old model for everyone once offline metrics improve' }
+      - { text: 'Deploy it on Fridays when traffic is lowest and watch the dashboards' }
+      - { text: 'Ask the data scientists to vote on which of the models looks better' }
+    modelAnswer: |
+      Shadow mode runs the new model on live traffic without using its output, which checks
+      latency, errors and prediction distributions. Then a canary on a small share, then an A/B
+      test on business metrics, with automatic rollback. Offline metrics don't capture feedback
+      loops or latency.
+    rubric:
+      - point: Shadow deployment
+        keywords: [shadow]
+      - point: Canary / A/B on business metrics
+        keywords: [canary, a/b, business metric, online]
+      - point: Offline metrics aren't enough; rollback
+        keywords: [offline, rollback]
+    explanation: Offline gains often don't translate into online gains.
+    references:
+      - title: Google Cloud — MLOps continuous delivery and automation pipelines
+        url: https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning
+
+  - id: mlops-006
+    type: multi_choice
+    difficulty: 3
+    prompt: What should you monitor for a model in production? Select all that apply.
+    writtenPrompt: How do you monitor a machine learning model in production?
+    options:
+      - { text: 'Latency, errors and throughput of the prediction service', correct: true }
+      - { text: 'Distributions of input features and of predictions', correct: true }
+      - { text: 'Model quality once ground-truth labels arrive', correct: true }
+      - { text: 'Only the training loss from the last training run' }
+      - { text: 'Nothing, as long as the model passed its offline evaluation' }
+    modelAnswer: |
+      Service health like any API; data quality and drift on inputs (nulls, ranges, PSI);
+      prediction distributions as an early proxy; delayed performance when labels arrive (often
+      days later); and business KPIs the model drives. Alert on changes and feed findings into
+      retraining.
+    rubric:
+      - point: Service metrics
+        keywords: [latency, error, throughput]
+      - point: Input and prediction drift / data quality
+        keywords: [drift, distribution, data quality, feature]
+      - point: Delayed ground-truth performance and business KPIs
+        keywords: [label, ground truth, performance, kpi]
+    explanation: Labels often arrive late, so proxies buy time.
+    references:
+      - title: Google Cloud — MLOps continuous delivery and automation pipelines
+        url: https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning
+
+  - id: mlops-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A fraud model needs the "number of transactions by this card in the last 10 minutes" both
+      for training and at prediction time within 50 ms. What component provides this?
+    writtenPrompt: What is a feature store and what problems does it solve?
+    options:
+      - { text: 'A feature store with offline and online stores', correct: true }
+      - { text: 'A data warehouse queried for every prediction' }
+      - { text: 'A notebook that recomputes the feature each day' }
+      - { text: 'A CSV file shipped inside the model container' }
+    modelAnswer: |
+      A feature store defines a feature once, computes it (batch or streaming), stores history
+      offline for point-in-time-correct training sets, and serves the latest values online from
+      a low-latency key-value store. Feast, Tecton, Databricks and Vertex AI offer them.
+    rubric:
+      - point: Single definition for training and serving
+        keywords: [single definition, once, consisten]
+      - point: Offline (point-in-time) and online (low latency) stores
+        keywords: [offline, online, point-in-time, low latency]
+      - point: Streaming computation for fresh features
+        keywords: [stream, fresh, real-time]
+    explanation: Point-in-time joins prevent future data leaking into training sets.
+    references:
+      - title: Feast — Documentation
+        url: https://docs.feast.dev/
+
+  - id: mlops-008
+    type: ordering
+    difficulty: 4
+    prompt: Put the stages of an automated retraining pipeline in order.
+    writtenPrompt: Describe an automated ML retraining pipeline.
+    items:
+      - Trigger on a schedule, drift alert or new labelled data
+      - Validate the incoming data (schema, ranges, volume)
+      - Train the candidate model with tracked parameters
+      - Evaluate against the current production model on a holdout
+      - Register the candidate and deploy it through shadow or canary
+    modelAnswer: |
+      Continuous training: a trigger starts the pipeline; data validation stops bad data
+      early; training is reproducible and tracked; the candidate must beat production on the
+      same evaluation data (plus fairness and latency checks); approved models go to the
+      registry and roll out progressively with monitoring.
+    rubric:
+      - point: Trigger and data validation
+        keywords: [trigger, validat, schema]
+      - point: Tracked training
+        keywords: [train, track, reproduc]
+      - point: Compare to production before promotion; progressive deploy
+        keywords: [compare, champion, challenger, holdout, canary, shadow]
+    explanation: Automated retraining without a champion/challenger gate can ship a worse model.
+    references:
+      - title: TensorFlow Extended (TFX) — Guide
+        url: https://www.tensorflow.org/tfx/guide
+
+  - id: mlops-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Compare **batch**, **online** and **streaming** inference. For each, give a use case and its
+      main engineering challenges.
+    modelAnswer: |
+      Batch: score everything on a schedule and store results (nightly recommendations, churn
+      scores). Cheap and simple, but predictions are stale and you score items nobody looks
+      at. Online: a synchronous API scores on request (fraud at checkout, search ranking). Fresh
+      but must meet latency SLOs, scale with traffic and have fresh features online. Streaming:
+      consume events and score as they arrive, publishing results (anomaly detection on sensor
+      data). Near-real-time without blocking callers, but needs stateful stream processing and
+      handling of late or duplicate events. Many systems mix them: batch candidates, online
+      re-ranking.
+    rubric:
+      - point: Batch with use case and staleness trade-off
+        keywords: [batch, schedule, stale, nightly]
+      - point: Online with latency/scaling/fresh features
+        keywords: [online, latency, api, request]
+      - point: Streaming with event processing challenges
+        keywords: [stream, event, kafka, late]
+      - point: Hybrid patterns
+        keywords: [hybrid, candidate, re-rank, mix]
+    explanation: The right choice comes from how fresh the prediction needs to be.
+    references:
+      - title: Chip Huyen — Designing Machine Learning Systems
+        url: https://huyenchip.com/books/
+
+  - id: mlops-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your ranking model learns from clicks on the items it shows. Over months, recommendations
+      become narrower and offline metrics keep improving while user satisfaction drops. Explain
+      what is happening and how to fix it.
+    modelAnswer: |
+      A feedback loop: the model only gets labels for what it chose to show, so its training
+      data reflects its own past decisions (selection or exposure bias), and popular items get
+      more popular. Offline metrics evaluated on that same biased log look better and better.
+      Fixes: reserve exploration traffic (epsilon-greedy, bandits) to collect unbiased data,
+      log propensities and use inverse propensity weighting or counterfactual evaluation,
+      add diversity and novelty objectives, evaluate with online experiments and long-term
+      metrics (retention, satisfaction surveys) rather than clicks only.
+    rubric:
+      - point: Feedback loop / exposure or selection bias
+        keywords: [feedback loop, exposure, selection bias, own decisions]
+      - point: Offline metrics biased by logging policy
+        keywords: [offline, logging policy, biased log]
+      - point: Exploration / bandits
+        keywords: [explor, bandit, epsilon]
+      - point: Propensity weighting, diversity, long-term online metrics
+        keywords: [propensity, ips, counterfactual, diversity, long-term]
+    explanation: This shows up in recommenders, ads, credit and policing models alike.
+    references:
+      - title: Google — Recommendation systems course
+        url: https://developers.google.com/machine-learning/recommendation

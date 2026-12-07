@@ -1,0 +1,292 @@
+topic: embedded
+questions:
+  - id: embedded-001
+    type: spot_the_bug
+    difficulty: 1
+    prompt: |
+      An interrupt sets `flag`, and the main loop waits for it. With optimisation on, the loop
+      never exits. Which line needs fixing?
+    writtenPrompt: What does the volatile keyword do in embedded C, and when do you need it?
+    code:
+      language: c
+      source: |
+        bool flag = false;
+
+        void TIMER_IRQHandler(void) {
+            flag = true;
+        }
+
+        int main(void) {
+            while (!flag) { }
+            handle_tick();
+        }
+    bugLines: [1]
+    fix:
+      options:
+        - { text: 'Declare it volatile bool flag', correct: true }
+        - { text: 'Declare it static bool flag at the top of the source file' }
+        - { text: 'Declare it const bool flag so nobody else can change it' }
+        - { text: 'Move flag inside main as a local variable instead of global' }
+    modelAnswer: |
+      The compiler sees nothing in the loop that changes `flag`, so it may read it once and
+      spin forever. `volatile` forces a real memory read each time. Use it for variables shared
+      with interrupts and for memory-mapped hardware registers. Volatile doesn't make
+      multi-byte updates atomic; disable interrupts or use atomics for those.
+    rubric:
+      - point: Compiler caches the value
+        keywords: [optimi, cache, register, read once]
+      - point: volatile forces each access
+        keywords: [volatile]
+      - point: Not atomic; ISR and registers use
+        keywords: [atomic, interrupt, register, isr]
+    explanation: Volatile is about the compiler, not about CPU caches or ordering between cores.
+    references:
+      - title: cppreference — volatile type qualifier
+        url: https://en.cppreference.com/w/c/language/volatile
+
+  - id: embedded-002
+    type: single_choice
+    difficulty: 1
+    prompt: Which is the best practice for an interrupt service routine (ISR)?
+    writtenPrompt: What are good practices for writing interrupt service routines?
+    options:
+      - { text: 'Keep it short; defer work to the main loop', correct: true }
+      - { text: 'Print debug messages over the UART from inside the ISR itself' }
+      - { text: 'Call malloc to allocate a buffer for each interrupt that fires' }
+      - { text: 'Wait inside the ISR until the peripheral has finished its work' }
+    modelAnswer: |
+      ISRs block other interrupts (or lower-priority ones) and delay the main program, so do the
+      minimum: acknowledge the hardware, grab the data into a buffer, set a flag or give a
+      semaphore, and return. Avoid blocking calls, malloc, printf and long loops. Shared data
+      must be volatile and protected.
+    rubric:
+      - point: Keep ISR minimal
+        keywords: [short, minimal, quick]
+      - point: Defer to main loop / task
+        keywords: [defer, flag, semaphore, task, main loop]
+      - point: Avoid blocking, malloc, printf
+        keywords: [block, malloc, printf]
+    explanation: Long ISRs cause missed interrupts and jitter.
+    references:
+      - title: Wikipedia — Interrupt handler
+        url: https://en.wikipedia.org/wiki/Interrupt_handler
+
+  - id: embedded-003
+    type: matching
+    difficulty: 2
+    prompt: Match each serial bus to its typical description.
+    writtenPrompt: Compare UART, I2C, SPI and CAN.
+    pairs:
+      - { left: UART, right: Two wires, asynchronous, point to point }
+      - { left: I2C, right: Two shared wires with addressed devices }
+      - { left: SPI, right: Fast full-duplex with a chip-select line per device }
+      - { left: CAN, right: Robust multi-master bus used in cars }
+    modelAnswer: |
+      UART (TX/RX, agreed baud rate) is simple, for consoles and modules. I2C (SDA/SCL, open
+      drain with pull-ups) addresses many slow sensors on two wires. SPI (MOSI/MISO/SCK/CS) is
+      faster and simpler but needs a select line per device. CAN uses differential signalling
+      and arbitration for noisy, safety-critical networks.
+    rubric:
+      - point: UART asynchronous point to point
+        keywords: [uart, baud, asynchronous]
+      - point: I2C addressing; SPI chip select
+        keywords: [i2c, address, spi, chip select]
+      - point: CAN for automotive
+        keywords: [can, automotive, differential, arbitration]
+    explanation: I2C needs pull-up resistors; forgetting them is a classic bring-up bug.
+    references:
+      - title: SparkFun — Serial communication
+        url: https://learn.sparkfun.com/tutorials/serial-communication/all
+
+  - id: embedded-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: in safety-critical embedded firmware, dynamic memory allocation after
+      start-up is often banned.
+    writtenPrompt: Why do many embedded projects avoid malloc, and what do they use instead?
+    answer: true
+    modelAnswer: |
+      True. Standards like MISRA C and many coding guidelines ban or restrict heap use because
+      fragmentation and allocation failure are hard to predict over long uptimes, and timing is
+      non-deterministic. Use static allocation, fixed-size memory pools, and allocate only at
+      initialisation.
+    rubric:
+      - point: Fragmentation and failure risks
+        keywords: [fragment, fail, out of memory]
+      - point: Non-deterministic timing
+        keywords: [determinis, timing]
+      - point: Static allocation / pools; MISRA
+        keywords: [static, pool, misra, initiali]
+    explanation: NASA's "Power of 10" rules include the same restriction.
+    references:
+      - title: Wikipedia — The Power of 10 rules
+        url: https://en.wikipedia.org/wiki/The_Power_of_10:_Rules_for_Developing_Safety-Critical_Code
+
+  - id: embedded-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A low-priority task holds a mutex needed by a high-priority task, while a medium-priority
+      task keeps running. The high-priority task misses its deadline. What is this and what fixes
+      it?
+    writtenPrompt: What is priority inversion, and how do RTOSes prevent it?
+    options:
+      - { text: 'Priority inversion; use priority inheritance', correct: true }
+      - { text: 'A deadlock; remove the mutex and use a global variable instead' }
+      - { text: 'A stack overflow; give the high-priority task a larger stack' }
+      - { text: 'Starvation; give every task in the system the same priority' }
+    modelAnswer: |
+      The medium task preempts the low task, so the mutex isn't released and the high task
+      waits indefinitely. Priority inheritance temporarily raises the low task to the waiter's
+      priority until it releases the mutex (or use priority ceiling). The Mars Pathfinder
+      resets in 1997 were caused by this.
+    rubric:
+      - point: Medium task blocks low task holding the lock
+        keywords: [medium, preempt, holds]
+      - point: Priority inheritance / ceiling
+        keywords: [inheritance, ceiling]
+      - point: Mars Pathfinder example
+        keywords: [pathfinder, mars]
+    explanation: FreeRTOS mutexes include priority inheritance; binary semaphores don't.
+    references:
+      - title: Wikipedia — Priority inversion
+        url: https://en.wikipedia.org/wiki/Priority_inversion
+
+  - id: embedded-006
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      A hardware ____ timer resets the microcontroller if the firmware stops periodically
+      "kicking" it, recovering from hangs.
+    accepted: [watchdog]
+    modelAnswer: |
+      A watchdog timer. Kick it only from a place that proves the whole system is healthy (for
+      example after all tasks checked in), not from a timer interrupt that keeps running while
+      the main loop hangs. Log the reset cause at boot.
+    rubric:
+      - point: Watchdog
+        keywords: [watchdog]
+      - point: Kick from health check, log reset cause
+        keywords: [health, all tasks, reset cause, kick]
+    explanation: Kicking the watchdog from an ISR defeats its purpose.
+    references:
+      - title: Memfault — A guide to watchdog timers
+        url: https://interrupt.memfault.com/blog/firmware-watchdog-best-practices
+
+  - id: embedded-007
+    type: multi_choice
+    difficulty: 3
+    prompt: A battery sensor must last two years. Which techniques reduce power use? Select all that apply.
+    writtenPrompt: How do you design embedded firmware for low power consumption?
+    options:
+      - { text: 'Spend most time in deep sleep, waking on interrupts', correct: true }
+      - { text: 'Turn off peripherals and clocks when not in use', correct: true }
+      - { text: 'Batch radio transmissions instead of sending often', correct: true }
+      - { text: 'Poll sensors in a tight busy-wait loop all the time' }
+      - { text: 'Keep the CPU at its maximum clock speed constantly' }
+    modelAnswer: |
+      Average current dominates: sleep in the lowest mode possible and wake on RTC or pin
+      interrupts, finish work quickly ("race to sleep"), gate clocks and peripherals, batch and
+      compress radio traffic (radios are the biggest consumer), lower voltage/frequency, and
+      measure with a power profiler rather than guessing.
+    rubric:
+      - point: Deep sleep, wake on interrupt
+        keywords: [sleep, wake, interrupt]
+      - point: Gate peripherals/clocks
+        keywords: [peripheral, clock, gate]
+      - point: Batch radio; measure current
+        keywords: [radio, batch, measure, profiler]
+    explanation: A single floating GPIO pin can waste more power than the sleeping CPU.
+    references:
+      - title: Memfault — Power optimisation
+        url: https://interrupt.memfault.com/blog/
+
+  - id: embedded-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Devices in the field must receive firmware updates over the air, and a power cut during an
+      update must never brick them. Which design is safest?
+    writtenPrompt: How do you design a robust over-the-air firmware update?
+    options:
+      - { text: 'A/B slots with a verified bootloader and rollback', correct: true }
+      - { text: 'Erase the current firmware first, then write the new image in place' }
+      - { text: 'Download the update straight into RAM and run it from there forever' }
+      - { text: 'Ask users to keep the device plugged in and hope the power holds out' }
+    modelAnswer: |
+      Download into an inactive slot, verify integrity and signature, then tell the bootloader
+      to try it. The new image must confirm it's healthy (self-test, connectivity) or the
+      bootloader rolls back to the old slot. The bootloader itself is rarely updated and is
+      protected. Sign images to prevent malicious firmware, and roll out in stages.
+    rubric:
+      - point: A/B (dual) slots
+        keywords: [a/b, dual, slot, inactive]
+      - point: Verify signature/integrity
+        keywords: [signature, sign, verify, hash]
+      - point: Health confirmation and rollback
+        keywords: [rollback, confirm, health]
+      - point: Staged rollout
+        keywords: [staged, rollout, canary]
+    explanation: MCUboot is a common open-source bootloader implementing this.
+    references:
+      - title: MCUboot documentation
+        url: https://docs.mcuboot.com/
+
+  - id: embedded-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      A device crashes randomly in the field, about once a week, and you can't reproduce it on
+      the bench. How do you find the cause?
+    modelAnswer: |
+      Capture data: a fault handler that saves registers (PC, LR, fault status registers) and
+      the stack to retained RAM or flash, plus the reset cause, then uploads a coredump on the
+      next boot. Add a watchdog to recover, and logs in a ring buffer. Analyse dumps with the
+      ELF and addr2line/GDB to get the failing location and backtrace. Look for patterns across
+      devices (firmware version, uptime, temperature, network conditions). Common culprits:
+      stack overflow (enable stack canaries / MPU guard), race conditions with ISRs, heap
+      exhaustion, uninitialised variables, hardware issues (brown-out, noisy power). Reproduce
+      with stress tests, fault injection and long soak tests.
+    rubric:
+      - point: Fault handler with registers / coredumps
+        keywords: [fault handler, register, coredump, reset cause]
+      - point: Symbolise with ELF / GDB
+        keywords: [elf, gdb, addr2line, backtrace]
+      - point: Correlate across devices
+        keywords: [pattern, version, uptime, fleet, correlat]
+      - point: Likely causes (stack overflow, races, brown-out)
+        keywords: [stack overflow, race, brown-out, uninitiali]
+    explanation: Memfault and Zephyr's coredump support do this out of the box.
+    references:
+      - title: Memfault — How to debug a HardFault
+        url: https://interrupt.memfault.com/blog/cortex-m-hardfault-debug
+
+  - id: embedded-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Data arrives over UART at 1 Mbaud and the firmware occasionally loses bytes. Describe how
+      you would redesign the receive path.
+    modelAnswer: |
+      At 1 Mbaud a byte arrives every 10 µs, so an interrupt per byte is fragile when other ISRs
+      or critical sections run. Use DMA into a circular buffer with half-transfer, transfer
+      complete and UART idle-line interrupts to hand chunks to the application; process them
+      in a task, not the ISR. Size the buffer for the worst-case latency of the consumer. Set
+      interrupt priorities so UART/DMA can't be starved, keep critical sections short, and
+      check the overrun error flag and count errors. Consider hardware flow control (RTS/CTS)
+      and a framing protocol with checksums so lost data is detected and retransmitted. Verify
+      with a logic analyser and stress tests at sustained full rate.
+    rubric:
+      - point: Per-byte interrupt timing too tight
+        keywords: [10 µs, per byte, interrupt, latency]
+      - point: DMA circular buffer with idle-line
+        keywords: [dma, circular, ring, idle]
+      - point: Priorities, overrun detection
+        keywords: [priority, overrun, critical section]
+      - point: Flow control and framing/checksums
+        keywords: [flow control, rts, cts, checksum, crc, framing]
+    explanation: Idle-line detection is the key to variable-length packets with DMA.
+    references:
+      - title: STM32 UART DMA RX guide
+        url: https://github.com/MaJerle/stm32-usart-uart-dma-rx-tx

@@ -1,0 +1,270 @@
+topic: operating-systems
+questions:
+  - id: operating-systems-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the main difference between a process and a thread?
+    writtenPrompt: Explain the difference between processes and threads.
+    options:
+      - { text: 'Threads in a process share its memory', correct: true }
+      - { text: 'Processes are always faster to create than threads in every OS' }
+      - { text: 'Threads cannot run in parallel on more than one CPU core at once' }
+      - { text: 'A process can only ever contain a single thread at any one time' }
+    modelAnswer: |
+      A process has its own address space, file descriptors and resources, isolated by the OS.
+      Threads are execution contexts (stack, registers) inside a process sharing its memory,
+      making communication cheap but requiring synchronisation. Crashes in one thread take down
+      the whole process; separate processes isolate failures.
+    rubric:
+      - point: Process has own address space
+        keywords: [address space, isolat, own memory]
+      - point: Threads share memory; own stack/registers
+        keywords: [share, stack, register]
+      - point: Trade-off isolation vs cheap communication
+        keywords: [synchroni, isolation, crash, communication]
+    explanation: Chrome uses processes per site for isolation for exactly this reason.
+    references:
+      - title: OSTEP — Processes
+        url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf
+
+  - id: operating-systems-002
+    type: matching
+    difficulty: 2
+    prompt: Match each OS concept to its description.
+    writtenPrompt: Explain virtual memory, page faults, the TLB and swapping.
+    pairs:
+      - { left: Virtual memory, right: Each process sees its own private address space }
+      - { left: Page fault, right: Access to a page not currently mapped in RAM }
+      - { left: TLB, right: Cache of recent virtual-to-physical translations }
+      - { left: Swapping, right: Moving pages to disk under memory pressure }
+    modelAnswer: |
+      The MMU translates virtual pages to physical frames using page tables; the TLB caches
+      translations. A page fault traps to the kernel, which loads the page (from disk or by
+      allocating) or kills the process for an invalid access. Under pressure, pages are
+      evicted to swap, which is slow and can lead to thrashing.
+    rubric:
+      - point: Virtual address spaces and page tables
+        keywords: [virtual, page table, mmu]
+      - point: Page fault handling
+        keywords: [page fault, trap, kernel]
+      - point: TLB and swapping/thrashing
+        keywords: [tlb, swap, thrash]
+    explanation: Memory-mapped files are built on the same page-fault mechanism.
+    references:
+      - title: OSTEP — Address translation
+        url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-mechanism.pdf
+
+  - id: operating-systems-003
+    type: single_choice
+    difficulty: 2
+    prompt: What happens when a program calls `read()` on a file?
+    writtenPrompt: What is a system call and what happens during one?
+    options:
+      - { text: 'It traps into the kernel, which does the I/O', correct: true }
+      - { text: 'The program reads the disk sectors directly from user mode code' }
+      - { text: 'The C library reads the file without involving the OS at all' }
+      - { text: 'The CPU copies the whole disk into memory when the program starts' }
+    modelAnswer: |
+      User programs can't touch hardware directly. A system call switches the CPU into kernel
+      mode via a trap instruction; the kernel checks permissions, serves the request (often from
+      the page cache) and returns to user mode. Syscalls cost more than function calls, which is
+      why buffering (fread, BufferedReader) batches them.
+    rubric:
+      - point: Trap into kernel mode
+        keywords: [trap, kernel mode, syscall]
+      - point: Kernel validates and performs I/O; page cache
+        keywords: [permission, page cache, kernel]
+      - point: Cost; buffering reduces calls
+        keywords: [cost, buffer, overhead]
+    explanation: strace shows every system call a program makes.
+    references:
+      - title: man7 — syscalls(2)
+        url: https://man7.org/linux/man-pages/man2/syscalls.2.html
+
+  - id: operating-systems-004
+    type: multi_choice
+    difficulty: 3
+    prompt: Which are necessary conditions for deadlock? Select all that apply.
+    writtenPrompt: What conditions are needed for a deadlock, and how do you prevent one?
+    options:
+      - { text: 'Mutual exclusion', correct: true }
+      - { text: 'Hold and wait', correct: true }
+      - { text: 'No preemption of held resources', correct: true }
+      - { text: 'Circular wait', correct: true }
+      - { text: 'High CPU usage on all cores' }
+    modelAnswer: |
+      The four Coffman conditions must all hold. Break any one to prevent deadlock; in practice
+      break circular wait by acquiring locks in a global order, or hold-and-wait by acquiring
+      all locks at once (std::scoped_lock) or using try-lock with backoff and timeouts.
+    rubric:
+      - point: Four Coffman conditions
+        keywords: [mutual exclusion, hold and wait, preemption, circular]
+      - point: Lock ordering breaks circular wait
+        keywords: [order, lock order]
+      - point: Acquire all / try-lock / timeouts
+        keywords: [try-lock, trylock, timeout, scoped_lock, all at once]
+    explanation: Lock ordering is the most common production fix.
+    references:
+      - title: OSTEP — Common concurrency problems
+        url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-bugs.pdf
+
+  - id: operating-systems-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: after `fork()`, the child gets a full copy of the parent's memory copied
+      immediately.
+    writtenPrompt: How does fork() work on Linux, and what is copy-on-write?
+    answer: false
+    modelAnswer: |
+      False. Linux uses copy-on-write: parent and child share the same physical pages marked
+      read-only, and a page is copied only when one of them writes to it. That makes fork cheap,
+      especially when followed by exec. Large processes that write a lot after fork (like a
+      Redis snapshot under heavy writes) can still see memory roughly double.
+    rubric:
+      - point: Copy-on-write shared pages
+        keywords: [copy-on-write, cow, shared]
+      - point: Copied only on write
+        keywords: [on write, page fault, copied]
+      - point: fork+exec cheap; memory spikes with writes
+        keywords: [exec, redis, double]
+    explanation: Redis's background save is the classic example.
+    references:
+      - title: man7 — fork(2)
+        url: https://man7.org/linux/man-pages/man2/fork.2.html
+
+  - id: operating-systems-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A server handles 50,000 mostly idle network connections. Which approach scales best?
+    writtenPrompt: How do servers handle many concurrent connections efficiently?
+    options:
+      - { text: 'An event loop using epoll / kqueue', correct: true }
+      - { text: 'One OS thread for every connection, each blocking on read' }
+      - { text: 'A new process forked for each new connection as it arrives' }
+      - { text: 'Polling every socket in a loop with non-blocking reads only' }
+    modelAnswer: |
+      Thread-per-connection costs memory (stacks) and context switches. epoll/kqueue let one
+      thread wait on many sockets and be told which are ready (readiness, O(1) per event); a
+      few event-loop threads (one per core) handle them. io_uring adds async completion-based
+      I/O. This is how nginx, Node.js and Netty work; green threads (Go, virtual threads) hide it.
+    rubric:
+      - point: Threads per connection costly
+        keywords: [thread per connection, stack, context switch]
+      - point: epoll/kqueue readiness
+        keywords: [epoll, kqueue, readiness, event loop]
+      - point: io_uring / green threads
+        keywords: [io_uring, green thread, virtual thread, goroutine]
+    explanation: This is the C10K problem.
+    references:
+      - title: The C10K problem
+        url: http://www.kegel.com/c10k.html
+
+  - id: operating-systems-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Linux's default scheduler for normal tasks before 6.6 was CFS, the Completely ____
+      Scheduler.
+    accepted: [fair]
+    modelAnswer: |
+      CFS tracks each task's virtual runtime in a red-black tree and runs the one that has had
+      least CPU time, weighted by nice values. Linux 6.6 replaced it with EEVDF, which also
+      considers latency. Real-time tasks use SCHED_FIFO/SCHED_RR.
+    rubric:
+      - point: Completely Fair Scheduler
+        keywords: [fair]
+      - point: Virtual runtime / EEVDF / nice
+        keywords: [vruntime, virtual runtime, eevdf, nice]
+    explanation: cgroups CPU quotas sit on top of the scheduler.
+    references:
+      - title: Linux kernel — CFS scheduler
+        url: https://docs.kernel.org/scheduler/sched-design-CFS.html
+
+  - id: operating-systems-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A container's process is killed with no error in its logs. `dmesg` mentions
+      "Out of memory: Killed process". What happened?
+    writtenPrompt: What is the Linux OOM killer and how do you deal with it?
+    options:
+      - { text: 'The OOM killer ended it at the memory limit', correct: true }
+      - { text: 'The process crashed from a segmentation fault in its own code' }
+      - { text: 'The disk filled up and the kernel stopped the whole container' }
+      - { text: 'Another user ran kill -9 on the process from a shell session' }
+    modelAnswer: |
+      When a cgroup (or the whole host) runs out of memory, the kernel's OOM killer picks a
+      process by oom_score and sends SIGKILL, which can't be caught, so nothing is logged by the
+      app. Check `dmesg`, container status (OOMKilled, exit code 137), and memory metrics; then
+      fix the leak or usage spike, set limits that match real usage, tune runtime heap limits
+      (JVM -Xmx below the container limit), or adjust oom_score_adj for critical processes.
+    rubric:
+      - point: OOM killer with SIGKILL
+        keywords: [oom, sigkill, killer]
+      - point: Exit 137 / OOMKilled / dmesg
+        keywords: [137, oomkilled, dmesg]
+      - point: Fix usage or limits; runtime heap
+        keywords: [limit, leak, xmx, heap, oom_score_adj]
+    explanation: Exit code 137 = 128 + 9 (SIGKILL).
+    references:
+      - title: Linux kernel — Out of memory handling
+        url: https://www.kernel.org/doc/gorman/html/understand/understand016.html
+
+  - id: operating-systems-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain what happens during a context switch and why too many of them hurt performance.
+    modelAnswer: |
+      On a timer interrupt, blocking syscall or yield, the kernel saves the running thread's
+      registers and state, picks the next thread, and restores its state; switching between
+      processes also changes the address space (page table root), flushing or tagging TLB
+      entries. Direct cost is a few microseconds; indirect cost is larger: cold caches and TLB
+      misses. Too many threads, lock contention and blocking I/O cause many switches. Reduce
+      them with fewer threads (thread pools sized to cores), async I/O, batching, and avoiding
+      lock contention. Measure with `vmstat` (cs column), `pidstat -w` and perf.
+    rubric:
+      - point: Save/restore registers; scheduler picks next
+        keywords: [save, restore, register, scheduler]
+      - point: Address space switch and TLB
+        keywords: [address space, tlb, page table]
+      - point: Indirect cache cost
+        keywords: [cache, cold]
+      - point: Causes and mitigations, measurement
+        keywords: [thread pool, async, vmstat, pidstat, contention]
+    explanation: Context switches are why thread-per-request models hit a ceiling.
+    references:
+      - title: OSTEP — Limited direct execution
+        url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf
+
+  - id: operating-systems-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A database writes a record and calls `write()`, which returns success. The machine loses
+      power a second later and the record is gone. Explain why, and how databases guarantee
+      durability.
+    modelAnswer: |
+      `write()` copies data to the kernel's page cache and returns; the kernel flushes dirty
+      pages to disk later. Even after that, the disk's own volatile write cache may hold it.
+      Durability needs `fsync()`/`fdatasync()` (or O_DIRECT plus O_DSYNC), which forces data
+      to stable storage, with drives honouring flush commands (or having power-loss protection).
+      Databases append to a write-ahead log and fsync it before acknowledging a commit, batching
+      commits (group commit) to amortise the cost; data files are updated later and recovered
+      from the log after a crash. Also fsync the directory after creating or renaming files, and
+      handle fsync errors as fatal (the PostgreSQL "fsyncgate" lesson).
+    rubric:
+      - point: write() only reaches the page cache
+        keywords: [page cache, dirty, write()]
+      - point: fsync for durability; disk write cache
+        keywords: [fsync, fdatasync, write cache, stable storage]
+      - point: WAL and group commit
+        keywords: [write-ahead, wal, group commit]
+      - point: Directory fsync / error handling
+        keywords: [directory, rename, fsyncgate, error]
+    explanation: Many "durable" systems lose data because they skipped fsync for speed.
+    references:
+      - title: LWN — PostgreSQL's fsync() surprise
+        url: https://lwn.net/Articles/752063/

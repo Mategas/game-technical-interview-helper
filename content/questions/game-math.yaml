@@ -1,0 +1,286 @@
+topic: game-math
+questions:
+  - id: game-math-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      An enemy faces direction `f` (normalised) and the player is in direction `d` (normalised)
+      from it. How do you check whether the player is in front of the enemy?
+    writtenPrompt: What does the dot product tell you, and how is it used in games?
+    options:
+      - { text: 'dot(f, d) > 0', correct: true }
+      - { text: 'cross(f, d) > 0' }
+      - { text: 'length(f + d) == 2' }
+      - { text: 'f.x > d.x' }
+    modelAnswer: |
+      The dot product of unit vectors is the cosine of the angle between them: positive means
+      in front (less than 90°), zero perpendicular, negative behind. For a 60° field of view,
+      compare against cos(30°). It's also used for lighting (N·L) and projecting vectors.
+    rubric:
+      - point: Dot product = cosine of angle for unit vectors
+        keywords: [cosine, angle, dot]
+      - point: Sign tells front/behind; FOV check with cos
+        keywords: [positive, front, behind, field of view, cos]
+      - point: Other uses (lighting, projection)
+        keywords: [lighting, n·l, project]
+    explanation: Comparing against cos avoids an expensive acos call.
+    references:
+      - title: Wikipedia — Dot product
+        url: https://en.wikipedia.org/wiki/Dot_product
+
+  - id: game-math-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A character moves with `velocity = input * speed`. Moving diagonally is faster than moving
+      straight. Why?
+    writtenPrompt: Why does diagonal movement go faster if you don't normalise the input vector?
+    options:
+      - { text: 'The diagonal input vector (1, 1) has length √2, not 1', correct: true }
+      - { text: 'Diagonal movement skips some of the collision checks each frame' }
+      - { text: 'The physics engine adds a bonus speed for diagonal movement' }
+      - { text: 'Frame rate is always higher when moving in a diagonal direction' }
+    modelAnswer: |
+      Pressing two keys gives (1, 1), length ≈ 1.414, so the character moves 41% faster.
+      Normalise the direction (or clamp its length to 1 for analog sticks, keeping partial
+      tilt) before multiplying by speed.
+    rubric:
+      - point: Length of (1,1) is √2
+        keywords: [√2, sqrt, 1.41, length]
+      - point: Normalise / clamp magnitude
+        keywords: [normali, clamp, unit]
+    explanation: Clamping rather than normalising keeps analog sticks' gentle tilt.
+    references:
+      - title: Wikipedia — Unit vector
+        url: https://en.wikipedia.org/wiki/Unit_vector
+
+  - id: game-math-003
+    type: matching
+    difficulty: 2
+    prompt: Match each operation to what it is used for in games.
+    writtenPrompt: Explain the dot product, cross product, linear interpolation and normalisation, with game uses.
+    pairs:
+      - { left: Cross product, right: A vector perpendicular to two others, e.g. a surface normal }
+      - { left: Dot product, right: How aligned two directions are }
+      - { left: Lerp, right: Blend smoothly between two values }
+      - { left: Normalise, right: Keep a direction but make its length 1 }
+    modelAnswer: |
+      Cross products give normals and tell left from right (sign of the z component in 2D).
+      Dot products measure alignment, project vectors and power lighting. Lerp `a + (b - a) * t`
+      blends positions, colours and animations. Normalising separates direction from magnitude.
+    rubric:
+      - point: Cross for normals / left-right
+        keywords: [cross, perpendicular, normal]
+      - point: Dot for alignment/projection
+        keywords: [dot, align, project]
+      - point: Lerp and normalise
+        keywords: [lerp, interpolat, normali]
+    explanation: Nearly all gameplay maths is built from these four.
+    references:
+      - title: Wikipedia — Cross product
+        url: https://en.wikipedia.org/wiki/Cross_product
+
+  - id: game-math-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: when combining transformation matrices, the order matters, so
+      translate-then-rotate gives a different result from rotate-then-translate.
+    writtenPrompt: Why does the order of matrix transformations matter?
+    answer: true
+    modelAnswer: |
+      True. Matrix multiplication isn't commutative. Rotating then translating spins the
+      object in place and moves it; translating then rotating swings it around the origin. The
+      usual model matrix order is scale, then rotate, then translate (applied to the vertex in
+      that order), and whether you write `T * R * S` or `S * R * T` depends on the row/column
+      vector convention.
+    rubric:
+      - point: Not commutative
+        keywords: [commutative, order]
+      - point: Rotation around origin vs in place
+        keywords: [origin, in place, orbit, swing]
+      - point: Scale-rotate-translate; convention
+        keywords: [scale, rotate, translate, convention, column]
+    explanation: Mixing up row- and column-major conventions is a classic engine bug.
+    references:
+      - title: LearnOpenGL — Transformations
+        url: https://learnopengl.com/Getting-started/Transformations
+
+  - id: game-math-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Rotating a camera with three Euler angles sometimes locks two axes together, losing a degree
+      of freedom. What is this called and what avoids it?
+    writtenPrompt: What is gimbal lock, and why do engines use quaternions for rotations?
+    options:
+      - { text: 'Gimbal lock; represent rotations with quaternions', correct: true }
+      - { text: 'Z-fighting; increase the depth buffer precision instead' }
+      - { text: 'Aliasing; enable multisample anti-aliasing to fix it' }
+      - { text: 'Tunnelling; use continuous collision detection here' }
+    modelAnswer: |
+      With Euler angles, when the middle rotation reaches 90° the outer axes align and one
+      degree of freedom disappears. Quaternions represent any rotation without that
+      singularity, compose cheaply, avoid matrix drift, and interpolate smoothly with slerp.
+      Euler angles are still fine for user-facing input like yaw and pitch.
+    rubric:
+      - point: Gimbal lock from aligned axes
+        keywords: [gimbal lock, align, axes]
+      - point: Quaternions avoid it
+        keywords: [quaternion]
+      - point: Slerp and cheap composition
+        keywords: [slerp, interpolat, compos]
+    explanation: Store quaternions, expose Euler angles in editors.
+    references:
+      - title: Wikipedia — Gimbal lock
+        url: https://en.wikipedia.org/wiki/Gimbal_lock
+
+  - id: game-math-006
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This camera follow code feels smooth at 60 FPS but sluggish at 30 FPS and twitchy at
+      144 FPS. Which line is frame-rate dependent?
+    writtenPrompt: Why is lerp(current, target, 0.1) each frame frame-rate dependent, and how do you fix it?
+    code:
+      language: csharp
+      source: |
+        void Update() {
+            Vector3 target = player.position + offset;
+            transform.position = Vector3.Lerp(transform.position, target, 0.1f);
+        }
+    bugLines: [3]
+    fix:
+      options:
+        - { text: 'Use t = 1 - exp(-k * deltaTime) for the blend factor', correct: true }
+        - { text: 'Use t = 0.1f * deltaTime for the blend factor' }
+        - { text: 'Move the code into LateUpdate and keep t = 0.1f' }
+        - { text: 'Use Vector3.Slerp instead of Vector3.Lerp here' }
+    modelAnswer: |
+      Moving 10% of the remaining distance per frame means more frames give faster catch-up.
+      Exponential smoothing that's frame-rate independent uses `t = 1 - exp(-k * dt)` (or
+      `1 - pow(0.1, dt)` style), so the same fraction is covered per second regardless of FPS.
+      Multiplying by dt alone is only an approximation for small steps.
+    rubric:
+      - point: Per-frame fraction depends on frame rate
+        keywords: [per frame, frame rate, more frames]
+      - point: 1 - exp(-k*dt) exponential decay
+        keywords: [exp, exponential, decay, pow]
+    explanation: Freya Holmér's talk on lerp smoothing explains this well.
+    references:
+      - title: Wikipedia — Exponential smoothing
+        url: https://en.wikipedia.org/wiki/Exponential_smoothing
+
+  - id: game-math-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which collision tests are cheap enough to run on thousands of objects per frame? Select all that apply.
+    writtenPrompt: What bounding volumes do games use for collision, and how do you test them?
+    options:
+      - { text: 'Sphere vs sphere: compare squared distance to squared radius sum', correct: true }
+      - { text: 'Axis-aligned boxes: check overlap on each axis', correct: true }
+      - { text: 'Point in circle: squared distance vs squared radius', correct: true }
+      - { text: 'Exact mesh-vs-mesh triangle tests for every pair' }
+      - { text: 'Pixel-perfect checks of every sprite against every other' }
+    modelAnswer: |
+      Spheres and AABBs are tested with a few comparisons; use squared distances to avoid
+      square roots. Use them as a broad phase with spatial partitioning, and run exact tests
+      (OBB with the separating axis theorem, GJK for convex shapes, triangle tests) only on
+      candidates.
+    rubric:
+      - point: Sphere test with squared distances
+        keywords: [sphere, squared, radius]
+      - point: AABB overlap per axis
+        keywords: [aabb, axis, overlap]
+      - point: Exact tests only for candidates (SAT/GJK)
+        keywords: [sat, separating axis, gjk, candidate, broad]
+    explanation: Avoiding sqrt in hot loops is a classic micro-optimisation that still matters.
+    references:
+      - title: MDN — 3D collision detection
+        url: https://developer.mozilla.org/en-US/docs/Games/Techniques/3D_collision_detection
+
+  - id: game-math-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain the coordinate spaces a vertex passes through from a model file to the screen, and
+      the matrix for each step.
+    modelAnswer: |
+      Model (object) space → world space via the model matrix (the object's transform). World →
+      view (camera) space via the view matrix (inverse of the camera transform). View → clip
+      space via the projection matrix (perspective or orthographic), done in the vertex shader.
+      The GPU then divides by w (perspective divide) to get normalised device coordinates, and
+      the viewport transform maps them to pixels. Normals use the inverse-transpose of the
+      model matrix to stay perpendicular under non-uniform scale.
+    rubric:
+      - point: Model → world → view → clip with matrices
+        keywords: [model, world, view, clip, projection]
+      - point: Perspective divide to NDC
+        keywords: [perspective divide, ndc, w]
+      - point: Viewport transform to pixels
+        keywords: [viewport, screen, pixel]
+      - point: Normals with inverse-transpose
+        keywords: [inverse-transpose, inverse transpose, normal]
+    explanation: Most "my object is invisible" bugs are a wrong space or matrix order.
+    references:
+      - title: LearnOpenGL — Coordinate systems
+        url: https://learnopengl.com/Getting-started/Coordinate-Systems
+
+  - id: game-math-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A space game places objects 50 million units from the origin, and they jitter visibly. What
+      causes this, and what is the common fix?
+    writtenPrompt: Why do objects far from the origin jitter in games, and how do you fix it?
+    options:
+      - { text: 'Float precision; recentre the world (floating origin)', correct: true }
+      - { text: 'The physics engine is too slow; run more physics steps per frame' }
+      - { text: 'The monitor refresh rate is too low; enable vsync for the game' }
+      - { text: 'The textures are too large; reduce their resolution to fix it' }
+    modelAnswer: |
+      32-bit floats have about 7 significant digits, so at 50 million the spacing between
+      representable values is several units: positions snap. Keep the camera near the origin by
+      periodically shifting the whole world (floating origin), use doubles for simulation and
+      positions relative to the camera for rendering (camera-relative rendering, as Unreal 5's
+      large world coordinates do).
+    rubric:
+      - point: Float precision (~7 digits) far from origin
+        keywords: [precision, float, 7 digits, significant]
+      - point: Floating origin / rebasing
+        keywords: [floating origin, rebase, shift]
+      - point: Doubles and camera-relative rendering
+        keywords: [double, camera-relative, large world]
+    explanation: Kerbal Space Program popularised the floating-origin trick.
+    references:
+      - title: Unreal Engine — Large world coordinates
+        url: https://dev.epicgames.com/documentation/en-us/unreal-engine/large-world-coordinates-in-unreal-engine-5
+
+  - id: game-math-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A homing missile must turn towards its target with a maximum turn rate of 90° per second, in
+      3D. How do you compute its new orientation each frame?
+    modelAnswer: |
+      Compute the desired direction `d = normalize(target - position)`. Represent orientation as
+      a quaternion `q`. Find the rotation from the current forward `f` to `d` (axis =
+      normalize(cross(f, d)), angle = acos(clamp(dot(f, d), -1, 1))), and limit it to
+      `maxTurn * dt` (90° × dt in radians). Rotate `q` by that limited rotation (or use
+      `RotateTowards`/slerp with `t = min(1, maxStep / angle)`). Handle edge cases: target
+      exactly behind (cross is zero; pick any perpendicular axis) and already aligned. Then move
+      along the new forward. For better hits, aim at the predicted intercept point instead of
+      the current position.
+    rubric:
+      - point: Desired direction and angle via dot/acos with clamp
+        keywords: [normalize, dot, acos, clamp]
+      - point: Axis from cross product; quaternion rotation
+        keywords: [cross, axis, quaternion]
+      - point: Limit step to turn rate × dt (slerp/rotatetowards)
+        keywords: [max, dt, rotatetowards, slerp, limit]
+      - point: Edge cases and interception
+        keywords: [behind, parallel, edge case, predict, intercept]
+    explanation: Clamping the dot product avoids NaN from rounding just above 1.
+    references:
+      - title: Unity — Quaternion.RotateTowards
+        url: https://docs.unity3d.com/ScriptReference/Quaternion.RotateTowards.html

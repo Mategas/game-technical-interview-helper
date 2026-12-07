@@ -1,0 +1,289 @@
+topic: api-design
+questions:
+  - id: api-design-001
+    type: matching
+    difficulty: 1
+    prompt: Match each HTTP method to its typical use in a REST API.
+    writtenPrompt: |
+      Explain what GET, POST, PUT, PATCH and DELETE are for, and which of them are idempotent.
+    pairs:
+      - { left: GET, right: Read a resource without changing it }
+      - { left: POST, right: Create a resource or trigger an action }
+      - { left: PUT, right: Replace a resource entirely }
+      - { left: PATCH, right: Update some fields of a resource }
+      - { left: DELETE, right: Remove a resource }
+    modelAnswer: |
+      GET is safe and idempotent; PUT and DELETE are idempotent (repeating them gives the same
+      end state); POST is neither; PATCH isn't guaranteed idempotent. Idempotency decides what
+      clients and proxies may safely retry.
+    rubric:
+      - point: Correct use of each method
+        keywords: [get, post, put, patch, delete]
+      - point: Safe and idempotent methods
+        keywords: [idempotent, safe, retry]
+    explanation: '"PUT replaces, PATCH modifies" is the distinction most often asked.'
+    references:
+      - title: MDN — HTTP request methods
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods
+
+  - id: api-design-002
+    type: single_choice
+    difficulty: 1
+    prompt: Which URL design is most conventional for a REST API?
+    writtenPrompt: What makes a REST URL design clean and conventional?
+    options:
+      - { text: 'GET /users/42/orders', correct: true }
+      - { text: 'GET /getOrdersForUser?id=42' }
+      - { text: 'POST /users/42/orders/list' }
+      - { text: 'GET /api.php?action=orders&user=42' }
+    modelAnswer: |
+      Resources are plural nouns arranged hierarchically (`/users/42/orders`), and the HTTP
+      method gives the verb. Filtering, sorting and pagination go in query parameters
+      (`?status=paid&limit=20`). Keep naming consistent and avoid verbs in paths except for true
+      actions (`POST /orders/7/cancel`).
+    rubric:
+      - point: Nouns for resources, method as verb
+        keywords: [noun, resource, method, verb]
+      - point: Hierarchy and query parameters for filters
+        keywords: [hierarch, query param, filter]
+    explanation: Consistency matters more than any particular convention.
+    references:
+      - title: Microsoft — Web API design best practices
+        url: https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design
+
+  - id: api-design-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A mobile client retries `POST /payments` after a timeout, and the customer is charged twice.
+      What is the standard fix?
+    writtenPrompt: What is an idempotency key and how does a server implement it?
+    options:
+      - { text: 'An Idempotency-Key the server stores and replays', correct: true }
+      - { text: 'Disable retries in the mobile client so a request is never sent again' }
+      - { text: 'Make the payment endpoint a GET request so it is idempotent by default' }
+      - { text: 'Ask the customer to confirm the payment twice before charging the card' }
+    modelAnswer: |
+      The client generates a unique key per logical operation and sends it with each retry.
+      The server records the key with the outcome (atomically, with a unique constraint); a
+      repeat with the same key returns the stored response instead of charging again. Keys
+      expire after a while, and a repeat with a different body is rejected.
+    rubric:
+      - point: Client-generated unique key per operation
+        keywords: [idempotency key, unique key, client]
+      - point: Server stores outcome and replays it
+        keywords: [store, replay, same response, record]
+      - point: Atomic check (unique constraint); expiry
+        keywords: [atomic, unique constraint, expir]
+    explanation: Stripe popularised this pattern; it's now an IETF draft header.
+    references:
+      - title: Stripe — Idempotent requests
+        url: https://docs.stripe.com/api/idempotent_requests
+
+  - id: api-design-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A list endpoint uses `?page=500&size=50` over a table that gets new rows constantly. Users
+      see duplicates and the endpoint gets slow on deep pages. What is better?
+    writtenPrompt: Compare offset pagination with cursor (keyset) pagination.
+    options:
+      - { text: 'Cursor pagination after the last row seen', correct: true }
+      - { text: 'Return every row in a single response so pagination is not needed' }
+      - { text: 'Keep the page numbers but cache every page for twenty-four hours' }
+      - { text: 'Raise the page size to 5,000 so fewer pages need to be requested' }
+    modelAnswer: |
+      OFFSET makes the database read and discard all earlier rows (slow on deep pages), and
+      inserts shift rows between pages (duplicates or gaps). Keyset/cursor pagination continues
+      from the last seen sort key (`WHERE (created_at, id) < (...) ORDER BY ... LIMIT 50`), which
+      uses an index and is stable under inserts. Encode the position as an opaque cursor.
+    rubric:
+      - point: Offset scans and discards rows; shifts under inserts
+        keywords: [offset, scan, discard, shift, duplicate]
+      - point: Keyset/cursor from last sort key
+        keywords: [cursor, keyset, last seen, seek]
+      - point: Index-friendly, stable; opaque cursor
+        keywords: [index, stable, opaque]
+    explanation: Cursor pagination can't jump to page 500, which is rarely needed.
+    references:
+      - title: Slack Engineering — Evolving API pagination at Slack
+        url: https://slack.engineering/evolving-api-pagination-at-slack/
+
+  - id: api-design-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which changes to a public JSON API are **backwards compatible**? Select all that apply.
+    writtenPrompt: How do you evolve a public API without breaking clients?
+    options:
+      - { text: 'Adding a new optional field to a response', correct: true }
+      - { text: 'Adding a new endpoint', correct: true }
+      - { text: 'Adding an optional request parameter with a default', correct: true }
+      - { text: 'Renaming a response field' }
+      - { text: 'Making an optional request field required' }
+      - { text: 'Changing a field from a number to a string' }
+    modelAnswer: |
+      Additive, optional changes are safe if clients ignore unknown fields. Renames, removals,
+      type changes and new requirements break clients. For breaking changes, version the API
+      (URL `/v2`, header or date-based versions like Stripe), run both versions, announce
+      deprecation with a timeline and headers, and track who still calls the old one.
+    rubric:
+      - point: Additive optional changes are safe
+        keywords: [additive, optional, new field, new endpoint]
+      - point: Renames/removals/type changes/required break
+        keywords: [rename, remove, type change, required, break]
+      - point: Versioning and deprecation process
+        keywords: [version, deprecat, sunset, timeline]
+    explanation: Enum values are a trap; adding one can break clients with exhaustive switches.
+    references:
+      - title: Google — API design guide, compatibility
+        url: https://cloud.google.com/apis/design/compatibility
+
+  - id: api-design-006
+    type: matching
+    difficulty: 3
+    prompt: Match each API style to where it fits best.
+    writtenPrompt: Compare REST, GraphQL, gRPC and webhooks. When would you pick each?
+    pairs:
+      - { left: REST, right: Public resource APIs that benefit from HTTP caching }
+      - { left: GraphQL, right: Clients that need flexible queries over a graph of data }
+      - { left: gRPC, right: Low-latency service-to-service calls with strict contracts }
+      - { left: Webhooks, right: Notifying a third party when an event happens }
+    modelAnswer: |
+      REST is simple, cacheable and universal. GraphQL lets clients fetch exactly what they need
+      in one request but makes caching, authorisation and rate limiting per field harder. gRPC
+      uses Protobuf over HTTP/2 with generated clients and streaming, ideal internally but
+      awkward from browsers. Webhooks push events to subscribers; they need signatures,
+      retries and idempotent receivers.
+    rubric:
+      - point: REST simple and cacheable
+        keywords: [rest, cache, simple]
+      - point: GraphQL flexible queries; harder caching/authz
+        keywords: [graphql, flexible, over-fetch, n+1]
+      - point: gRPC internal, Protobuf, streaming
+        keywords: [grpc, protobuf, http/2, stream]
+      - point: Webhooks push events; signing and retries
+        keywords: [webhook, push, signature, retry]
+    explanation: Most companies use several, such as gRPC inside, REST outside and webhooks to partners.
+    references:
+      - title: gRPC — Introduction
+        url: https://grpc.io/docs/what-is-grpc/introduction/
+
+  - id: api-design-007
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This endpoint is meant to return a user's own order. Which line is a security bug?
+    writtenPrompt: What is broken object level authorisation (BOLA/IDOR), and how do you prevent it?
+    code:
+      language: python
+      source: |
+        @app.get("/orders/{order_id}")
+        def get_order(order_id: int, user = Depends(current_user)):
+            order = db.query(Order).filter(Order.id == order_id).first()
+            if order is None:
+                raise HTTPException(404)
+            return order
+    bugLines: [3]
+    fix:
+      options:
+        - { text: 'Also filter by Order.user_id == user.id (return 404 if not theirs)', correct: true }
+        - { text: 'Use UUIDs instead of integers so IDs cannot be guessed' }
+        - { text: 'Return 403 instead of 404 when the order does not exist' }
+        - { text: 'Rate-limit the endpoint to 10 requests per minute' }
+    modelAnswer: |
+      The query fetches any order by ID; it never checks it belongs to the authenticated user,
+      so anyone can read others' orders by changing the number (IDOR / BOLA, #1 in the OWASP
+      API Top 10). Scope the query by owner, or check authorisation centrally. Random IDs only
+      make guessing harder; they aren't access control.
+    rubric:
+      - point: No ownership check (IDOR/BOLA)
+        keywords: [owner, idor, bola, authori, belongs]
+      - point: Scope the query by user / central check
+        keywords: [user_id, scope, filter by user]
+      - point: Unguessable IDs aren't access control
+        keywords: [uuid, guess, not access control]
+    explanation: Authentication says who you are; every object access still needs authorisation.
+    references:
+      - title: OWASP API Security Top 10 — API1 Broken object level authorization
+        url: https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/
+
+  - id: api-design-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A report endpoint takes 2–10 minutes to generate a file. What API design should you use?
+    writtenPrompt: How do you design an API for a long-running operation?
+    options:
+      - { text: 'Return 202 with a job URL to poll (or a webhook), then the result', correct: true }
+      - { text: 'Keep the HTTP request open for up to ten minutes until it is finished' }
+      - { text: 'Generate the report synchronously but tell clients to set long timeouts' }
+      - { text: 'Return 200 at once with an empty body, then email the file afterwards' }
+    modelAnswer: |
+      Accept the request with `202 Accepted` and a `Location` to a job resource; the client
+      polls `GET /jobs/123` (status, progress) or receives a webhook/notification when done; the
+      finished job links to the result (often a pre-signed download URL). Make job creation
+      idempotent and allow cancellation. Long open requests break on proxies and timeouts.
+    rubric:
+      - point: 202 Accepted with a job resource
+        keywords: [202, job, accepted, location]
+      - point: Poll status or webhook
+        keywords: [poll, webhook, status, notif]
+      - point: Result link; idempotent creation; cancellation
+        keywords: [result, download, idempot, cancel]
+    explanation: Google's API design calls these long-running operations.
+    references:
+      - title: Microsoft — Asynchronous request-reply pattern
+        url: https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply
+
+  - id: api-design-009
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: an API should return `200 OK` with `{"error": "not found"}` in the body when a
+      resource doesn't exist, so clients only need to handle one status code.
+    writtenPrompt: How should an HTTP API report errors?
+    answer: false
+    modelAnswer: |
+      False. Use meaningful status codes (404, 400, 409, 422, 429, 500) so clients, proxies,
+      monitoring and retries behave correctly, plus a consistent machine-readable error body
+      (e.g. RFC 9457 Problem Details: type, title, detail, plus field errors) and a request ID
+      for support. Don't leak stack traces.
+    rubric:
+      - point: Use proper status codes
+        keywords: [status code, 404, 400, 4xx]
+      - point: Consistent error body (Problem Details)
+        keywords: [problem details, rfc 9457, consistent, error body]
+      - point: Request ID; no internal details leaked
+        keywords: [request id, stack trace, leak]
+    explanation: Monitoring that counts 5xx misses errors hidden in 200s.
+    references:
+      - title: RFC 9457 — Problem Details for HTTP APIs
+        url: https://www.rfc-editor.org/rfc/rfc9457
+
+  - id: api-design-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design the public API for a payments platform used by thousands of merchants. Cover
+      resources, reliability for clients, versioning and events.
+    modelAnswer: |
+      Resources: customers, payment intents (a state machine: requires_payment_method →
+      processing → succeeded/failed), refunds, payouts, with consistent IDs and prefixes.
+      Reliability: idempotency keys on every POST, clear retryable vs non-retryable errors,
+      rate limits with headers, cursor pagination, request IDs. Versioning: date-based versions
+      pinned per merchant account, additive changes by default, long deprecation windows.
+      Events: signed webhooks with retries and backoff, an events list endpoint to recover
+      missed ones, at-least-once delivery so receivers must be idempotent. Plus sandbox mode,
+      SDKs generated from an OpenAPI spec, and good docs.
+    rubric:
+      - point: Resource model with explicit state machine
+        keywords: [resource, state machine, payment intent, status]
+      - point: Idempotency, errors, rate limits, pagination
+        keywords: [idempoten, error, rate limit, pagination]
+      - point: Versioning strategy
+        keywords: [version, date-based, deprecat, pinned]
+      - point: Signed webhooks with retries; events endpoint
+        keywords: [webhook, sign, retry, event]
+    explanation: Stripe's API is the usual reference for this question.
+    references:
+      - title: Stripe — API reference
+        url: https://docs.stripe.com/api

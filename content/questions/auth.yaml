@@ -1,0 +1,279 @@
+topic: auth
+questions:
+  - id: auth-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the difference between **authentication** and **authorisation**?
+    writtenPrompt: Explain authentication versus authorisation with an example.
+    options:
+      - { text: 'Authentication checks who you are; authorisation checks what you may do', correct: true }
+      - { text: 'Authentication is used for APIs, and authorisation is used for websites' }
+      - { text: 'They are the same thing, and the two words are used interchangeably' }
+      - { text: 'Authorisation happens first, and authentication only happens afterwards' }
+    modelAnswer: |
+      Authentication (AuthN) verifies identity: password plus second factor, a passkey, an
+      SSO login. Authorisation (AuthZ) decides whether that identity may perform an action on a
+      resource: can Alice edit invoice 42? Every request needs both, and authorisation must be
+      checked server-side for every object.
+    rubric:
+      - point: AuthN = identity
+        keywords: [identity, who, verify, login]
+      - point: AuthZ = permissions on resources
+        keywords: [permission, allowed, what you can, access]
+      - point: Server-side check per request/object
+        keywords: [server-side, every request, object]
+    explanation: 401 is an authentication failure; 403 is an authorisation failure.
+    references:
+      - title: OWASP — Authorization cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+
+  - id: auth-002
+    type: single_choice
+    difficulty: 1
+    prompt: How should a web application store user passwords?
+    writtenPrompt: How should passwords be stored, and why?
+    options:
+      - { text: 'A slow, salted password hash such as Argon2id or bcrypt', correct: true }
+      - { text: 'SHA-256 of the password, because it is a secure hash function' }
+      - { text: 'Encrypted with AES so that support staff can recover it for users' }
+      - { text: 'In plain text inside a separate table with stricter permissions' }
+    modelAnswer: |
+      Use a password hashing function designed to be slow and memory-hard (Argon2id, scrypt,
+      bcrypt) with a unique salt per password. Fast hashes like SHA-256 can be brute-forced at
+      billions per second on GPUs; encryption is reversible, so a key leak exposes everything.
+      Never be able to recover a password; offer resets instead.
+    rubric:
+      - point: Slow password hash (Argon2id/bcrypt/scrypt)
+        keywords: [argon2, bcrypt, scrypt, slow]
+      - point: Unique salt per password
+        keywords: [salt]
+      - point: Fast hashes / encryption are wrong
+        keywords: [sha, fast, brute, reversible, encrypt]
+    explanation: Salts defeat precomputed rainbow tables; slowness defeats brute force.
+    references:
+      - title: OWASP — Password storage cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+
+  - id: auth-003
+    type: matching
+    difficulty: 2
+    prompt: Match each OAuth 2.0 / OIDC term to its meaning.
+    writtenPrompt: Explain access tokens, refresh tokens, ID tokens and scopes in OAuth 2.0 and OpenID Connect.
+    pairs:
+      - { left: Access token, right: Short-lived credential sent to an API }
+      - { left: Refresh token, right: Long-lived credential used to get new access tokens }
+      - { left: ID token, right: Tells the client who the user is (OIDC) }
+      - { left: Scope, right: Which permissions the client is asking for }
+    modelAnswer: |
+      OAuth 2.0 is delegated authorisation: a client gets an access token (scoped, short-lived)
+      to call an API on the user's behalf, and a refresh token to renew it. OpenID Connect adds
+      authentication on top: the ID token (a signed JWT) says who logged in. APIs should accept
+      access tokens, not ID tokens.
+    rubric:
+      - point: Access vs refresh tokens
+        keywords: [access token, refresh, short-lived]
+      - point: ID token from OIDC for identity
+        keywords: [id token, oidc, openid, identity]
+      - point: Scopes limit permissions
+        keywords: [scope, permission]
+    explanation: Using ID tokens to call APIs is a common mistake.
+    references:
+      - title: OAuth.net — OAuth 2.0
+        url: https://oauth.net/2/
+
+  - id: auth-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A single-page app or mobile app logs users in with OAuth. Which flow should it use?
+    writtenPrompt: Which OAuth flow should a browser or mobile app use, and why?
+    options:
+      - { text: 'Authorization code flow with PKCE', correct: true }
+      - { text: 'The implicit flow, returning the token in the URL fragment' }
+      - { text: 'Resource owner password flow with the user’s password' }
+      - { text: 'Client credentials flow with a secret built into the app' }
+    modelAnswer: |
+      Public clients can't keep a secret, so they use the authorization code flow with PKCE:
+      the app sends a hash of a random verifier, and only it can exchange the code for tokens.
+      The implicit flow leaks tokens via URLs and history and is deprecated in OAuth 2.1; the
+      password flow gives the app the user's password; client credentials are for
+      machine-to-machine.
+    rubric:
+      - point: Authorization code + PKCE
+        keywords: [pkce, authorization code]
+      - point: Public clients can't keep secrets
+        keywords: [public client, secret]
+      - point: Why not implicit/password
+        keywords: [implicit, deprecated, password, leak]
+    explanation: For SPAs, a backend-for-frontend holding tokens server-side is even safer.
+    references:
+      - title: OAuth.net — PKCE
+        url: https://oauth.net/2/pkce/
+
+  - id: auth-005
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: the payload of a JWT is encrypted, so it is safe to put a user's personal
+      data in it.
+    writtenPrompt: What is inside a JWT, and what are the common mistakes with JWTs?
+    answer: false
+    modelAnswer: |
+      False. A typical JWT (JWS) is base64url-encoded and signed, not encrypted: anyone can read
+      the payload. The signature only proves it wasn't changed. Don't put secrets or sensitive
+      data in it; verify the signature with a pinned algorithm (reject `alg: none`), check
+      `exp`, `aud` and `iss`; and remember that a JWT can't be revoked before it expires unless
+      you keep a deny-list, so keep lifetimes short.
+    rubric:
+      - point: Signed, not encrypted; readable
+        keywords: [signed, not encrypted, base64, readable]
+      - point: Verify signature/alg, exp, aud, iss
+        keywords: [verify, alg, exp, aud, iss]
+      - point: Revocation is hard; short lifetimes
+        keywords: [revoc, short, expire, deny-list]
+    explanation: JWE exists for encrypted tokens, but it's rarely what people use.
+    references:
+      - title: jwt.io — Introduction to JSON Web Tokens
+        url: https://jwt.io/introduction
+
+  - id: auth-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which cookie settings help protect a **session cookie**? Select all that apply.
+    writtenPrompt: How do you configure session cookies securely?
+    options:
+      - { text: 'HttpOnly, so JavaScript cannot read it', correct: true }
+      - { text: 'Secure, so it is only sent over HTTPS', correct: true }
+      - { text: 'SameSite=Lax or Strict, against CSRF', correct: true }
+      - { text: 'A ten-year expiry so users never have to log in again' }
+      - { text: 'Storing the user ID in plain text as the cookie value' }
+    modelAnswer: |
+      Use a random, unguessable session ID with HttpOnly (XSS can't steal it), Secure (no HTTP
+      leakage), SameSite (limits cross-site sending), a sensible idle and absolute timeout, and
+      the `__Host-` prefix. Rotate the session ID on login to prevent fixation, and invalidate
+      it server-side on logout.
+    rubric:
+      - point: HttpOnly and Secure
+        keywords: [httponly, secure]
+      - point: SameSite against CSRF
+        keywords: [samesite, csrf]
+      - point: Random ID, rotation on login, expiry, server-side logout
+        keywords: [random, rotat, fixation, expir, logout]
+    explanation: A user ID as the cookie value lets anyone become anyone.
+    references:
+      - title: OWASP — Session management cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+
+  - id: auth-007
+    type: single_choice
+    difficulty: 3
+    prompt: Why are **passkeys** (WebAuthn) resistant to phishing, unlike passwords and SMS codes?
+    writtenPrompt: How do passkeys work, and why are they phishing-resistant?
+    options:
+      - { text: 'The signature is bound to the real site’s origin, so fake sites get nothing', correct: true }
+      - { text: 'They are much longer than passwords, so users cannot type them on fake sites' }
+      - { text: 'They are sent by SMS to the phone, which attackers find hard to intercept' }
+      - { text: 'They expire every 30 seconds, so a stolen one is quickly useless to them' }
+    modelAnswer: |
+      A passkey is a key pair: the private key stays on the device (or synced keychain), the
+      server stores only the public key. Login signs a server challenge, and the browser binds
+      it to the site's origin, so a look-alike domain can't get a valid signature. Nothing
+      reusable is ever typed or sent, and a server breach leaks only public keys.
+    rubric:
+      - point: Public/private key pair; private key never leaves
+        keywords: [public key, private key, key pair]
+      - point: Origin-bound challenge signature
+        keywords: [origin, domain, challenge, bound]
+      - point: Nothing reusable to steal; breach leaks only public keys
+        keywords: [reusable, breach, nothing to steal]
+    explanation: TOTP codes can be phished in real time; passkeys can't.
+    references:
+      - title: FIDO Alliance — Passkeys
+        url: https://fidoalliance.org/passkeys/
+
+  - id: auth-008
+    type: matching
+    difficulty: 3
+    prompt: Match each access-control model to its description.
+    writtenPrompt: Compare RBAC, ABAC and ReBAC access-control models.
+    pairs:
+      - { left: RBAC, right: Permissions are granted to roles, and users get roles }
+      - { left: ABAC, right: Policies evaluate attributes of user, resource and context }
+      - { left: ReBAC, right: Access follows relationships, such as owner of a folder's parent }
+      - { left: ACL, right: Each resource lists who may do what with it }
+    modelAnswer: |
+      RBAC is simple and auditable but explodes into many roles for fine-grained needs. ABAC
+      expresses rules like "managers in the same department during work hours". ReBAC (Google
+      Zanzibar, OpenFGA, SpiceDB) models sharing and hierarchies like Google Drive. ACLs work
+      per object but are hard to manage at scale. Centralise policy decisions so they're
+      consistent and testable.
+    rubric:
+      - point: RBAC roles
+        keywords: [rbac, role]
+      - point: ABAC attributes/policies
+        keywords: [abac, attribute, policy]
+      - point: ReBAC relationships (Zanzibar) and ACLs
+        keywords: [rebac, relationship, zanzibar, acl]
+    explanation: Most products start with RBAC and add ReBAC for sharing.
+    references:
+      - title: Google — Zanzibar paper
+        url: https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/
+
+  - id: auth-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design login for a B2B SaaS product where each customer company wants to use its own
+      identity provider (Okta, Entra ID, Google Workspace). How does it work?
+    modelAnswer: |
+      Support SSO via SAML 2.0 and OIDC per tenant. Users enter their email; the domain maps to
+      the tenant's IdP configuration, and they are redirected there to log in. On return,
+      validate the assertion or ID token (signature, audience, issuer, expiry, replay) and map
+      the IdP's user to your account, creating it just in time. Add SCIM for automatic
+      provisioning and, importantly, deprovisioning when people leave. Enforce per-tenant
+      policies (SSO-only, session length), keep a break-glass admin login, and log auth events
+      for customers' audit needs.
+    rubric:
+      - point: Per-tenant SAML/OIDC configuration and discovery by domain
+        keywords: [saml, oidc, tenant, domain, discovery]
+      - point: Validate assertions/tokens properly
+        keywords: [validat, signature, audience, issuer, replay]
+      - point: JIT and SCIM provisioning/deprovisioning
+        keywords: [scim, jit, just in time, provision, deprovision]
+      - point: Policies, break-glass, audit logs
+        keywords: [policy, break-glass, audit]
+    explanation: Enterprise customers often require SSO and SCIM before buying.
+    references:
+      - title: OWASP — SAML security cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/SAML_Security_Cheat_Sheet.html
+
+  - id: auth-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your microservices pass a user's JWT along every internal call, and each service validates
+      it. What are the weaknesses, and how would you design service-to-service authentication
+      and authorisation instead?
+    modelAnswer: |
+      Weaknesses: a long-lived user token travelling everywhere widens the blast radius if one
+      service is compromised; services can't tell which service is calling; tokens expire
+      mid-workflow for async jobs; every service reimplements authorisation. Better: services
+      authenticate each other with workload identity (mTLS via a service mesh with SPIFFE IDs,
+      or short-lived signed service tokens), and pass the user context as a separate,
+      audience-restricted, short-lived token (token exchange, RFC 8693) carrying only needed
+      claims. Authorisation is decided by a central policy engine (OPA, Zanzibar-style
+      service) with allow-lists of which service may call which endpoint. Log both caller and
+      user for audit.
+    rubric:
+      - point: Weaknesses of forwarding user JWTs
+        keywords: [blast radius, compromis, which service, expire]
+      - point: Workload identity / mTLS / SPIFFE
+        keywords: [mtls, workload identity, spiffe, service mesh]
+      - point: Token exchange with narrow audience
+        keywords: [token exchange, audience, rfc 8693, short-lived]
+      - point: Central policy and service allow-lists; audit
+        keywords: [policy, opa, allow-list, audit]
+    explanation: Zero-trust networks authenticate every hop, not just the edge.
+    references:
+      - title: SPIFFE — Overview
+        url: https://spiffe.io/docs/latest/spiffe-about/overview/

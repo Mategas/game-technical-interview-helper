@@ -1,0 +1,284 @@
+topic: concurrency
+questions:
+  - id: concurrency-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the difference between **concurrency** and **parallelism**?
+    writtenPrompt: Explain concurrency versus parallelism with an example.
+    options:
+      - { text: 'Concurrency is managing many tasks at once; parallelism runs them simultaneously', correct: true }
+      - { text: 'They are synonyms; both just mean using more than one CPU core at once' }
+      - { text: 'Parallelism is about I/O, while concurrency is only about the CPU' }
+      - { text: 'Concurrency needs many machines, and parallelism needs only one' }
+    modelAnswer: |
+      Concurrency is a structure: several tasks in progress, interleaved (one cook handling
+      several dishes). Parallelism is execution at the same instant on multiple cores (several
+      cooks). An async web server on one core is concurrent but not parallel; a matrix
+      multiplication split over 8 cores is parallel.
+    rubric:
+      - point: Concurrency = interleaved tasks in progress
+        keywords: [interleav, in progress, structure, dealing]
+      - point: Parallelism = simultaneous execution on cores
+        keywords: [simultaneous, multiple cores, same time]
+      - point: Example
+        keywords: [example, async, core]
+    explanation: Rob Pike's talk "Concurrency is not parallelism" is the classic reference.
+    references:
+      - title: Go blog — Concurrency is not parallelism
+        url: https://go.dev/blog/waza-talk
+
+  - id: concurrency-002
+    type: matching
+    difficulty: 2
+    prompt: Match each synchronisation primitive to what it does.
+    writtenPrompt: Explain mutexes, semaphores, condition variables and read-write locks.
+    pairs:
+      - { left: Mutex, right: Lets only one thread into a critical section }
+      - { left: Semaphore, right: Lets up to N threads use a resource at once }
+      - { left: Condition variable, right: Lets a thread sleep until another signals a change }
+      - { left: Read-write lock, right: Allows many readers or one writer }
+    modelAnswer: |
+      A mutex protects shared state from concurrent modification. A semaphore limits
+      concurrency (a pool of 10 connections). Condition variables wait for a condition under a
+      mutex (queue not empty), always rechecked in a loop. Read-write locks help when reads
+      dominate.
+    rubric:
+      - point: Mutex for mutual exclusion
+        keywords: [mutex, one thread, exclusive]
+      - point: Semaphore counts permits
+        keywords: [semaphore, n threads, permit, limit]
+      - point: Condition variable and RW lock
+        keywords: [condition, signal, wait, read-write, readers]
+    explanation: Higher-level tools (channels, queues, actors) are usually safer.
+    references:
+      - title: Python — threading
+        url: https://docs.python.org/3/library/threading.html
+
+  - id: concurrency-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A Python service makes 200 HTTP calls per request to other services. Which concurrency model
+      speeds it up most simply?
+    writtenPrompt: When should you use threads, processes or async I/O?
+    options:
+      - { text: 'Async I/O (asyncio) or a thread pool, since the work is I/O-bound', correct: true }
+      - { text: 'One process per HTTP call, because the GIL blocks threads entirely' }
+      - { text: 'Nothing; Python cannot make HTTP calls concurrently in any way' }
+      - { text: 'A GPU, since network calls are best accelerated in parallel there' }
+    modelAnswer: |
+      I/O-bound work spends its time waiting, so async I/O or threads overlap the waits; the GIL
+      is released during I/O. CPU-bound work needs processes (or native code that releases the
+      GIL) to use multiple cores. Bound the concurrency (a semaphore) so you don't overwhelm the
+      downstream services.
+    rubric:
+      - point: I/O-bound → async or threads
+        keywords: [i/o-bound, io-bound, async, thread]
+      - point: GIL released during I/O; CPU-bound → processes
+        keywords: [gil, cpu-bound, process]
+      - point: Limit concurrency
+        keywords: [limit, semaphore, bound]
+    explanation: Free-threaded Python (3.13+) is changing the CPU-bound part of this answer.
+    references:
+      - title: Python — asyncio
+        url: https://docs.python.org/3/library/asyncio.html
+
+  - id: concurrency-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a deadlock requires mutual exclusion, hold-and-wait, no preemption and a
+      circular wait, all at the same time.
+    writtenPrompt: What conditions are needed for a deadlock, and how do you prevent one?
+    answer: true
+    modelAnswer: |
+      True: these are the Coffman conditions. Breaking any one prevents deadlock; the practical
+      one is the circular wait, by acquiring locks in a global order. Others: try-lock with
+      timeout and back off, acquire everything at once, or avoid holding locks while calling
+      unknown code.
+    rubric:
+      - point: Four Coffman conditions
+        keywords: [mutual exclusion, hold and wait, preemption, circular]
+      - point: Break circular wait with lock ordering
+        keywords: [order, lock ordering]
+      - point: Timeouts / avoid holding locks during callbacks
+        keywords: [timeout, try-lock, callback]
+    explanation: Lock ordering is the answer interviewers want to hear.
+    references:
+      - title: Wikipedia — Deadlock
+        url: https://en.wikipedia.org/wiki/Deadlock_(computer_science)
+
+  - id: concurrency-005
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This lazy singleton is used from many threads. Which line has the race?
+    writtenPrompt: Why is check-then-act on shared state unsafe without a lock?
+    code:
+      language: python
+      source: |
+        _client = None
+
+        def get_client():
+            global _client
+            if _client is None:
+                _client = ExpensiveClient()
+            return _client
+    bugLines: [5, 6]
+    fix:
+      options:
+        - { text: 'Guard the check and the assignment with a lock (double-checked)', correct: true }
+        - { text: 'Make _client a local variable inside the function' }
+        - { text: 'Call get_client() twice to make sure it is set' }
+        - { text: 'Add a time.sleep(0.1) before creating the client' }
+    modelAnswer: |
+      Two threads can both see `None` and both create a client (check-then-act race), leaking
+      resources or breaking code that assumes one instance. Use a lock around the check and
+      creation (checking again inside the lock), or create it eagerly at import time, or use
+      `functools.cache` on a factory guarded appropriately.
+    rubric:
+      - point: Check-then-act race; two instances
+        keywords: [check-then-act, both see, race, twice]
+      - point: Lock with a second check / eager init
+        keywords: [lock, double-check, eager]
+    explanation: The same race exists for "if not exists then insert" in databases.
+    references:
+      - title: Python — threading.Lock
+        url: https://docs.python.org/3/library/threading.html#lock-objects
+
+  - id: concurrency-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      In Node.js, an endpoint runs a 2-second synchronous JSON transformation. What happens to
+      other requests during those 2 seconds?
+    writtenPrompt: Why does CPU-heavy synchronous code hurt an event-loop server like Node.js?
+    options:
+      - { text: 'They all wait, because the single event loop is blocked', correct: true }
+      - { text: 'They run normally on the other threads in the event loop' }
+      - { text: 'They fail at once with a stack overflow on the server' }
+      - { text: 'They are moved to the GPU while the CPU stays busy' }
+    modelAnswer: |
+      An event loop runs one callback at a time; synchronous CPU work blocks every other request,
+      timer and health check. Move it off the loop (worker threads, a separate service or queue),
+      chunk it, or stream it. Watch event-loop lag as a metric.
+    rubric:
+      - point: Single-threaded loop blocked
+        keywords: [blocked, single, event loop, one at a time]
+      - point: Offload (worker threads, queue, service)
+        keywords: [worker thread, offload, queue, separate]
+      - point: Monitor event-loop lag
+        keywords: [lag, monitor]
+    explanation: Python's asyncio has the same rule.
+    references:
+      - title: Node.js — Don't block the event loop
+        url: https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
+
+  - id: concurrency-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which designs avoid data races without locks? Select all that apply.
+    writtenPrompt: How can you write concurrent code that avoids shared mutable state?
+    options:
+      - { text: 'Immutable data shared between threads', correct: true }
+      - { text: 'Message passing through channels or queues', correct: true }
+      - { text: 'Confining each piece of state to a single thread or actor', correct: true }
+      - { text: 'Many threads writing to one plain list without coordination' }
+      - { text: 'Relying on the code running fast enough to never overlap' }
+    modelAnswer: |
+      Races need shared, mutable state accessed concurrently. Remove one ingredient: make data
+      immutable, communicate by passing messages ("share memory by communicating"), or own state
+      in a single thread/actor. Atomic types and lock-free structures help for simple counters.
+    rubric:
+      - point: Immutability
+        keywords: [immutable]
+      - point: Message passing / channels
+        keywords: [message, channel, queue]
+      - point: Confinement / actors
+        keywords: [confine, actor, single thread, owner]
+    explanation: Rust's type system enforces these rules at compile time.
+    references:
+      - title: Go — Effective Go, concurrency
+        url: https://go.dev/doc/effective_go#concurrency
+
+  - id: concurrency-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A producer pushes jobs into an in-memory queue faster than consumers can handle them, and
+      memory grows until the process dies. What is missing?
+    writtenPrompt: What is backpressure and how do you implement it?
+    options:
+      - { text: 'Backpressure: a bounded queue that blocks or rejects the producer', correct: true }
+      - { text: 'Garbage collection tuning, so that the queue frees memory faster' }
+      - { text: 'A larger machine, so that the queue has room for all of the jobs' }
+      - { text: 'Logging every job, so that you can see why the queue keeps growing' }
+    modelAnswer: |
+      Unbounded queues hide overload until memory runs out. Bound the queue and make producers
+      wait, drop or shed load with an error (429) when it's full, so the slowdown propagates
+      upstream. Add consumers if the overload is sustained, and monitor queue depth.
+    rubric:
+      - point: Bounded queue
+        keywords: [bounded, capacity, limit]
+      - point: Block, drop or shed load upstream
+        keywords: [block, reject, shed, drop, 429]
+      - point: Scale consumers; monitor depth
+        keywords: [consumer, scale, depth, monitor]
+    explanation: Every queue in a system should be bounded.
+    references:
+      - title: Reactive Streams — Backpressure
+        url: https://www.reactive-streams.org/
+
+  - id: concurrency-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain what a **memory model** is (e.g. Java's or C++'s) and why a flag written by one
+      thread may never be seen by another without synchronisation.
+    modelAnswer: |
+      Compilers and CPUs reorder and cache memory operations for speed; a memory model defines
+      which orderings other threads may observe. Without a happens-before relationship (lock
+      release/acquire, volatile/atomic accesses, thread start/join), a write may stay in a
+      register or store buffer, or be reordered after other writes, so another thread can loop
+      forever on a stale flag or see a published object half-initialised. Use atomics or
+      volatile for flags and proper locks for compound state; data races in C++ are undefined
+      behaviour.
+    rubric:
+      - point: Reordering and caching by compiler/CPU
+        keywords: [reorder, cache, register, store buffer]
+      - point: Happens-before via synchronisation
+        keywords: [happens-before, synchroni, acquire, release]
+      - point: Atomics/volatile for flags; locks for compound state
+        keywords: [atomic, volatile, lock]
+      - point: Data races are undefined behaviour (C++)
+        keywords: [undefined, data race]
+    explanation: Double-checked locking was broken in Java before volatile was fixed in Java 5.
+    references:
+      - title: Jeremy Manson — The Java memory model FAQ
+        url: https://www.cs.umd.edu/~pugh/java/memoryModel/jsr-133-faq.html
+
+  - id: concurrency-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design a thread-safe, high-throughput in-memory **rate counter** (counting events per key per
+      second) used by 64 threads, where a single global lock has become the bottleneck.
+    modelAnswer: |
+      Reduce contention: shard the map into N lock stripes by key hash (like ConcurrentHashMap)
+      so threads rarely contend; use atomic counters per key (`LongAdder`, which keeps per-CPU
+      cells and sums on read) instead of locks for increments. Or give each thread its own
+      local counters and merge periodically (thread-local aggregation), accepting slightly
+      stale reads. Rotate time buckets with an atomic swap rather than clearing under a lock.
+      Watch false sharing (pad hot counters to cache-line size) and measure with a benchmark.
+    rubric:
+      - point: Lock striping / sharded map
+        keywords: [strip, shard, partition, concurrenthashmap]
+      - point: Atomics / LongAdder per key
+        keywords: [atomic, longadder, cas]
+      - point: Thread-local aggregation with merge
+        keywords: [thread-local, merge, per-thread]
+      - point: False sharing; bucket rotation; benchmark
+        keywords: [false sharing, cache line, rotat, benchmark]
+    explanation: Contention, not lock cost, is usually what limits scaling.
+    references:
+      - title: Java — LongAdder
+        url: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/atomic/LongAdder.html

@@ -1,0 +1,297 @@
+topic: kubernetes
+questions:
+  - id: kubernetes-001
+    type: matching
+    difficulty: 1
+    prompt: Match each Kubernetes object to its purpose.
+    writtenPrompt: Explain Pods, Deployments, Services and Ingress in Kubernetes.
+    pairs:
+      - { left: Pod, right: One or more containers scheduled together }
+      - { left: Deployment, right: Keeps N replicas running and rolls out updates }
+      - { left: Service, right: Stable virtual IP and DNS name for a set of pods }
+      - { left: Ingress, right: HTTP routing from outside the cluster }
+    modelAnswer: |
+      Pods are ephemeral; Deployments manage ReplicaSets for stateless apps with rolling
+      updates; Services select pods by labels and load-balance; Ingress (or the newer Gateway
+      API) routes external HTTP traffic. StatefulSets, DaemonSets, Jobs and ConfigMaps/Secrets
+      round out the basics.
+    rubric:
+      - point: Pods ephemeral; Deployments manage replicas
+        keywords: [pod, deployment, replica]
+      - point: Services via label selectors
+        keywords: [service, label, selector]
+      - point: Ingress / Gateway API
+        keywords: [ingress, gateway]
+    explanation: Never create bare pods in production; nothing recreates them.
+    references:
+      - title: Kubernetes — Concepts
+        url: https://kubernetes.io/docs/concepts/
+
+  - id: kubernetes-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A pod shows status `CrashLoopBackOff`. What is the best first command to understand why?
+    writtenPrompt: How do you debug a pod in CrashLoopBackOff?
+    options:
+      - { text: 'kubectl logs <pod> --previous', correct: true }
+      - { text: 'kubectl delete node on the node where the pod is scheduled' }
+      - { text: 'kubectl scale the deployment to 100 replicas to spread the load' }
+      - { text: 'kubectl get namespaces to list every namespace in the cluster' }
+    modelAnswer: |
+      The container keeps exiting and Kubernetes backs off restarting it. `logs --previous`
+      shows output from the crashed instance; `kubectl describe pod` shows events, exit codes
+      (137 = OOMKilled) and probe failures. Common causes: bad config or missing secret, failing
+      liveness probe, OOM, wrong command.
+    rubric:
+      - point: logs --previous for crashed container
+        keywords: [logs, previous]
+      - point: describe for events and exit codes
+        keywords: [describe, event, exit code, 137]
+      - point: Common causes
+        keywords: [config, secret, probe, oom]
+    explanation: kubectl debug can attach an ephemeral container for deeper digging.
+    references:
+      - title: Kubernetes — Debug running pods
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+
+  - id: kubernetes-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      An app takes 60 seconds to warm up. During that time, Kubernetes sends it traffic and
+      requests fail. Which probe fixes this?
+    writtenPrompt: Explain liveness, readiness and startup probes, and common mistakes with them.
+    options:
+      - { text: 'A readiness probe', correct: true }
+      - { text: 'A liveness probe that checks the database' }
+      - { text: 'A longer terminationGracePeriodSeconds' }
+      - { text: 'A higher CPU limit on the container' }
+    modelAnswer: |
+      Readiness controls whether the pod receives Service traffic. Liveness restarts a stuck
+      container; it must not depend on external systems, or a database blip restarts every pod.
+      Startup probes give slow starters time before liveness kicks in.
+    rubric:
+      - point: Readiness gates traffic
+        keywords: [readiness, traffic]
+      - point: Liveness restarts; avoid external dependencies
+        keywords: [liveness, restart, dependenc]
+      - point: Startup probe for slow start
+        keywords: [startup probe]
+    explanation: Liveness probes that check dependencies cause cascading restarts.
+    references:
+      - title: Kubernetes — Configure probes
+        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+
+  - id: kubernetes-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a pod's CPU request is used for scheduling, while exceeding its CPU limit
+      gets the container throttled rather than killed.
+    writtenPrompt: How do resource requests and limits work in Kubernetes for CPU and memory?
+    answer: true
+    modelAnswer: |
+      True. The scheduler places pods so the sum of requests fits a node. Over the CPU limit,
+      the container is throttled (CFS quota); over the memory limit, it's OOM-killed. Set
+      memory request equal to limit for predictability; many teams set CPU requests but no CPU
+      limits to avoid needless throttling.
+    rubric:
+      - point: Requests for scheduling
+        keywords: [request, schedul]
+      - point: CPU throttled, memory OOM-killed
+        keywords: [throttl, oom]
+      - point: Practical settings
+        keywords: [memory request, no cpu limit, qos]
+    explanation: Requests and limits also determine QoS class and eviction order.
+    references:
+      - title: Kubernetes — Resource management
+        url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+
+  - id: kubernetes-005
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      A ____ guarantees pods get stable names (app-0, app-1) and their own persistent volumes,
+      which suits databases.
+    accepted: [statefulset, stateful set]
+    modelAnswer: |
+      StatefulSet: ordered, stable identities and per-pod PersistentVolumeClaims, with a
+      headless Service for stable DNS. Running databases on Kubernetes is possible but
+      operators (or managed services) handle the hard parts like failover and backups.
+    rubric:
+      - point: StatefulSet
+        keywords: [statefulset]
+      - point: Stable identity, per-pod volumes, headless service
+        keywords: [stable, volume, pvc, headless]
+    explanation: Operators encode day-2 operations as code.
+    references:
+      - title: Kubernetes — StatefulSets
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+
+  - id: kubernetes-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which settings help a Deployment survive node drains and upgrades? Select all that apply.
+    writtenPrompt: How do you make a Kubernetes workload highly available through upgrades and node failures?
+    options:
+      - { text: 'A PodDisruptionBudget', correct: true }
+      - { text: 'Multiple replicas spread across zones', correct: true }
+      - { text: 'Graceful shutdown with a preStop delay', correct: true }
+      - { text: 'A single replica with a large memory limit' }
+      - { text: 'Pinning all pods to one node with nodeName' }
+    modelAnswer: |
+      Run several replicas with topology spread constraints or anti-affinity across nodes and
+      zones; a PodDisruptionBudget stops drains taking too many down at once; readiness probes
+      and rolling update settings (maxUnavailable) keep capacity during rollouts; handle SIGTERM
+      with a short preStop sleep so endpoints update before the pod stops accepting requests.
+    rubric:
+      - point: Replicas spread across zones
+        keywords: [replica, spread, zone, anti-affinity]
+      - point: PodDisruptionBudget
+        keywords: [poddisruptionbudget, pdb]
+      - point: Graceful shutdown and rolling settings
+        keywords: [prestop, sigterm, maxunavailable, graceful]
+    explanation: The preStop sleep covers the delay while endpoints propagate.
+    references:
+      - title: Kubernetes — Pod disruption budgets
+        url: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+
+  - id: kubernetes-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Any pod in the cluster can call the payments service. How do you restrict it to only the
+      checkout pods?
+    writtenPrompt: How do you restrict network traffic between pods in Kubernetes?
+    options:
+      - { text: 'A NetworkPolicy selecting checkout pods', correct: true }
+      - { text: 'Put the payments service into a different namespace and nothing else' }
+      - { text: 'Change the payments Service type from ClusterIP to NodePort instead' }
+      - { text: 'Give the payments service a long random name so nobody can guess it' }
+    modelAnswer: |
+      By default all pods can talk to each other. NetworkPolicies (enforced by the CNI, e.g.
+      Calico or Cilium) select pods and allow ingress/egress from specific labels, namespaces or
+      CIDRs. Start with default-deny per namespace and allow what's needed. A service mesh adds
+      identity-based (mTLS) authorization.
+    rubric:
+      - point: Default allow-all
+        keywords: [default, all pods]
+      - point: NetworkPolicy with selectors; CNI enforces
+        keywords: [networkpolicy, selector, cni, calico, cilium]
+      - point: Default deny; mesh mTLS
+        keywords: [default deny, mtls, mesh]
+    explanation: Namespaces alone don't isolate network traffic.
+    references:
+      - title: Kubernetes — Network policies
+        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+
+  - id: kubernetes-008
+    type: scenario
+    difficulty: 4
+    prompt: |
+      A new Deployment's pods stay in `Pending` for several minutes.
+    steps:
+      - id: kubernetes-008-a
+        type: single_choice
+        difficulty: 3
+        prompt: What does Pending usually mean, and where do you look first?
+        writtenPrompt: How do you find out why a pod is stuck Pending?
+        options:
+          - { text: 'Not scheduled; read events in kubectl describe', correct: true }
+          - { text: 'The image is downloading slowly, so just wait a few more hours' }
+          - { text: 'The app is crashing on start, so check the application logs' }
+          - { text: 'The namespace is full, so delete it and create a new one' }
+        modelAnswer: |
+          Pending means the scheduler can't place the pod: not enough CPU or memory for its
+          requests, unsatisfiable node selectors, affinity or taints, or an unbound PVC.
+          `kubectl describe pod` shows the scheduler's events.
+        rubric:
+          - point: Scheduler can't place the pod
+            keywords: [schedul, place, pending]
+          - point: Check events with describe
+            keywords: [describe, event]
+          - point: Causes (resources, taints, affinity, pvc)
+            keywords: [insufficient, taint, affinity, pvc, selector]
+        explanation: Pending pods have no running container to read logs from yet.
+      - id: kubernetes-008-b
+        type: single_choice
+        difficulty: 4
+        prompt: Events say "0/5 nodes are available, Insufficient cpu". What should you do?
+        writtenPrompt: What do you do when pods can't be scheduled for lack of resources?
+        options:
+          - { text: 'Lower oversized requests, or add capacity', correct: true }
+          - { text: 'Delete the kube-scheduler pod so that it restarts fresh' }
+          - { text: 'Remove all resource requests from every pod in the cluster' }
+          - { text: 'Set the pod priority to zero so that it gets scheduled first' }
+        modelAnswer: |
+          Compare requests with real usage and right-size them; let the cluster autoscaler or
+          Karpenter add nodes; clean up idle workloads; check ResourceQuotas too.
+        rubric:
+          - point: Right-size requests from actual usage
+            keywords: [right-size, request, usage]
+          - point: Autoscale nodes / add capacity
+            keywords: [autoscal, karpenter, capacity, node]
+        explanation: Over-requesting is the most common cause of wasted cluster capacity.
+    explanation: Pending is a scheduling problem; CrashLoopBackOff is an application problem.
+    references:
+      - title: Kubernetes — Debug pods
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+
+  - id: kubernetes-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain the Kubernetes control loop model. What happens, component by component, after
+      you run `kubectl apply` on a Deployment?
+    modelAnswer: |
+      kubectl sends the desired state to the API server, which authenticates, authorises, runs
+      admission controllers and stores it in etcd. Controllers watch the API: the Deployment
+      controller creates a ReplicaSet, the ReplicaSet controller creates Pod objects. The
+      scheduler assigns each pod to a node based on resources and constraints. The kubelet on
+      that node sees the pod, asks the container runtime (via CRI) to pull images and start
+      containers, sets up networking (CNI) and volumes (CSI), and reports status. Every
+      component continuously reconciles actual state toward desired state, which is why the
+      system self-heals.
+    rubric:
+      - point: API server, admission, etcd
+        keywords: [api server, etcd, admission]
+      - point: Controllers create ReplicaSet and Pods
+        keywords: [controller, replicaset]
+      - point: Scheduler assigns node; kubelet runs via CRI
+        keywords: [scheduler, kubelet, cri, runtime]
+      - point: Reconciliation loop / desired state
+        keywords: [reconcil, desired state, control loop]
+    explanation: Operators extend this same pattern with custom resources.
+    references:
+      - title: Kubernetes — Cluster architecture
+        url: https://kubernetes.io/docs/concepts/architecture/
+
+  - id: kubernetes-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You run 40 teams on a shared Kubernetes platform. How do you design multi-tenancy so teams
+      move fast without hurting each other?
+    modelAnswer: |
+      Namespace per team/app with RBAC limited to their namespaces; ResourceQuotas and
+      LimitRanges to cap usage and require requests; NetworkPolicies default-deny between
+      tenants; Pod Security Standards (restricted) via admission; policy engines (Kyverno, OPA)
+      for guardrails (allowed registries, labels, no privileged pods). Self-service through
+      templates, GitOps (Argo CD/Flux) and a developer portal. Cost visibility per namespace.
+      For stronger isolation or noisy workloads, dedicated node pools with taints, or separate
+      clusters for hard boundaries (regulated data, untrusted code). Platform team owns
+      upgrades and SLOs for the platform itself.
+    rubric:
+      - point: Namespaces with RBAC
+        keywords: [namespace, rbac]
+      - point: Quotas, LimitRanges, network policies
+        keywords: [quota, limitrange, networkpolic]
+      - point: Policy/pod security admission
+        keywords: [pod security, kyverno, opa, policy, admission]
+      - point: Self-service (GitOps) and isolation tiers
+        keywords: [gitops, argo, flux, node pool, separate cluster, self-service]
+    explanation: Soft multi-tenancy for trusted teams; hard isolation needs more.
+    references:
+      - title: Kubernetes — Multi-tenancy
+        url: https://kubernetes.io/docs/concepts/security/multi-tenancy/

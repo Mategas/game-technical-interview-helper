@@ -1,0 +1,270 @@
+topic: testing
+questions:
+  - id: testing-001
+    type: ordering
+    difficulty: 1
+    prompt: Order these kinds of tests from **most numerous** to **fewest** in the classic test pyramid.
+    writtenPrompt: Describe the test pyramid and why it has that shape.
+    items:
+      - Unit tests
+      - Integration tests
+      - End-to-end tests
+    modelAnswer: |
+      Many fast, isolated unit tests at the bottom; fewer integration tests that check
+      components together (a real database, an HTTP boundary); a handful of end-to-end tests
+      through the real UI or API. Higher tests catch more realistic bugs but are slower, more
+      brittle and harder to debug, so you keep fewer of them.
+    rubric:
+      - point: Unit > integration > end-to-end
+        keywords: [unit, integration, end-to-end, e2e]
+      - point: Trade-off of speed and cost vs realism
+        keywords: [fast, slow, brittle, realistic, cost]
+    explanation: Some teams prefer a "trophy" with more integration tests; know why either shape exists.
+    references:
+      - title: Martin Fowler — The practical test pyramid
+        url: https://martinfowler.com/articles/practical-test-pyramid.html
+
+  - id: testing-002
+    type: single_choice
+    difficulty: 1
+    prompt: What makes a good **unit test**?
+    writtenPrompt: What properties should a good unit test have?
+    options:
+      - { text: 'Fast, isolated, deterministic, and tests one behaviour', correct: true }
+      - { text: 'It covers as many functions as possible in a single test' }
+      - { text: 'It talks to the real database to be realistic' }
+      - { text: 'It checks private methods directly, one by one' }
+    modelAnswer: |
+      It runs in milliseconds, doesn't depend on other tests, the network or the clock, gives
+      the same result every time, and checks one observable behaviour through the public
+      interface with a clear name (arrange, act, assert). When it fails you know what broke.
+    rubric:
+      - point: Fast and isolated
+        keywords: [fast, isolated, independent]
+      - point: Deterministic
+        keywords: [deterministic, repeatable, same result, flaky]
+      - point: One behaviour via public interface; clear name
+        keywords: [one behaviour, behavior, public, name, arrange]
+    explanation: Testing private methods couples tests to implementation and makes refactoring painful.
+    references:
+      - title: Martin Fowler — Unit test
+        url: https://martinfowler.com/bliki/UnitTest.html
+
+  - id: testing-003
+    type: matching
+    difficulty: 2
+    prompt: Match each kind of test double to its description.
+    writtenPrompt: What is the difference between a stub, a mock, a fake and a spy?
+    pairs:
+      - { left: Stub, right: Returns canned answers to calls made during the test }
+      - { left: Mock, right: Pre-programmed with expectations about which calls it receives }
+      - { left: Fake, right: A working but simplified implementation, like an in-memory DB }
+      - { left: Spy, right: Records how it was called so the test can check afterwards }
+    modelAnswer: |
+      Stubs feed inputs; mocks verify interactions; fakes are lightweight real implementations;
+      spies record calls. Prefer fakes and stubs and assert on outcomes; heavy use of mocks ties
+      tests to implementation details.
+    rubric:
+      - point: Stub returns canned data; fake is a simple working implementation
+        keywords: [stub, canned, fake, in-memory]
+      - point: Mock verifies expected interactions; spy records calls
+        keywords: [mock, expectation, spy, record]
+      - point: Prefer state/outcome checks over interaction checks
+        keywords: [outcome, state, implementation detail]
+    explanation: The terms come from Gerard Meszaros' xUnit Test Patterns.
+    references:
+      - title: Martin Fowler — Mocks aren't stubs
+        url: https://martinfowler.com/articles/mocksArentStubs.html
+
+  - id: testing-004
+    type: true_false
+    difficulty: 2
+    prompt: True or false — 100% line coverage means the code has no bugs that tests could catch.
+    writtenPrompt: What does code coverage tell you, and what doesn't it tell you?
+    answer: false
+    modelAnswer: |
+      False. Coverage shows which lines ran, not whether the tests checked the right thing. A
+      test without assertions gets full coverage. Missing branches, edge cases and wrong
+      requirements aren't measured. Coverage is good at finding untested code; as a target it
+      invites useless tests. Mutation testing measures whether tests actually catch changes.
+    rubric:
+      - point: Coverage measures execution, not checking
+        keywords: [executed, ran, assert, not checked]
+      - point: Edge cases / branches / requirements can still be wrong
+        keywords: [edge, branch, requirement]
+      - point: Mutation testing / don't make it the target
+        keywords: [mutation, target, goodhart]
+    explanation: Use coverage to find gaps, not as a score.
+    references:
+      - title: Martin Fowler — Test coverage
+        url: https://martinfowler.com/bliki/TestCoverage.html
+
+  - id: testing-005
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This test passes on most days and fails on some. Which line makes it flaky?
+    writtenPrompt: Why do tests that use the current date fail intermittently, and how do you fix them?
+    code:
+      language: python
+      source: |
+        def test_trial_ends_in_30_days():
+            user = create_user(plan="trial")
+            expected = date.today() + timedelta(days=30)
+            assert user.trial_ends == expected
+    bugLines: [3]
+    fix:
+      options:
+        - { text: 'Inject a clock (or freeze time) so both use the same "now"', correct: true }
+        - { text: 'Retry the test up to three times when it fails' }
+        - { text: 'Compare the dates as strings instead of date objects' }
+        - { text: 'Run the test only during working hours' }
+    modelAnswer: |
+      `create_user` and line 3 each read the clock. Around midnight (or across time zones) they
+      see different days and the assertion fails. Pass a clock into the code, or freeze time in
+      the test (freezegun, fake timers), so the expected value comes from the same instant.
+    rubric:
+      - point: Two separate reads of the real clock
+        keywords: [clock, today, now, midnight]
+      - point: Inject a clock / freeze time
+        keywords: [inject, freeze, fake time, freezegun]
+    explanation: Time, randomness, ordering and the network are the usual sources of flakiness.
+    references:
+      - title: Google Testing Blog — Flaky tests at Google
+        url: https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html
+
+  - id: testing-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A function validates ages between 18 and 65 inclusive. Using **boundary value analysis**,
+      which inputs are the most valuable to test?
+    writtenPrompt: What is boundary value analysis? Apply it to an input valid from 18 to 65 inclusive.
+    options:
+      - { text: '17, 18, 65 and 66', correct: true }
+      - { text: '20, 30, 40 and 50' }
+      - { text: '0, 100, 1000 and 10000' }
+      - { text: '18 only, since it is the minimum' }
+    modelAnswer: |
+      Bugs cluster at edges (`>` vs `>=`), so test just outside and just inside each boundary:
+      17 and 18, 65 and 66. Add one value from inside the range and invalid types (negative,
+      null, non-numeric) as separate equivalence classes.
+    rubric:
+      - point: Values on and either side of each boundary
+        keywords: [17, 18, 65, 66, boundary, edge]
+      - point: Off-by-one errors live at edges
+        keywords: [off-by-one, off by one, '>=']
+      - point: Equivalence classes for the rest
+        keywords: [equivalence, class, invalid]
+    explanation: Boundary values plus equivalence partitioning cover most cases with few tests.
+    references:
+      - title: Wikipedia — Boundary-value analysis
+        url: https://en.wikipedia.org/wiki/Boundary-value_analysis
+
+  - id: testing-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices make an **integration test** with a database reliable? Select all that apply.
+    writtenPrompt: How do you write reliable integration tests against a real database?
+    options:
+      - { text: 'Start a throwaway database per run, e.g. with Testcontainers', correct: true }
+      - { text: 'Each test creates the data it needs, or runs in a rolled-back transaction', correct: true }
+      - { text: 'Run the same migrations the application uses in production', correct: true }
+      - { text: 'Share one long-lived staging database between all developers' }
+      - { text: 'Order tests so each one uses data left behind by the previous test' }
+    modelAnswer: |
+      Use a real engine of the same version, started fresh (Testcontainers or a CI service),
+      apply the real migrations, and isolate tests: each builds its own data or runs inside a
+      transaction that is rolled back. Shared databases and order-dependent tests make failures
+      depend on who ran what before.
+    rubric:
+      - point: Fresh, real database of the same engine/version
+        keywords: [testcontainers, container, fresh, same version]
+      - point: Tests isolated (own data / rollback)
+        keywords: [isolat, rollback, own data]
+      - point: Same migrations as production
+        keywords: [migration]
+    explanation: An in-memory substitute like H2 or SQLite hides dialect differences.
+    references:
+      - title: Testcontainers
+        url: https://testcontainers.com/
+
+  - id: testing-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      What is **property-based testing**? Give an example of a property you would test for a
+      function that serialises and parses JSON.
+    modelAnswer: |
+      Instead of hand-picking examples, you state a property that must hold for all inputs and a
+      library (Hypothesis, fast-check, QuickCheck) generates hundreds of random inputs, then
+      shrinks a failing one to the smallest counterexample. For JSON: round-trip,
+      `parse(serialise(x)) == x` for any generated value; also that serialising never throws for
+      valid values and the output is valid UTF-8. It finds edge cases people don't think of
+      (empty strings, unicode, huge numbers, NaN).
+    rubric:
+      - point: State properties over all inputs; generated inputs
+        keywords: [property, generat, random, all inputs]
+      - point: Shrinking to a minimal counterexample
+        keywords: [shrink, minimal, counterexample]
+      - point: Round-trip example
+        keywords: [round-trip, round trip, parse(serialise]
+    explanation: Round-trip, invariants and "compare against a simple reference" are the common properties.
+    references:
+      - title: Hypothesis — Documentation
+        url: https://hypothesis.readthedocs.io/en/latest/
+
+  - id: testing-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Team A's service calls Team B's API. Their end-to-end tests are slow and keep breaking when
+      B deploys. What tests the agreement between them without a shared environment?
+    writtenPrompt: What is consumer-driven contract testing and what problem does it solve?
+    options:
+      - { text: 'Consumer-driven contract tests, e.g. with Pact', correct: true }
+      - { text: 'More end-to-end tests that run on every commit of both teams' }
+      - { text: 'Snapshot tests of B’s HTML pages taken once a day' }
+      - { text: 'Load tests that run against B’s production API at night' }
+    modelAnswer: |
+      The consumer's tests record the requests it makes and the responses it relies on as a
+      contract. The provider's CI replays the contract against its real implementation, so B
+      learns it would break A before deploying. Each side tests in isolation and fast; a broker
+      tracks which versions are compatible ("can I deploy?").
+    rubric:
+      - point: Consumer records expectations as a contract
+        keywords: [consumer, contract, expectation]
+      - point: Provider verifies the contract in its own CI
+        keywords: [provider, verif, ci]
+      - point: Avoids shared environments; can-i-deploy
+        keywords: [shared environment, isolation, can-i-deploy, broker]
+    explanation: Contract tests check the interface; they don't replace a few smoke tests in a real environment.
+    references:
+      - title: Pact — Documentation
+        url: https://docs.pact.io/
+
+  - id: testing-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      A legacy service has no tests and you need to change its pricing logic safely. How do you
+      get it under test before refactoring?
+    modelAnswer: |
+      Write characterisation (golden master) tests first: record what the code does today for a
+      wide range of real inputs, including production samples, and assert the outputs stay the
+      same, bugs included. Find seams where you can substitute dependencies (constructor
+      parameters, wrapped static calls) to isolate the pricing logic. Then refactor in small
+      steps with the tests green, and only afterwards change behaviour, updating the expected
+      outputs deliberately. Shadow-run old and new code on live traffic if the risk is high.
+    rubric:
+      - point: Characterisation / golden master tests of current behaviour
+        keywords: [characteri, golden master, snapshot, current behaviour, approval]
+      - point: Find seams to break dependencies
+        keywords: [seam, dependenc, inject, isolate]
+      - point: Small refactoring steps, then deliberate behaviour change
+        keywords: [small step, refactor, deliberate]
+      - point: Shadow / compare on real traffic
+        keywords: [shadow, compare, real traffic, production]
+    explanation: Michael Feathers defines legacy code as "code without tests".
+    references:
+      - title: Wikipedia — Characterization test
+        url: https://en.wikipedia.org/wiki/Characterization_test

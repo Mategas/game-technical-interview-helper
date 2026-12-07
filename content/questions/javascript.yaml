@@ -1,0 +1,294 @@
+topic: javascript
+questions:
+  - id: javascript-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      What does this print?
+
+      ```js
+      console.log(1);
+      setTimeout(() => console.log(2), 0);
+      Promise.resolve().then(() => console.log(3));
+      console.log(4);
+      ```
+    writtenPrompt: Explain the event loop, microtasks and macrotasks in JavaScript.
+    options:
+      - { text: '1 4 3 2', correct: true }
+      - { text: '1 2 3 4' }
+      - { text: '1 4 2 3' }
+      - { text: '1 3 4 2' }
+    modelAnswer: |
+      Synchronous code runs first (1, 4). Then the microtask queue drains (promise callbacks:
+      3) before the next macrotask (timers: 2). A `setTimeout` of 0 still waits for the current
+      script and all microtasks.
+    rubric:
+      - point: Synchronous code first
+        keywords: [synchronous, call stack, first]
+      - point: Microtasks (promises) before macrotasks (timers)
+        keywords: [microtask, macrotask, promise, timer]
+    explanation: Infinite microtask loops can starve rendering and timers.
+    references:
+      - title: MDN — The event loop
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model
+
+  - id: javascript-002
+    type: single_choice
+    difficulty: 1
+    prompt: What is the difference between `==` and `===` in JavaScript?
+    writtenPrompt: Explain == versus === and when type coercion happens.
+    options:
+      - { text: '=== compares without type coercion; == converts types first', correct: true }
+      - { text: '=== compares object contents deeply; == compares references' }
+      - { text: 'They are identical, and === is only kept for older browsers' }
+      - { text: '== is strict about types and === is the loose comparison form' }
+    modelAnswer: |
+      `===` is strict: different types are never equal. `==` applies coercion rules, giving
+      surprises like `0 == ''` and `null == undefined` being true. Use `===` by default; the
+      one common exception is `x == null` to check for both null and undefined. Neither
+      compares objects deeply.
+    rubric:
+      - point: Strict vs coercing comparison
+        keywords: [coercion, strict, type]
+      - point: Examples of surprises
+        keywords: ['null', undefined, '0 ==']
+      - point: Neither does deep comparison
+        keywords: [reference, deep]
+    explanation: Linters (eqeqeq) enforce === in most codebases.
+    references:
+      - title: MDN — Equality comparisons and sameness
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Equality_comparisons_and_sameness
+
+  - id: javascript-003
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This prints `3 3 3` instead of `0 1 2`. Which line causes it?
+    writtenPrompt: Why do closures in a loop with var all see the same value, and how does let fix it?
+    code:
+      language: js
+      source: |
+        for (var i = 0; i < 3; i++) {
+          setTimeout(() => console.log(i), 0);
+        }
+    bugLines: [1]
+    fix:
+      options:
+        - { text: 'Use let instead of var in the for loop', correct: true }
+        - { text: 'Use a timeout of 1 instead of 0' }
+        - { text: 'Use console.info instead of console.log' }
+        - { text: 'Move the setTimeout outside of the loop' }
+    modelAnswer: |
+      `var` is function-scoped, so all three closures capture the same `i`, which is 3 when the
+      callbacks run. `let` creates a new binding per iteration, so each closure captures its
+      own value.
+    rubric:
+      - point: var is function-scoped; one shared binding
+        keywords: [var, function-scoped, shared, same variable]
+      - point: let creates a binding per iteration
+        keywords: [let, block, per iteration]
+    explanation: A classic closure question that tests scope, not timers.
+    references:
+      - title: MDN — Closures
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures
+
+  - id: javascript-004
+    type: matching
+    difficulty: 2
+    prompt: Match each Promise combinator to its behaviour.
+    writtenPrompt: Explain Promise.all, Promise.allSettled, Promise.race and Promise.any.
+    pairs:
+      - { left: Promise.all, right: Resolves when all resolve; rejects on the first rejection }
+      - { left: Promise.allSettled, right: Waits for all and reports each outcome }
+      - { left: Promise.race, right: Settles as soon as any one settles }
+      - { left: Promise.any, right: Resolves with the first success; rejects if all fail }
+    modelAnswer: |
+      Use `all` when every result is needed, `allSettled` when partial failure is acceptable,
+      `race` for timeouts, and `any` for redundant sources (first healthy mirror). None of them
+      cancel the other promises; use AbortController for that.
+    rubric:
+      - point: all vs allSettled
+        keywords: [all, allsettled, partial]
+      - point: race vs any
+        keywords: [race, any, first]
+      - point: No cancellation; AbortController
+        keywords: [cancel, abortcontroller]
+    explanation: Promise.race with a timer is a common timeout idiom.
+    references:
+      - title: MDN — Promise
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise
+
+  - id: javascript-005
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: inside a regular `function`, `this` depends on how the function is called,
+      while an arrow function takes `this` from the surrounding scope.
+    writtenPrompt: How does `this` work in JavaScript functions and arrow functions?
+    answer: true
+    modelAnswer: |
+      True. For regular functions `this` is set at call time: the object before the dot, the
+      first argument to `call`/`apply`/`bind`, a new object with `new`, or undefined in strict
+      mode for a plain call. Arrow functions have no own `this`; they use the enclosing one,
+      which is why they're handy for callbacks in classes.
+    rubric:
+      - point: Regular functions bind this at call time
+        keywords: [call time, how it is called, dot, bind, call]
+      - point: Arrow functions use lexical this
+        keywords: [arrow, lexical, enclosing]
+    explanation: Passing `obj.method` as a callback loses its `this`.
+    references:
+      - title: MDN — this
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/this
+
+  - id: javascript-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An `async` function loops over 50 IDs and does `await fetch(url)` inside a `for` loop. It's
+      slow. What is the best improvement if the API allows parallel requests?
+    writtenPrompt: How do you run many async operations concurrently in JavaScript, with a limit?
+    options:
+      - { text: 'Start the requests together with Promise.all, with a concurrency limit', correct: true }
+      - { text: 'Replace await with .then() inside the loop, which runs things in parallel' }
+      - { text: 'Use forEach with an async callback and await the forEach call at the end' }
+      - { text: 'Wrap the whole loop in a setTimeout so that it runs in the background' }
+    modelAnswer: |
+      Sequential awaits wait for each request before starting the next. Map IDs to promises and
+      await `Promise.all`, limiting concurrency (p-limit or batches) to avoid overwhelming the
+      server. `forEach` ignores returned promises, so awaiting it doesn't wait for anything.
+    rubric:
+      - point: Sequential awaits serialise requests
+        keywords: [sequential, one at a time, serial]
+      - point: Promise.all for concurrency
+        keywords: [promise.all, concurrent, parallel]
+      - point: Limit concurrency; forEach pitfall
+        keywords: [limit, p-limit, batch, foreach]
+    explanation: forEach with async callbacks is a frequent interview trap.
+    references:
+      - title: MDN — Using promises
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises
+
+  - id: javascript-007
+    type: multi_choice
+    difficulty: 3
+    prompt: Which of these values are **falsy** in JavaScript? Select all that apply.
+    writtenPrompt: What values are falsy in JavaScript, and why does it matter for default values?
+    options:
+      - { text: '0', correct: true }
+      - { text: "''", correct: true }
+      - { text: 'NaN', correct: true }
+      - { text: 'null', correct: true }
+      - { text: '[]' }
+      - { text: "'false'" }
+    modelAnswer: |
+      Falsy values: `false`, `0`, `-0`, `0n`, `''`, `null`, `undefined`, `NaN`. Empty arrays and
+      objects and the string `'false'` are truthy. So `count || 10` wrongly replaces a real 0;
+      use `count ?? 10`, which only falls back for null or undefined.
+    rubric:
+      - point: Lists falsy values
+        keywords: ['0', empty string, nan, 'null', undefined]
+      - point: Empty arrays/objects are truthy
+        keywords: [array, object, truthy]
+      - point: Use ?? for defaults
+        keywords: ['??', nullish]
+    explanation: '`??` and `?.` removed a whole class of bugs.'
+    references:
+      - title: MDN — Falsy
+        url: https://developer.mozilla.org/en-US/docs/Glossary/Falsy
+
+  - id: javascript-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A single-page app's memory keeps growing as users navigate between pages. Which is a
+      common cause?
+    writtenPrompt: What causes memory leaks in front-end JavaScript apps, and how do you find them?
+    options:
+      - { text: 'Event listeners or timers that are never removed', correct: true }
+      - { text: 'Using const instead of let for local variables' }
+      - { text: 'Too many CSS classes on elements across the app' }
+      - { text: 'Calling functions that return very large numbers' }
+    modelAnswer: |
+      Listeners on window/document, intervals, subscriptions and observers that are never cleaned
+      up keep closures, and through them detached DOM trees and data, alive. Global caches that
+      only grow do the same. Find them with heap snapshots in DevTools (compare before and after
+      navigating, look for detached nodes). Clean up in component unmount / effect cleanup, or
+      use AbortController signals for listeners.
+    rubric:
+      - point: Uncleaned listeners/timers/subscriptions
+        keywords: [listener, timer, interval, subscription, cleanup]
+      - point: Closures retain detached DOM / data
+        keywords: [closure, detached, retain]
+      - point: Heap snapshots to find them
+        keywords: [heap snapshot, devtools, memory]
+    explanation: "React's useEffect cleanup exists for this reason."
+    references:
+      - title: Chrome DevTools — Fix memory problems
+        url: https://developer.chrome.com/docs/devtools/memory-problems
+
+  - id: javascript-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain how **prototypal inheritance** works in JavaScript and how `class` syntax relates
+      to it.
+    modelAnswer: |
+      Every object has an internal link to a prototype object. Property lookup walks the
+      prototype chain until it finds the property or reaches null. Functions have a
+      `prototype` property that becomes the prototype of objects created with `new`. `class` is
+      syntax over this: methods go on `Class.prototype`, `extends` links prototypes (and the
+      constructors), and `super` calls the parent. Methods are shared through the prototype,
+      not copied per instance; own properties shadow prototype ones.
+    rubric:
+      - point: Prototype chain lookup
+        keywords: [prototype chain, lookup, walk]
+      - point: Constructor functions and new
+        keywords: [new, constructor, .prototype]
+      - point: class is syntax over prototypes; extends/super
+        keywords: [class, syntactic, extends, super]
+      - point: Shared methods; shadowing
+        keywords: [shared, shadow, own property]
+    explanation: Object.create(proto) makes the link explicit.
+    references:
+      - title: MDN — Inheritance and the prototype chain
+        url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Inheritance_and_the_prototype_chain
+
+  - id: javascript-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Implement `debounce(fn, wait)` from scratch, and explain how it differs from throttle and
+      where each is used.
+    code:
+      language: js
+      source: |
+        function debounce(fn, wait) {
+          // your implementation
+        }
+    modelAnswer: |
+      ```js
+      function debounce(fn, wait) {
+        let timer;
+        return function (...args) {
+          clearTimeout(timer);
+          timer = setTimeout(() => fn.apply(this, args), wait);
+        };
+      }
+      ```
+      Each call resets the timer, so `fn` runs once the calls have stopped for `wait` ms
+      (search-as-you-type, resize handlers). Keep `this` and arguments, and consider leading
+      calls, `cancel` and `flush`. Throttle runs `fn` at most once per interval during
+      continuous activity (scroll position, rate-limited saves).
+    rubric:
+      - point: Clear and reset timer on each call
+        keywords: [cleartimeout, reset, settimeout]
+      - point: Preserve this and arguments
+        keywords: [this, apply, args, arguments]
+      - point: Debounce vs throttle with use cases
+        keywords: [throttle, at most once, search, scroll, resize]
+      - point: Extras (leading, cancel, flush)
+        keywords: [leading, cancel, flush]
+    explanation: A favourite live-coding question for front-end roles.
+    references:
+      - title: MDN — setTimeout
+        url: https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout

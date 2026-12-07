@@ -1,0 +1,271 @@
+topic: people-management
+questions:
+  - id: people-management-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is the main purpose of a regular one-on-one with a direct report?
+    writtenPrompt: What are one-on-ones for, and how do you run them well?
+    options:
+      - { text: 'Time for their concerns, growth and feedback', correct: true }
+      - { text: 'A detailed status update on every task they are currently working on' }
+      - { text: 'A meeting to tell them what to work on for the following two weeks' }
+      - { text: 'A formal review of their performance for the human resources team' }
+    modelAnswer: |
+      One-on-ones are the report's meeting: their agenda first, covering blockers, wellbeing,
+      career growth, feedback both ways and context they need. Status belongs in tools or
+      standups. Hold them consistently, take notes, and follow up on commitments.
+    rubric:
+      - point: Their meeting, their agenda
+        keywords: [their agenda, their meeting, concern]
+      - point: Growth, feedback, wellbeing
+        keywords: [growth, career, feedback, wellbeing]
+      - point: Not status; consistency and follow-up
+        keywords: [status, consistent, follow up, regular]
+    explanation: Cancelling one-on-ones signals that the person isn't a priority.
+    references:
+      - title: Lara Hogan — Questions for our first 1:1
+        url: https://larahogan.me/blog/first-one-on-one-questions/
+
+  - id: people-management-002
+    type: ordering
+    difficulty: 2
+    prompt: Order the parts of the SBI feedback model.
+    writtenPrompt: How do you give effective feedback? Describe a model you use.
+    items:
+      - Situation (when and where it happened)
+      - Behaviour (what the person actually did)
+      - Impact (the effect it had)
+    modelAnswer: |
+      SBI keeps feedback specific and factual: "In Tuesday's design review (situation), you
+      interrupted Ana twice (behaviour), and she stopped sharing ideas (impact)." Then ask for
+      their view and agree next steps. Give it soon, in private for critical feedback, and give
+      positive feedback just as specifically.
+    rubric:
+      - point: Situation, behaviour, impact
+        keywords: [situation, behaviour, behavior, impact]
+      - point: Specific and timely
+        keywords: [specific, timely, soon]
+      - point: Two-way conversation; positive feedback too
+        keywords: [ask, conversation, positive]
+    explanation: '"You''re not a team player" is a judgement; SBI describes observable facts.'
+    references:
+      - title: Center for Creative Leadership — SBI feedback model
+        url: https://www.ccl.org/articles/leading-effectively-articles/closing-the-gap-between-intent-vs-impact-sbii/
+
+  - id: people-management-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: a strong individual contributor's performance problems should first be
+      raised in their annual review, so there's a formal record.
+    writtenPrompt: When and how should a manager raise performance concerns?
+    answer: false
+    modelAnswer: |
+      False. Feedback should come early and continuously; nothing in a review should be a
+      surprise. Raise concerns as soon as you see a pattern, with examples and clear
+      expectations, check for causes (unclear goals, personal issues, wrong role), agree on
+      support and a timeline, and document as you go.
+    rubric:
+      - point: Early, no surprises
+        keywords: [early, surprise, continuous]
+      - point: Examples and clear expectations
+        keywords: [example, expectation, clear]
+      - point: Explore causes, support, document
+        keywords: [cause, support, document]
+    explanation: Late feedback denies people the chance to improve.
+    references:
+      - title: Kim Scott — Radical candor
+        url: https://www.radicalcandor.com/
+
+  - id: people-management-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A senior engineer on your team seems disengaged lately: quieter in meetings and shipping
+      less. What should you do first?
+    writtenPrompt: How do you approach an engineer who seems disengaged?
+    options:
+      - { text: 'Ask privately and openly how they are doing', correct: true }
+      - { text: 'Start a formal performance improvement plan for them this week' }
+      - { text: 'Assign them twice as much work so they feel more engaged again' }
+      - { text: 'Ask their teammates whether they have noticed anything strange' }
+    modelAnswer: |
+      Start with curiosity, not conclusions: in a one-on-one, share what you've noticed and ask
+      how they're doing. Causes range from boredom or lack of growth to burnout, team conflict or
+      personal matters. Listen, then work together on changes (new challenges, workload,
+      support), and follow up.
+    rubric:
+      - point: Private, curious conversation
+        keywords: [private, ask, curious, one-on-one]
+      - point: Explore causes
+        keywords: [cause, burnout, growth, personal]
+      - point: Act together and follow up
+        keywords: [together, follow up, support]
+    explanation: Most disengagement has a cause the manager can help with.
+    references:
+      - title: Manager Tools — One-on-ones
+        url: https://www.manager-tools.com/map-universe/basics
+
+  - id: people-management-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices make hiring interviews fairer and more predictive? Select all that apply.
+    writtenPrompt: How do you design a fair and effective hiring process for engineers?
+    options:
+      - { text: 'Structured interviews with defined criteria', correct: true }
+      - { text: 'Interviewers score independently before discussing', correct: true }
+      - { text: 'Work-sample exercises close to the real job', correct: true }
+      - { text: 'Hiring for "culture fit" based on gut feeling' }
+      - { text: 'Brain-teaser puzzles unrelated to the work' }
+    modelAnswer: |
+      Define the role's competencies first; give each interviewer a focus area with rubrics;
+      ask every candidate the same core questions; use realistic work samples; collect written
+      scores before the debrief to avoid anchoring; train interviewers; track pipeline metrics
+      for bias. Look for culture add rather than fit.
+    rubric:
+      - point: Structured, rubric-based
+        keywords: [structured, rubric, criteria, competenc]
+      - point: Independent scoring before debrief
+        keywords: [independent, before, anchor, debrief]
+      - point: Work samples; bias awareness
+        keywords: [work sample, realistic, bias, culture add]
+    explanation: Research shows unstructured interviews predict performance poorly.
+    references:
+      - title: Google re:Work — Use structured interviewing
+        url: https://rework.withgoogle.com/guides/hiring-use-structured-interviewing/steps/introduction/
+
+  - id: people-management-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Two engineers on your team keep clashing in code reviews, and the team is tense. What is
+      the best approach?
+    writtenPrompt: How do you handle conflict between two team members?
+    options:
+      - { text: 'Hear each privately, then facilitate a conversation', correct: true }
+      - { text: 'Ignore it, because adults should be able to sort out problems alone' }
+      - { text: 'Move one of the engineers to a different team straight away to fix it' }
+      - { text: 'Announce new code review rules to the whole team without discussion' }
+    modelAnswer: |
+      Talk to each separately to understand their views and interests, then bring them together
+      to focus on the shared goal and agree on working norms (review etiquette, decision rules).
+      Address any behaviour that's unacceptable directly. Team-wide norms can help if the issue
+      is broader. Follow up.
+    rubric:
+      - point: Understand each side privately
+        keywords: [separate, private, each, understand]
+      - point: Facilitate toward shared goals and norms
+        keywords: [facilitat, together, norm, shared goal]
+      - point: Address behaviour; follow up
+        keywords: [behaviour, behavior, follow up]
+    explanation: Unaddressed conflict spreads to the rest of the team.
+    references:
+      - title: Wikipedia — Conflict management
+        url: https://en.wikipedia.org/wiki/Conflict_management
+
+  - id: people-management-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Google's Project Aristotle found that psychological ____ was the most important factor in
+      effective teams.
+    accepted: [safety]
+    modelAnswer: |
+      Psychological safety: people feel able to take risks, admit mistakes and disagree without
+      fear. Managers build it by admitting their own mistakes, inviting dissent, responding to
+      bad news with curiosity, and running blameless postmortems.
+    rubric:
+      - point: Psychological safety
+        keywords: [safety]
+      - point: How managers build it
+        keywords: [mistake, dissent, blameless, curiosity]
+    explanation: Amy Edmondson's research underpins the concept.
+    references:
+      - title: Google re:Work — Guide to understanding team effectiveness
+        url: https://rework.withgoogle.com/guides/understanding-team-effectiveness/steps/introduction/
+
+  - id: people-management-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Your strongest engineer wants to become a manager, but you think they'd make a bigger
+      impact as a staff engineer. What do you do?
+    writtenPrompt: How do you support an engineer deciding between management and the staff/principal track?
+    options:
+      - { text: 'Explore their motives; let them try both safely', correct: true }
+      - { text: 'Tell them firmly that management is not a good fit for them at all' }
+      - { text: 'Promote them to manager immediately so they do not leave the company' }
+      - { text: 'Delay the conversation until the next annual review cycle comes up' }
+    modelAnswer: |
+      Understand why they want it (impact, growth, recognition, helping people) and share your
+      honest view. Describe both tracks realistically. Offer low-risk ways to test it: leading a
+      project, mentoring, a tech lead role, or a trial period with a clear path back. Support
+      their decision.
+    rubric:
+      - point: Explore motivations
+        keywords: [why, motivation, motive]
+      - point: Honest view; realistic description
+        keywords: [honest, realistic, both tracks]
+      - point: Low-risk experiments; path back
+        keywords: [trial, mentor, tech lead, path back, experiment]
+    explanation: The pendulum between IC and manager roles is healthy.
+    references:
+      - title: Charity Majors — The engineer/manager pendulum
+        url: https://charity.wtf/2017/05/11/the-engineer-manager-pendulum/
+
+  - id: people-management-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      An engineer has underperformed for three months despite feedback. Walk through how you
+      handle it fairly.
+    modelAnswer: |
+      Check the basics: were expectations clear and documented, did they get specific feedback
+      and the support and context they needed, are there personal or health factors? Have a
+      direct conversation stating the gap with examples and the consequences if it continues.
+      Agree a written plan with measurable goals, support (mentoring, training, adjusted scope)
+      and a timeline, with regular check-ins. Involve HR for process and fairness. If they
+      improve, recognise it; if not, move to a role change or exit, handled respectfully.
+      Throughout, protect the team from the impact and keep things confidential.
+    rubric:
+      - point: Check expectations, support, context
+        keywords: [expectation, support, context, personal]
+      - point: Direct conversation with examples
+        keywords: [direct, example, gap]
+      - point: Written plan with goals, timeline, check-ins
+        keywords: [plan, measurable, timeline, check-in, pip]
+      - point: HR, outcomes handled respectfully
+        keywords: [hr, exit, role change, respect, confidential]
+    explanation: Avoiding the problem is unfair to both the person and the team.
+    references:
+      - title: Camille Fournier — The manager's path
+        url: https://www.oreilly.com/library/view/the-managers-path/9781491973882/
+
+  - id: people-management-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You've just become manager of a team with low morale after two senior people quit and a
+      reorganisation. What do you do in your first 90 days?
+    modelAnswer: |
+      Listen first: one-on-ones with everyone to understand history, frustrations and what's
+      working; talk to stakeholders about expectations. Don't promise big changes immediately.
+      Find quick, visible wins that remove pain (blockers, toil, unclear ownership). Clarify
+      purpose, priorities and roles after the reorg; reduce work in progress. Address
+      knowledge gaps left by departures (documentation, pairing, hiring plan). Be transparent
+      about what you know, recognise good work, and build trust by following through on small
+      commitments. Measure progress (engagement, attrition risk, delivery) and adjust; look
+      after your own support network too.
+    rubric:
+      - point: Listen first (1:1s, stakeholders)
+        keywords: [listen, one-on-one, stakeholder]
+      - point: Quick wins removing pain
+        keywords: [quick win, blocker, toil]
+      - point: Clarity on purpose, priorities, roles; knowledge gaps
+        keywords: [purpose, priorit, role, knowledge, hiring]
+      - point: Trust through transparency and follow-through
+        keywords: [trust, transparen, follow-through, recogni]
+    explanation: Trust is built by keeping small promises consistently.
+    references:
+      - title: Michael Watkins — The first 90 days
+        url: https://hbr.org/books/watkins

@@ -1,0 +1,264 @@
+topic: caching
+questions:
+  - id: caching-001
+    type: matching
+    difficulty: 1
+    prompt: Match each caching pattern to how it works.
+    writtenPrompt: Explain cache-aside, read-through, write-through and write-behind caching.
+    pairs:
+      - { left: Cache-aside, right: The app checks the cache and loads from the DB on a miss }
+      - { left: Read-through, right: The cache itself loads from the DB on a miss }
+      - { left: Write-through, right: Writes go to the cache and the DB together }
+      - { left: Write-behind, right: Writes go to the cache and reach the DB later }
+    modelAnswer: |
+      Cache-aside (lazy loading) is the most common: simple, only caches what's read, but the
+      first read misses and data can go stale. Write-through keeps the cache fresh at the cost of
+      write latency. Write-behind is fast but can lose data if the cache fails before flushing.
+    rubric:
+      - point: Cache-aside and read-through on misses
+        keywords: [cache-aside, lazy, miss, read-through]
+      - point: Write-through vs write-behind
+        keywords: [write-through, write-behind, write-back]
+      - point: Trade-offs (staleness, latency, data loss)
+        keywords: [stale, latency, loss]
+    explanation: Most interview designs use cache-aside with TTLs.
+    references:
+      - title: AWS — Caching strategies (ElastiCache)
+        url: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html
+
+  - id: caching-002
+    type: single_choice
+    difficulty: 1
+    prompt: What does a **TTL** on a cache entry do?
+    writtenPrompt: What is a cache TTL and how do you choose one?
+    options:
+      - { text: 'Expires the entry so it gets reloaded', correct: true }
+      - { text: 'Limits how many clients can read the entry at once' }
+      - { text: 'Encrypts the entry while it is stored in memory' }
+      - { text: 'Copies the entry to every region automatically' }
+    modelAnswer: |
+      Time to live bounds staleness: after it, the next read misses and reloads. Choose it from
+      how stale the data may be (seconds for prices, hours for a product description) and the
+      load the backend can take on misses. Add jitter so many keys don't expire together.
+    rubric:
+      - point: Expiry after a time bounds staleness
+        keywords: [expire, stale, time]
+      - point: Choose by tolerance and backend load
+        keywords: [tolerance, load, how stale]
+      - point: Jitter
+        keywords: [jitter, random]
+    explanation: TTLs are a safety net even when you also invalidate explicitly.
+    references:
+      - title: Redis — EXPIRE
+        url: https://redis.io/docs/latest/commands/expire/
+
+  - id: caching-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A popular cache key expires and 5,000 requests hit the database at the same moment, which
+      falls over. What is this called and how do you prevent it?
+    writtenPrompt: What is a cache stampede and how do you prevent it?
+    options:
+      - { text: 'A stampede; let one request rebuild, others wait', correct: true }
+      - { text: 'Cache poisoning; you prevent it by encrypting all of the keys in Redis' }
+      - { text: 'A memory leak; you prevent it by giving the cache servers far more RAM' }
+      - { text: 'Thrashing; you prevent it by lowering the TTL of the key to one second' }
+    modelAnswer: |
+      A cache stampede (thundering herd). Use request coalescing or a lock so only one request
+      recomputes the value; serve the stale value while it refreshes (stale-while-revalidate);
+      refresh early probabilistically before expiry; add TTL jitter.
+    rubric:
+      - point: Names stampede / thundering herd
+        keywords: [stampede, thundering herd, dogpile]
+      - point: Single rebuild (lock, coalescing)
+        keywords: [lock, coalesc, single flight, one request]
+      - point: Serve stale / early refresh / jitter
+        keywords: [stale-while-revalidate, stale, early, jitter]
+    explanation: Go's singleflight package is the classic implementation of coalescing.
+    references:
+      - title: Wikipedia — Cache stampede
+        url: https://en.wikipedia.org/wiki/Cache_stampede
+
+  - id: caching-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: `Cache-Control: no-cache` tells browsers and CDNs not to store the response.
+    writtenPrompt: What do the Cache-Control directives no-cache, no-store, max-age and private mean?
+    answer: false
+    modelAnswer: |
+      False. `no-cache` allows storing but requires revalidation with the server (ETag or
+      Last-Modified, answered with 304) before each reuse. `no-store` forbids storing. `max-age`
+      sets freshness lifetime, `s-maxage` for shared caches, and `private` keeps it out of CDNs
+      (per-user content).
+    rubric:
+      - point: no-cache = store but revalidate
+        keywords: [revalidat, no-cache]
+      - point: no-store forbids storing
+        keywords: [no-store]
+      - point: max-age, private, ETag/304
+        keywords: [max-age, private, etag, 304]
+    explanation: The names are famously misleading.
+    references:
+      - title: MDN — Cache-Control
+        url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control
+
+  - id: caching-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Users update their profile; the service writes to the database and then deletes the cache
+      key. Occasionally the cache holds the old value for hours. What race can cause this?
+    writtenPrompt: Describe a race that leaves stale data in a cache-aside cache, and how to limit it.
+    options:
+      - { text: 'A reader caches the old row after the delete', correct: true }
+      - { text: 'Redis lost the delete command because it was sent over UDP' }
+      - { text: 'The database committed the write twice and both copies are old' }
+      - { text: 'The TTL was too long, which is the only possible cause here' }
+    modelAnswer: |
+      Reader misses and reads the old value from the DB; writer updates the DB and deletes the
+      key; reader then writes its old value into the cache. Mitigations: short TTLs as a
+      backstop, delayed second delete, versioned values (only write if newer), or updating
+      the cache from the DB's change stream (CDC) rather than from application code.
+    rubric:
+      - point: Interleaving of read-miss and delete
+        keywords: [race, interleav, old value, after the delete]
+      - point: TTL backstop / delayed double delete
+        keywords: [ttl, double delete, delay]
+      - point: Versioning or CDC-driven invalidation
+        keywords: [version, cdc, change stream]
+    explanation: '"There are only two hard things in computer science…"'
+    references:
+      - title: Facebook — Scaling Memcache at Facebook (leases)
+        url: https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala
+
+  - id: caching-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which responses are safe to cache at a **CDN** shared by all users? Select all that apply.
+    writtenPrompt: What can and can't be cached at a CDN, and how do you invalidate it?
+    options:
+      - { text: 'Versioned static assets like app.3f9a.js', correct: true }
+      - { text: 'Public product pages with a short max-age', correct: true }
+      - { text: 'Images keyed by a content hash in the URL', correct: true }
+      - { text: 'A logged-in user’s account page with their address' }
+      - { text: 'Responses that set a session cookie for the user' }
+    modelAnswer: |
+      Shared caches must only store responses identical for everyone. Content-hashed assets
+      can be cached for a year (immutable) because a new version gets a new URL. Public HTML or
+      API responses can use short TTLs, purges or surrogate keys for invalidation. Personalised
+      responses need `private` or `no-store`, and responses that vary by header need `Vary`.
+    rubric:
+      - point: Only content identical for all users
+        keywords: [identical, public, shared, everyone]
+      - point: Content-hashed URLs, immutable, long TTL
+        keywords: [hash, immutable, version, long]
+      - point: Personal data private; purge/surrogate keys; Vary
+        keywords: [private, purge, surrogate, vary]
+    explanation: Caching a page with a Set-Cookie header has leaked sessions in real incidents.
+    references:
+      - title: Cloudflare — What is caching?
+        url: https://www.cloudflare.com/learning/cdn/what-is-caching/
+
+  - id: caching-007
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      When a cache is full, a ____ (three-letter acronym) eviction policy removes the entry that
+      hasn't been read for the longest time.
+    accepted: [lru]
+    modelAnswer: |
+      LRU, least recently used. Alternatives: LFU (least frequently used, good for stable
+      popularity), FIFO, random, and adaptive schemes like Redis's approximated LRU/LFU or
+      W-TinyLFU in Caffeine.
+    rubric:
+      - point: LRU
+        keywords: [lru, least recently]
+      - point: Alternatives (LFU etc.)
+        keywords: [lfu, tinylfu, fifo]
+    explanation: One big scan can flush an LRU cache; LFU variants resist that.
+    references:
+      - title: Redis — Key eviction
+        url: https://redis.io/docs/latest/develop/reference/eviction/
+
+  - id: caching-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A cache in front of a product service has a 99% hit rate. What happens to database load if
+      the hit rate drops to 95%?
+    writtenPrompt: Why can a small drop in cache hit rate overload the backend?
+    options:
+      - { text: 'Database load rises 5×, from 1% of requests to 5%', correct: true }
+      - { text: 'It rises by about 4%, in line with the change in hit rate' }
+      - { text: 'Nothing changes, since 95% is still a very good hit rate' }
+      - { text: 'It falls, because fewer items are stored in the cache' }
+    modelAnswer: |
+      Backend load is proportional to the miss rate: 1% → 5% is five times the traffic.
+      Systems sized for the cached load fall over when a cache is cold (after a deploy or
+      failover) or a hot key moves. Warm caches before switching, keep capacity headroom or
+      rate-limit misses, and alert on hit-rate changes.
+    rubric:
+      - point: Load ∝ miss rate; 5×
+        keywords: [miss rate, 5x, five times, 5 times]
+      - point: Cold caches after deploys/failover
+        keywords: [cold, warm, failover, restart]
+      - point: Capacity planning / alert on hit rate
+        keywords: [capacity, headroom, alert, monitor]
+    explanation: Caches hide how much load the backend can really take.
+    references:
+      - title: AWS Builders' Library — Caching challenges and strategies
+        url: https://aws.amazon.com/builders-library/caching-challenges-and-strategies/
+
+  - id: caching-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      One key in your Redis cluster (a celebrity's profile) gets 500,000 reads a second and
+      saturates a single shard. How do you handle a **hot key**?
+    modelAnswer: |
+      Spread or absorb the reads. Add a small in-process cache (a few seconds TTL) on the app
+      servers so most reads never reach Redis. Replicate the key: store N copies with suffixes
+      (`profile:42#1..#8`) and read a random one, invalidating all on write. Use read replicas
+      for that shard. Detect hot keys (Redis `--hotkeys`, client-side sampling) so you can
+      apply this automatically. Requests for the same key can also be coalesced.
+    rubric:
+      - point: Local in-process cache
+        keywords: [local, in-process, near cache, l1]
+      - point: Replicate the key across shards
+        keywords: [copies, suffix, replicate, spread]
+      - point: Read replicas, coalescing, detection
+        keywords: [replica, coalesc, detect, hotkeys]
+    explanation: Hot keys are the cache equivalent of the celebrity problem in feeds.
+    references:
+      - title: AWS Builders' Library — Caching challenges and strategies
+        url: https://aws.amazon.com/builders-library/caching-challenges-and-strategies/
+
+  - id: caching-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Design the caching strategy for an e-commerce product page served globally: prices change
+      a few times a day, stock changes every second, and descriptions rarely change.
+    modelAnswer: |
+      Split by volatility. Static assets: CDN, content-hashed, cached for a year. Product
+      description and images: CDN with long TTL and purge by surrogate key on edit. Prices:
+      cached in a regional Redis and at the edge with short TTL or event-driven purge when
+      prices change; recheck at checkout. Stock: don't cache exact counts; show "in stock / low
+      stock" with a short TTL or fetch it client-side from a fast endpoint, and enforce at
+      reservation time. Personalised parts (cart, recommendations) are loaded separately so the
+      main page stays cacheable. Use stale-while-revalidate and stale-if-error for resilience.
+    rubric:
+      - point: Separate by volatility
+        keywords: [volatil, split, separate]
+      - point: CDN with long TTLs and purge for static/rare changes
+        keywords: [cdn, purge, surrogate, long ttl]
+      - point: Prices/stock short TTL or events; verify at checkout
+        keywords: [short ttl, event, checkout, reserv]
+      - point: Personalised parts outside the shared cache; stale-if-error
+        keywords: [personali, client-side, stale-if-error, stale-while]
+    explanation: Correctness at checkout matters more than freshness on the page.
+    references:
+      - title: Fastly — Surrogate keys
+        url: https://www.fastly.com/documentation/guides/full-site-delivery/purging/working-with-surrogate-keys/

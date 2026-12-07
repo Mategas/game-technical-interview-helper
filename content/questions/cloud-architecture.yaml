@@ -1,0 +1,273 @@
+topic: cloud-architecture
+questions:
+  - id: cloud-architecture-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Your web app runs on servers in a single availability zone. What is the simplest change to
+      survive a zone outage?
+    writtenPrompt: What are regions and availability zones, and how do you use them for resilience?
+    options:
+      - { text: 'Run across two or more zones behind a load balancer', correct: true }
+      - { text: 'Buy larger instances in the same zone to absorb the failures' }
+      - { text: 'Take a nightly backup and restore it by hand if the zone fails' }
+      - { text: 'Move everything to a single larger region with one zone in it' }
+    modelAnswer: |
+      Zones are isolated data centres within a region with low-latency links. Spreading
+      instances across zones behind a load balancer, with a multi-AZ database, survives a zone
+      failure with little cost. Multi-region protects against regional outages but is much
+      more complex.
+    rubric:
+      - point: Zones are isolated failure domains
+        keywords: [zone, isolat, failure domain]
+      - point: Spread instances and database across zones
+        keywords: [multi-az, spread, load balancer]
+      - point: Multi-region is costlier
+        keywords: [multi-region, region, complex]
+    explanation: Multi-AZ is the baseline for production in most clouds.
+    references:
+      - title: AWS — Regions and Availability Zones
+        url: https://aws.amazon.com/about-aws/global-infrastructure/regions_az/
+
+  - id: cloud-architecture-002
+    type: matching
+    difficulty: 1
+    prompt: Match each compute option to the workload it suits best.
+    writtenPrompt: Compare VMs, containers, serverless functions and managed platforms.
+    pairs:
+      - { left: Virtual machines, right: Full OS control or legacy software }
+      - { left: Managed containers / Kubernetes, right: Many long-running services with custom runtimes }
+      - { left: Serverless functions, right: Spiky event-driven work that scales to zero }
+      - { left: Platform as a service, right: A standard web app with minimal ops }
+    modelAnswer: |
+      Higher abstractions trade control for less operational work. Functions excel at events
+      and bursty traffic but have cold starts, time limits and per-request costs that grow at
+      steady high load. Containers on Kubernetes or managed services (Cloud Run, ECS/Fargate)
+      fit most services. VMs fit special needs.
+    rubric:
+      - point: Control vs ops trade-off
+        keywords: [control, ops, abstraction, managed]
+      - point: Serverless pros/cons
+        keywords: [serverless, cold start, scale to zero, event]
+      - point: Containers and VMs use cases
+        keywords: [container, kubernetes, vm, legacy]
+    explanation: Pick the highest abstraction that meets the requirements.
+    references:
+      - title: Google Cloud — Choose a compute option
+        url: https://cloud.google.com/docs/choosing-a-compute-option
+
+  - id: cloud-architecture-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      Users upload images that must be stored durably and served to millions of people. Where
+      should they go?
+    writtenPrompt: When do you use object storage, and how do you serve its content efficiently?
+    options:
+      - { text: 'Object storage behind a CDN', correct: true }
+      - { text: 'The relational database as large binary columns in a table' }
+      - { text: 'The local disks of the web servers that received each upload' }
+      - { text: 'A shared network file system mounted on every application node' }
+    modelAnswer: |
+      Object storage (S3, GCS, Azure Blob) is cheap, extremely durable and scales without
+      limit; a CDN caches content near users. Upload directly from clients with pre-signed URLs
+      to keep traffic off app servers, and use lifecycle rules for older data.
+    rubric:
+      - point: Object storage durability and scale
+        keywords: [object storage, s3, durab]
+      - point: CDN for delivery
+        keywords: [cdn, edge, cache]
+      - point: Pre-signed uploads, lifecycle
+        keywords: [pre-signed, presigned, lifecycle]
+    explanation: Local disks vanish with instances; databases are expensive blob stores.
+    references:
+      - title: AWS — Amazon S3 user guide
+        url: https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html
+
+  - id: cloud-architecture-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: in the cloud shared responsibility model, the provider is responsible for
+      securing your data and access settings in managed services like S3.
+    writtenPrompt: Explain the cloud shared responsibility model.
+    answer: false
+    modelAnswer: |
+      False. The provider secures the cloud itself (hardware, facilities, hypervisor, managed
+      service infrastructure). You secure what you put in it: IAM, data classification and
+      encryption choices, network configuration, bucket policies, OS patching on VMs. Public S3
+      buckets are a customer misconfiguration.
+    rubric:
+      - point: Provider secures underlying infrastructure
+        keywords: [provider, infrastructure, hardware, of the cloud]
+      - point: Customer owns config, IAM, data
+        keywords: [customer, iam, configuration, data]
+      - point: Shifts with service level
+        keywords: [managed, shift, iaas, saas]
+    explanation: Most cloud breaches come from customer misconfiguration.
+    references:
+      - title: AWS — Shared responsibility model
+        url: https://aws.amazon.com/compliance/shared-responsibility-model/
+
+  - id: cloud-architecture-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices reduce cloud costs without hurting reliability? Select all that apply.
+    writtenPrompt: How do you reduce a growing cloud bill?
+    options:
+      - { text: 'Right-size instances from real usage', correct: true }
+      - { text: 'Commitments or savings plans for steady load', correct: true }
+      - { text: 'Spot instances for interruptible batch work', correct: true }
+      - { text: 'Delete all backups to save on storage' }
+      - { text: 'Run production in one zone only' }
+    modelAnswer: |
+      Get visibility first (tags, cost per team/service). Then right-size, turn off idle
+      resources and non-prod at night, commit for baseline load, use spot for fault-tolerant
+      work, tier storage with lifecycle rules, and watch data transfer (cross-zone, egress,
+      NAT gateways). Make cost a metric teams see (FinOps).
+    rubric:
+      - point: Visibility and tagging
+        keywords: [visib, tag, per team]
+      - point: Right-size, commitments, spot
+        keywords: [right-size, commit, savings plan, spot]
+      - point: Storage tiers and data transfer
+        keywords: [storage, lifecycle, egress, transfer, nat]
+    explanation: NAT gateway and cross-zone data charges surprise many teams.
+    references:
+      - title: FinOps Foundation — FinOps framework
+        url: https://www.finops.org/framework/
+
+  - id: cloud-architecture-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An application on a VM needs to read from a storage bucket. How should it authenticate?
+    writtenPrompt: How should cloud workloads authenticate to cloud services?
+    options:
+      - { text: 'An attached role with short-lived credentials', correct: true }
+      - { text: 'Long-lived access keys stored in a config file on the VM itself' }
+      - { text: 'The root account password, stored as an environment variable there' }
+      - { text: 'A shared key used by every team that is copied into the source code' }
+    modelAnswer: |
+      Attach an IAM role / service account (instance profile, workload identity) so the
+      platform issues short-lived, automatically rotated credentials, scoped by least privilege
+      to that bucket. No static keys to leak. For CI and external systems, use OIDC federation
+      instead of stored keys.
+    rubric:
+      - point: Role / workload identity
+        keywords: [role, service account, workload identity, instance profile]
+      - point: Short-lived, rotated credentials
+        keywords: [short-lived, temporary, rotat]
+      - point: Least privilege; OIDC for CI
+        keywords: [least privilege, oidc, federat]
+    explanation: Leaked static keys are one of the most common cloud incidents.
+    references:
+      - title: AWS — IAM roles for EC2
+        url: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html
+
+  - id: cloud-architecture-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Recovery ____ objective (RPO) is how much data you can afford to lose, measured in time.
+    accepted: [point]
+    modelAnswer: |
+      RPO: recovery point objective (data loss). RTO: recovery time objective (downtime).
+      Together they choose the DR strategy: backup and restore (hours), pilot light, warm
+      standby, or active-active (near zero), each costing more.
+    rubric:
+      - point: Recovery point objective
+        keywords: [point]
+      - point: RTO and DR strategies
+        keywords: [rto, backup, pilot light, warm standby, active-active]
+    explanation: Untested backups don't count toward any RPO.
+    references:
+      - title: AWS — Disaster recovery options in the cloud
+        url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html
+
+  - id: cloud-architecture-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A company with 30 teams uses one cloud account for everything. A mistake in one team's
+      IAM change took down another team's service. What structure helps most?
+    writtenPrompt: How do you structure cloud accounts or projects for a large organisation?
+    options:
+      - { text: 'Separate accounts with org-wide guardrails', correct: true }
+      - { text: 'Give every engineer in the company full administrator access' }
+      - { text: 'Require that every change be made by one central admin team only' }
+      - { text: 'Use a naming convention so people know which resources are theirs' }
+    modelAnswer: |
+      Account (or project/subscription) per team and environment limits blast radius and makes
+      cost and permissions clear. A landing zone (AWS Organizations/Control Tower, GCP folders)
+      applies guardrails like service control policies, central logging, security tooling and
+      shared networking. Accounts are created through automation.
+    rubric:
+      - point: Account per team/environment, blast radius
+        keywords: [account, project, blast radius, isolat]
+      - point: Organisation-level guardrails (SCPs)
+        keywords: [scp, guardrail, organization, policy, landing zone]
+      - point: Central logging/networking, automation
+        keywords: [central, logging, network, automat, vending]
+    explanation: Accounts are the strongest isolation boundary in AWS.
+    references:
+      - title: AWS — Organizing your environment using multiple accounts
+        url: https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/organizing-your-aws-environment.html
+
+  - id: cloud-architecture-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design the network for a typical three-tier web application in a cloud VPC. What goes in
+      public and private subnets, and how do things talk to each other?
+    modelAnswer: |
+      A VPC spanning multiple zones, each with public and private subnets. Public subnets hold
+      only the load balancer (and NAT gateways); app servers and databases sit in private
+      subnets with no public IPs. Security groups allow traffic only from the tier in front
+      (LB → app on the app port, app → DB on the DB port). Outbound internet from private
+      subnets goes through NAT; access to cloud services uses VPC endpoints to avoid NAT costs
+      and stay private. Admin access through a session manager or bastion rather than open SSH.
+      Add a WAF in front for web attacks, and flow logs for auditing.
+    rubric:
+      - point: Multi-zone public/private subnets
+        keywords: [public subnet, private subnet, zone]
+      - point: Only load balancer public; app/DB private
+        keywords: [load balancer, private, no public ip]
+      - point: Security groups by tier
+        keywords: [security group, tier, least]
+      - point: NAT, VPC endpoints, bastion/session manager, WAF
+        keywords: [nat, endpoint, bastion, session manager, waf]
+    explanation: Databases should never have public IPs.
+    references:
+      - title: AWS — VPC with public and private subnets
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html
+
+  - id: cloud-architecture-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      The board asks for the main product to survive a full cloud region outage with under 15
+      minutes of downtime. How would you design it, and what are the trade-offs?
+    modelAnswer: |
+      RTO 15 minutes rules out backup-and-restore; it needs warm standby or active-active across
+      two regions. Infrastructure is defined as code and deployed to both. Stateless tiers run
+      in both regions behind global DNS or anycast routing with health checks. Data is the hard
+      part: cross-region replication (Aurora Global, Spanner, DynamoDB global tables) with
+      asynchronous replication means some data loss (RPO seconds) and conflict handling for
+      active-active writes; synchronous replication adds latency. Dependencies (auth, queues,
+      secrets, third parties) must also exist in both regions. Practise failover regularly
+      with game days and automate it with clear criteria. Trade-offs: roughly double cost,
+      complexity, consistency limits; consider which features truly need it.
+    rubric:
+      - point: Warm standby or active-active choice from RTO
+        keywords: [warm standby, active-active, rto]
+      - point: Global routing with health checks
+        keywords: [dns, global, anycast, health check, route]
+      - point: Data replication, RPO and consistency
+        keywords: [replicat, rpo, asynchronous, conflict, consisten]
+      - point: Dependencies, drills, cost trade-offs
+        keywords: [dependenc, game day, drill, failover, cost]
+    explanation: A failover you've never tested is only a hope.
+    references:
+      - title: AWS — Disaster recovery of workloads on AWS
+        url: https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-workloads-on-aws.html

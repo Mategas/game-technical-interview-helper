@@ -1,0 +1,279 @@
+topic: analytics
+questions:
+  - id: analytics-001
+    type: single_choice
+    difficulty: 1
+    prompt: What is a **North Star metric**?
+    writtenPrompt: What is a North Star metric? Give an example for a product you know.
+    options:
+      - { text: 'The metric that best captures customer value', correct: true }
+      - { text: 'The metric that grew fastest in the last quarter of the year' }
+      - { text: 'A metric only the executive team is allowed to see and change' }
+      - { text: 'The total number of registered users since the product started' }
+    modelAnswer: |
+      A single metric that reflects delivered customer value and predicts long-term success,
+      such as nights booked for Airbnb or weekly active listeners for a music service. It aligns
+      teams; input metrics explain how to move it. Cumulative counts like total sign-ups only go
+      up and hide problems.
+    rubric:
+      - point: Captures customer value / predicts success
+        keywords: [value, customer, long-term, predict]
+      - point: Example given
+        keywords: [example, nights booked, active]
+      - point: Avoid vanity / cumulative metrics
+        keywords: [vanity, cumulative, total]
+    explanation: Vanity metrics feel good and don't help decisions.
+    references:
+      - title: Amplitude — The North Star playbook
+        url: https://amplitude.com/books/north-star
+
+  - id: analytics-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      You need to show how monthly revenue changed over two years. Which chart is the best default?
+    writtenPrompt: How do you choose a chart type for a given question?
+    options:
+      - { text: 'A line chart with months on the x-axis', correct: true }
+      - { text: 'A pie chart with one slice for each of the months' }
+      - { text: 'A 3D bar chart, so the trend looks more dramatic' }
+      - { text: 'A scatter plot of revenue against the customer ID' }
+    modelAnswer: |
+      Change over time → line chart. Comparing categories → bar chart (sorted). Part of a whole →
+      stacked bar, or a pie only for two or three parts. Relationship between two numbers →
+      scatter. Distribution → histogram or box plot. Avoid 3D and dual axes that distort.
+    rubric:
+      - point: Line chart for trends over time
+        keywords: [line, trend, time]
+      - point: Match chart type to the question
+        keywords: [bar, scatter, histogram, compare]
+      - point: Avoid distortion (3D, pies with many slices)
+        keywords: [3d, pie, distort]
+    explanation: Start from the question the chart must answer.
+    references:
+      - title: Financial Times — Visual vocabulary
+        url: https://github.com/Financial-Times/chart-doctor/tree/main/visual-vocabulary
+
+  - id: analytics-003
+    type: ordering
+    difficulty: 2
+    prompt: |
+      Daily active users dropped 15% yesterday. Put the investigation steps in a sensible order.
+    writtenPrompt: A key metric dropped sharply yesterday. How do you investigate?
+    items:
+      - Check whether the data itself is right (pipeline, logging, definitions)
+      - Check for external causes (holiday, outage, marketing changes)
+      - Segment the drop by platform, country, version and channel
+      - Look at recent releases or experiments affecting that segment
+      - Report the cause, impact and next steps
+    modelAnswer: |
+      First rule out a data problem (a broken pipeline or tracking change is the most common
+      cause). Then check calendar and external events. Segment to localise the drop: if it's
+      only Android on the new version, look at that release. Quantify the impact and
+      communicate what you know and don't.
+    rubric:
+      - point: Validate data first
+        keywords: [data, pipeline, tracking, logging]
+      - point: External factors
+        keywords: [external, holiday, outage, seasonal]
+      - point: Segment to localise; link to releases
+        keywords: [segment, platform, version, release]
+    explanation: This is the classic product analytics interview question.
+    references:
+      - title: Wikipedia — Root cause analysis
+        url: https://en.wikipedia.org/wiki/Root_cause_analysis
+
+  - id: analytics-004
+    type: fill_blank
+    difficulty: 2
+    prompt: |
+      Grouping users by the week they signed up and tracking what share is still active in each
+      following week is called ____ analysis.
+    accepted: [cohort]
+    modelAnswer: |
+      Cohort analysis. A retention triangle shows whether newer cohorts retain better than older
+      ones, which an overall active-user count hides when growth is strong.
+    rubric:
+      - point: Cohort analysis
+        keywords: [cohort]
+      - point: Reveals retention trends hidden by totals
+        keywords: [retention, hidden, newer, older]
+    explanation: Fast growth can hide terrible retention in aggregate numbers.
+    references:
+      - title: Amplitude — Cohort analysis
+        url: https://amplitude.com/blog/cohort-analysis
+
+  - id: analytics-005
+    type: spot_the_bug
+    difficulty: 3
+    prompt: |
+      This query should give the share of sign-ups that made a purchase, but it returns more than
+      100% for some days. Which line causes it?
+    writtenPrompt: Why can a join make a conversion rate come out above 100%, and how do you fix it?
+    code:
+      language: sql
+      source: |
+        SELECT s.signup_date,
+               COUNT(p.user_id) * 1.0 / COUNT(s.user_id) AS conversion
+        FROM signups s
+        LEFT JOIN purchases p ON p.user_id = s.user_id
+        GROUP BY s.signup_date;
+    bugLines: [2]
+    fix:
+      options:
+        - { text: 'COUNT(DISTINCT p.user_id) * 1.0 / COUNT(DISTINCT s.user_id)', correct: true }
+        - { text: 'Use an INNER JOIN instead of a LEFT JOIN' }
+        - { text: 'Divide by SUM(s.user_id) instead' }
+        - { text: 'GROUP BY p.user_id as well' }
+    modelAnswer: |
+      Users with several purchases appear on several rows after the join, so both counts are
+      inflated (the denominator too). Count distinct users, or aggregate purchases to one row
+      per user before joining. Always check the grain after a join.
+    rubric:
+      - point: Join fans out (one row per purchase)
+        keywords: [fan out, multiple purchases, duplicate, grain]
+      - point: Count distinct users / pre-aggregate
+        keywords: [distinct, pre-aggregate, one row per user]
+    explanation: The inner join would also drop non-buyers, changing the question.
+    references:
+      - title: PostgreSQL — Aggregate functions
+        url: https://www.postgresql.org/docs/current/functions-aggregate.html
+
+  - id: analytics-006
+    type: multi_choice
+    difficulty: 3
+    prompt: What makes a dashboard useful to the people who read it? Select all that apply.
+    writtenPrompt: How do you design a dashboard that people actually use?
+    options:
+      - { text: 'It answers a few named questions for a specific audience', correct: true }
+      - { text: 'Metrics have clear, documented definitions', correct: true }
+      - { text: 'Numbers come with context such as targets or last period', correct: true }
+      - { text: 'Every available metric is shown, so nothing is ever missing' }
+      - { text: 'Each chart uses a different colour scheme to stay interesting' }
+    modelAnswer: |
+      Start with the audience and the decisions they make. Show a handful of metrics with
+      definitions from a shared semantic layer, comparisons (vs target, vs last week) so the
+      numbers mean something, a top-down layout from headline to detail, and data freshness.
+      Clutter and inconsistent definitions kill trust.
+    rubric:
+      - point: Audience and decisions first
+        keywords: [audience, decision, question]
+      - point: Clear shared definitions
+        keywords: [definition, semantic layer, consistent]
+      - point: Context (targets, comparisons, freshness)
+        keywords: [target, comparison, context, fresh]
+    explanation: A dashboard nobody opens has no value, however accurate it is.
+    references:
+      - title: Stephen Few — Information Dashboard Design
+        url: https://www.perceptualedge.com/library.php
+
+  - id: analytics-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Sales and Finance report different revenue numbers for last month, and both are "correct".
+      What is the root fix?
+    writtenPrompt: Two teams report different numbers for the same metric. What do you do?
+    options:
+      - { text: 'Agree one definition in a shared metrics layer', correct: true }
+      - { text: 'Average the two numbers in every report until someone complains' }
+      - { text: 'Let each team keep its own number, since both have their reasons' }
+      - { text: 'Delete one team’s dashboard and keep the more senior team’s' }
+    modelAnswer: |
+      Find out why they differ (bookings vs recognised revenue, refunds, currency, time zone),
+      agree named definitions with an owner (maybe two metrics with different names), and
+      implement each once in a governed semantic or metrics layer that every tool queries.
+    rubric:
+      - point: Investigate why definitions differ
+        keywords: [definition, differ, refund, time zone, currency]
+      - point: Agree and name metrics with an owner
+        keywords: [agree, owner, name]
+      - point: Single implementation (semantic/metrics layer)
+        keywords: [semantic layer, metrics layer, once, single source]
+    explanation: '"Which number is right?" meetings are a symptom of no metric layer.'
+    references:
+      - title: dbt — Semantic Layer
+        url: https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl
+
+  - id: analytics-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain the difference between first-touch, last-touch and multi-touch **attribution** for
+      marketing, and the problem with all of them.
+    modelAnswer: |
+      First-touch credits the channel that brought the user in; last-touch the one just before
+      conversion; multi-touch spreads credit (linear, time-decay, position-based or data-driven).
+      All are rules applied to observed journeys, so they measure correlation: they credit
+      channels that reach people who would have converted anyway (brand search, retargeting)
+      and miss untracked touches (TV, word of mouth, cross-device). Incrementality tests
+      (geo-holdouts, conversion lift) and marketing mix models estimate causal impact.
+    rubric:
+      - point: Defines first, last and multi-touch
+        keywords: [first-touch, last-touch, multi-touch, linear, time-decay]
+      - point: Correlational; credits conversions that would happen anyway
+        keywords: [correlat, anyway, causal, retargeting]
+      - point: Tracking gaps
+        keywords: [cross-device, untracked, cookie, tv]
+      - point: Incrementality tests / MMM
+        keywords: [incrementality, holdout, lift, marketing mix]
+    explanation: Last-touch over-credits brand search almost everywhere.
+    references:
+      - title: Google — Meridian marketing mix model
+        url: https://developers.google.com/meridian
+
+  - id: analytics-009
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A funnel shows 60% of users drop off at the payment step. What is the most useful next
+      analysis?
+    writtenPrompt: A funnel shows a big drop-off at one step. How do you dig into it?
+    options:
+      - { text: 'Segment the drop by device, method and error, and watch sessions', correct: true }
+      - { text: 'Redesign the payment page straight away, since the cause is obvious' }
+      - { text: 'Remove the payment step from the funnel so the chart looks better' }
+      - { text: 'Compare the whole funnel with an industry benchmark and stop there' }
+    modelAnswer: |
+      Find where and for whom it happens: segment by device, browser, country, payment method,
+      new vs returning; check error logs and latency at that step; watch session recordings or
+      run user tests to see the "why". Then form hypotheses and test fixes with an experiment.
+    rubric:
+      - point: Segment the drop-off
+        keywords: [segment, device, country, method]
+      - point: Technical signals (errors, latency)
+        keywords: [error, latency, log]
+      - point: Qualitative (sessions, user research) then experiment
+        keywords: [session, recording, user research, experiment]
+    explanation: Quantitative data finds where; qualitative data finds why.
+    references:
+      - title: Amplitude — Funnel analysis
+        url: https://amplitude.com/blog/funnel-analysis
+
+  - id: analytics-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      The CEO asks: "Should we launch a premium tier?" You have usage data but no pricing tests.
+      How do you structure the analysis and the recommendation?
+    modelAnswer: |
+      Break it down: who would buy (segment power users by usage and willingness-to-pay
+      signals: hitting limits, team size, feature requests), how many (size the segment and
+      assume conversion ranges), at what price (competitor benchmarks, value metrics, a pricing
+      survey like Van Westendorp), and the risks (cannibalisation of existing plans, churn of
+      free users, engineering cost). Model scenarios (low/base/high) with explicit assumptions.
+      Recommend a small, reversible test (a painted-door test, a limited beta or a price test
+      in one market) to replace assumptions with data. Lead with the answer, then the evidence.
+    rubric:
+      - point: Decompose (segment, size, price, risks)
+        keywords: [segment, size, price, cannibal, risk]
+      - point: Use behavioural signals of willingness to pay
+        keywords: [power user, limit, willingness, usage]
+      - point: Scenarios with explicit assumptions
+        keywords: [scenario, assumption, range, sensitiv]
+      - point: Recommend a test; answer-first communication
+        keywords: [test, painted-door, beta, recommend, answer first]
+    explanation: Structured thinking matters more than the exact numbers.
+    references:
+      - title: Wikipedia — Van Westendorp's price sensitivity meter
+        url: https://en.wikipedia.org/wiki/Van_Westendorp%27s_Price_Sensitivity_Meter

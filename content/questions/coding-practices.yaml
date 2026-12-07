@@ -1,0 +1,283 @@
+topic: coding-practices
+questions:
+  - id: coding-practices-001
+    type: single_choice
+    difficulty: 1
+    prompt: Which name best describes a variable holding the number of days since a user last logged in?
+    writtenPrompt: What makes a good variable or function name?
+    options:
+      - { text: 'daysSinceLastLogin', correct: true }
+      - { text: 'd' }
+      - { text: 'tmpValue2' }
+      - { text: 'userLoginDataInfoNumber' }
+    modelAnswer: |
+      Names should say what the value means, including the unit, so the reader doesn't need to
+      look elsewhere: `daysSinceLastLogin`. Avoid single letters outside tiny scopes, noise words
+      (data, info, tmp) and encodings. Functions are named for what they do (`sendInvoice`),
+      booleans read as questions (`isExpired`).
+    rubric:
+      - point: Reveals intent and meaning
+        keywords: [intent, meaning, descriptive]
+      - point: Includes units / avoids noise words
+        keywords: [unit, noise, data, info, tmp]
+    explanation: Code is read far more often than it is written.
+    references:
+      - title: Google style guides
+        url: https://google.github.io/styleguide/
+
+  - id: coding-practices-002
+    type: matching
+    difficulty: 2
+    prompt: Match each everyday coding rule of thumb (DRY, YAGNI, KISS, SRP) to its meaning.
+    writtenPrompt: Explain DRY, YAGNI, KISS and the single-responsibility principle, with a caveat for each.
+    pairs:
+      - { left: DRY, right: Each piece of knowledge has one authoritative place }
+      - { left: YAGNI, right: Don't build features until they are actually needed }
+      - { left: KISS, right: Prefer the simplest design that works }
+      - { left: Single responsibility, right: A module should have one reason to change }
+    modelAnswer: |
+      DRY is about knowledge, not identical-looking code: merging two things that only look
+      alike creates coupling ("prefer duplication over the wrong abstraction"). YAGNI and KISS
+      fight speculative generality. SRP groups code that changes together and separates code
+      that changes for different reasons.
+    rubric:
+      - point: DRY is about knowledge; wrong abstraction risk
+        keywords: [knowledge, duplication, wrong abstraction]
+      - point: YAGNI / KISS against speculative complexity
+        keywords: [speculative, simple, needed]
+      - point: SRP = one reason to change
+        keywords: [one reason, responsibility, change]
+    explanation: Principles are heuristics; interviewers like hearing their limits.
+    references:
+      - title: Sandi Metz — The wrong abstraction
+        url: https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction
+
+  - id: coding-practices-003
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This function hides failures from its callers. Which line is the problem?
+    writtenPrompt: Why is catching every exception and returning a default value dangerous?
+    code:
+      language: python
+      source: |
+        def load_config(path):
+            try:
+                with open(path) as f:
+                    return json.load(f)
+            except Exception:
+                return {}
+    bugLines: [5, 6]
+    fix:
+      options:
+        - { text: 'Catch only FileNotFoundError if a missing file is allowed; let others raise', correct: true }
+        - { text: 'Catch BaseException instead so that nothing at all can escape' }
+        - { text: 'Return None instead of an empty dictionary' }
+        - { text: 'Print the exception and then return the empty dictionary' }
+    modelAnswer: |
+      A broad catch turns a malformed file, a permissions error or a typo into an empty config
+      that silently runs with defaults. Catch only the specific errors you can handle
+      (`FileNotFoundError` if missing is fine), let the rest propagate, or wrap them with
+      context. Fail fast and loud on things you can't recover from.
+    rubric:
+      - point: Broad catch swallows unexpected errors
+        keywords: [broad, swallow, silent, every exception]
+      - point: Catch specific exceptions you can handle
+        keywords: [specific, filenotfound]
+      - point: Fail fast / propagate with context
+        keywords: [fail fast, propagate, raise, context]
+    explanation: Silent fallback values turn crashes into data corruption.
+    references:
+      - title: Python — Errors and exceptions
+        url: https://docs.python.org/3/tutorial/errors.html
+
+  - id: coding-practices-004
+    type: single_choice
+    difficulty: 2
+    prompt: What makes a pull request **easiest to review well**?
+    writtenPrompt: How do you prepare a pull request so it gets a good review?
+    options:
+      - { text: 'Small, focused on one change, with a description of why', correct: true }
+      - { text: 'Large, bundling several features so reviewers see the big picture' }
+      - { text: 'Combining a refactor and a behaviour change in the same commit' }
+      - { text: 'Opened late in the day so reviewers can look at it in the morning' }
+    modelAnswer: |
+      Keep PRs small (a few hundred lines) and about one thing; separate refactors from
+      behaviour changes; explain the why, how to test, and risks in the description; include
+      tests; and self-review the diff first. Review quality drops sharply as size grows.
+    rubric:
+      - point: Small and focused
+        keywords: [small, focused, one thing]
+      - point: Separate refactor from behaviour change
+        keywords: [refactor, separate, behaviour]
+      - point: Description of why, testing, risks; self-review
+        keywords: [description, why, test, self-review]
+    explanation: Large PRs get "LGTM"; small ones get real feedback.
+    references:
+      - title: Google Engineering Practices — Small CLs
+        url: https://google.github.io/eng-practices/review/developer/small-cls.html
+
+  - id: coding-practices-005
+    type: multi_choice
+    difficulty: 3
+    prompt: As a **reviewer**, what should you focus on most? Select all that apply.
+    writtenPrompt: What do you look for when reviewing someone else's code?
+    options:
+      - { text: 'Whether the design fits and the change is needed', correct: true }
+      - { text: 'Correctness, edge cases and tests', correct: true }
+      - { text: 'Readability for the next person to maintain it', correct: true }
+      - { text: 'Formatting details a linter could enforce' }
+      - { text: 'Rewriting it the way you would personally have written it' }
+    modelAnswer: |
+      Design and correctness first, then tests, then readability and naming. Leave formatting to
+      automated tools. Distinguish blocking issues from nits, explain the why, ask questions
+      rather than issue orders, and approve when the change improves the code even if it isn't
+      how you'd write it.
+    rubric:
+      - point: Design and correctness, edge cases
+        keywords: [design, correct, edge case]
+      - point: Tests and readability
+        keywords: [test, readab, maintain]
+      - point: Automate style; label nits; kind tone
+        keywords: [linter, nit, tone, automat]
+    explanation: Google's standard is "approve once it definitely improves code health".
+    references:
+      - title: Google Engineering Practices — What to look for in a code review
+        url: https://google.github.io/eng-practices/review/reviewer/looking-for.html
+
+  - id: coding-practices-006
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: comments should explain **why** the code does something, not repeat what
+      it does.
+    writtenPrompt: What makes a code comment useful?
+    answer: true
+    modelAnswer: |
+      True. Clear code shows *what* it does; a comment should add what the code can't: the
+      reason, a constraint, a link to the bug or spec, a warning about a non-obvious edge case.
+      Comments that restate the code go stale and mislead. If you need a "what" comment, try
+      renaming or extracting a function first.
+    rubric:
+      - point: Explain why / intent / constraints
+        keywords: [why, reason, intent, constraint]
+      - point: What-comments go stale
+        keywords: [stale, outdated, restate, mislead]
+      - point: Prefer clearer code (rename/extract)
+        keywords: [rename, extract, clearer]
+    explanation: '"# increment i" is noise; "# retry once: the vendor API drops the first call" is gold.'
+    references:
+      - title: Stack Overflow blog — Best practices for writing code comments
+        url: https://stackoverflow.blog/2021/12/23/best-practices-for-writing-code-comments/
+
+  - id: coding-practices-007
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A 400-line function handles order validation, pricing, discounts, tax and email. You need
+      to change the discount rules. What is the safest first step?
+    writtenPrompt: How do you change a large, tangled function safely?
+    options:
+      - { text: 'Pin behaviour with tests, then extract the logic', correct: true }
+      - { text: 'Rewrite the whole function from scratch in a cleaner style first' }
+      - { text: 'Edit the discount lines in place and test manually in staging' }
+      - { text: 'Copy the function, change the copy and keep both versions forever' }
+    modelAnswer: |
+      Pin down current behaviour with tests, then refactor in small, behaviour-preserving steps
+      (extract function for discounts, maybe introduce a parameter object), running tests after
+      each. With the discount logic isolated and tested, change the rules. "Make the change easy,
+      then make the easy change."
+    rubric:
+      - point: Tests first to pin behaviour
+        keywords: [test, pin, characteri, safety net]
+      - point: Small refactoring steps (extract)
+        keywords: [extract, small step, refactor]
+      - point: Then make the change
+        keywords: [then change, easy change]
+    explanation: Big-bang rewrites lose the bug fixes hidden in old code.
+    references:
+      - title: Refactoring.com — Catalog of refactorings
+        url: https://refactoring.com/catalog/
+
+  - id: coding-practices-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Your service depends on 140 open-source packages. What is the best practice for keeping
+      them safe and up to date?
+    writtenPrompt: How do you manage third-party dependencies in a long-lived codebase?
+    options:
+      - { text: 'Lockfile, automated update PRs and scanning', correct: true }
+      - { text: 'Always install the latest version of every package at deploy time' }
+      - { text: 'Never update a package once the service works, to avoid any risk' }
+      - { text: 'Copy the source of every dependency into the repository by hand' }
+    modelAnswer: |
+      Pin exact versions with a lockfile for reproducible builds, let a bot (Dependabot,
+      Renovate) open small update PRs that CI tests, scan for known vulnerabilities (OSV, npm
+      audit, Snyk), and remove unused dependencies. Prefer few, well-maintained libraries;
+      check licence and maintenance before adding one.
+    rubric:
+      - point: Lockfile / pinned versions
+        keywords: [lockfile, pin, reproducib]
+      - point: Small automated updates tested in CI
+        keywords: [dependabot, renovate, automat, ci]
+      - point: Vulnerability scanning and dependency hygiene
+        keywords: [vulnerab, scan, cve, audit, licen]
+    explanation: Never updating builds up an upgrade cliff and unpatched CVEs.
+    references:
+      - title: OpenSSF — Concise guide for evaluating open source software
+        url: https://best.openssf.org/Concise-Guide-for-Evaluating-Open-Source-Software
+
+  - id: coding-practices-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      How do you decide when **technical debt** is worth paying down, and how do you make the
+      case to a product manager?
+    modelAnswer: |
+      Treat debt by its interest: how much it slows or endangers work you are actually doing
+      (incidents, onboarding time, change lead time in that area, bug rate). Pay down debt in
+      code that changes often or is risky; leave debt in stable code alone. Make the case in
+      product terms: "features in billing take 3× longer and caused two incidents; two weeks of
+      cleanup cuts that". Prefer incremental paydown alongside features (boy-scout rule,
+      strangler) over big rewrites, and track it visibly.
+    rubric:
+      - point: Interest = cost on current work (hotspots)
+        keywords: [interest, hotspot, change often, slow]
+      - point: Evidence (incidents, lead time, bugs)
+        keywords: [incident, lead time, bug, data]
+      - point: Business framing for the PM
+        keywords: [business, product, cost, feature]
+      - point: Incremental paydown
+        keywords: [incremental, boy scout, strangler, alongside]
+    explanation: '"It''s ugly" is not a business case; "it costs us X a quarter" is.'
+    references:
+      - title: Martin Fowler — Technical debt
+        url: https://martinfowler.com/bliki/TechnicalDebt.html
+
+  - id: coding-practices-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You join a team whose codebase has no style guide, inconsistent patterns and fragile
+      builds. What would you do in your first three months to raise code quality without
+      stopping feature work?
+    modelAnswer: |
+      Listen first: learn where the pain is (incidents, slow reviews, flaky CI) from data and
+      people. Then automate the cheap wins: formatter and linter in pre-commit and CI with an
+      agreed config, fix the flakiest tests, speed up the build. Write down a few conventions as
+      the team agrees them (ADRs, a short contributing guide), with examples in the code.
+      Improve the hotspots as features touch them, make review norms explicit, and measure
+      (CI time, change failure rate) so the improvement is visible. Lead by example, not decree.
+    rubric:
+      - point: Diagnose with data and conversations first
+        keywords: [listen, diagnose, data, pain]
+      - point: Automate formatting/linting/CI fixes
+        keywords: [formatter, linter, pre-commit, ci, flaky]
+      - point: Agreed conventions written down (ADRs, guides)
+        keywords: [convention, adr, guide, agree]
+      - point: Incremental improvement and measurement
+        keywords: [incremental, hotspot, measur, metric]
+    explanation: Quality culture spreads through tooling and example more than through rules.
+    references:
+      - title: Michael Nygard — Documenting architecture decisions
+        url: https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions

@@ -1,0 +1,270 @@
+topic: android
+questions:
+  - id: android-001
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      A user rotates the phone and the form they were filling in is cleared. Why, and what is the
+      standard fix?
+    writtenPrompt: What happens on an Android configuration change, and how do you keep state?
+    options:
+      - { text: 'The activity is recreated; keep state in a ViewModel or saved state', correct: true }
+      - { text: 'The app crashed silently; add a try/catch around onCreate to stop it' }
+      - { text: 'Android clears all forms on rotation by design and it cannot be changed' }
+      - { text: 'The layout file was not found; add a separate landscape layout file' }
+    modelAnswer: |
+      Configuration changes (rotation, language, dark mode) destroy and recreate the activity.
+      A ViewModel survives configuration changes; `SavedStateHandle` or `rememberSaveable`
+      survives process death too. In Compose, `remember` alone doesn't survive recreation.
+    rubric:
+      - point: Activity recreated on configuration change
+        keywords: [recreat, configuration change, destroy]
+      - point: ViewModel survives config changes
+        keywords: [viewmodel]
+      - point: Saved state for process death
+        keywords: [savedstatehandle, remembersaveable, saved state, process death]
+    explanation: Disabling recreation via configChanges just hides the problem.
+    references:
+      - title: Android — Save UI states
+        url: https://developer.android.com/topic/libraries/architecture/saving-states
+
+  - id: android-002
+    type: matching
+    difficulty: 2
+    prompt: Match each Kotlin coroutine concept to what it does.
+    writtenPrompt: Explain suspend functions, dispatchers, scopes and Flow in Kotlin coroutines.
+    pairs:
+      - { left: suspend function, right: Can pause without blocking its thread }
+      - { left: Dispatchers.IO, right: Thread pool for blocking I/O such as disk and network }
+      - { left: viewModelScope, right: Cancels its coroutines when the ViewModel is cleared }
+      - { left: Flow, right: A cold stream of values over time }
+    modelAnswer: |
+      Suspend functions pause and resume without blocking threads. Dispatchers choose where code
+      runs (Main for UI, IO for blocking calls, Default for CPU). Scopes tie coroutines to a
+      lifecycle (structured concurrency), so they're cancelled automatically. Flow emits values
+      over time; StateFlow holds the latest UI state.
+    rubric:
+      - point: suspend vs blocking
+        keywords: [suspend, without blocking, pause]
+      - point: Dispatchers
+        keywords: [dispatcher, io, main, default]
+      - point: Scopes and Flow/StateFlow
+        keywords: [scope, lifecycle, cancel, flow, stateflow]
+    explanation: GlobalScope is the usual anti-pattern; it outlives screens.
+    references:
+      - title: Android — Kotlin coroutines on Android
+        url: https://developer.android.com/kotlin/coroutines
+
+  - id: android-003
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      The app freezes and Android shows "App isn't responding". What is the most common cause?
+    writtenPrompt: What causes an ANR on Android and how do you avoid it?
+    options:
+      - { text: 'Blocking the main thread with disk, network or heavy work', correct: true }
+      - { text: 'Using too many colours and images in a single layout file' }
+      - { text: 'Declaring too many activities in the manifest of the app' }
+      - { text: 'Running the app on an emulator rather than a real device' }
+    modelAnswer: |
+      An ANR fires when the main thread can't handle input for about 5 seconds (or a broadcast
+      receiver takes too long). Move I/O and computation to background dispatchers, avoid
+      locks shared with background threads, and use StrictMode in debug builds and Play Console
+      ANR reports to find them.
+    rubric:
+      - point: Main thread blocked
+        keywords: [main thread, block, ui thread]
+      - point: Move work to background dispatchers
+        keywords: [background, dispatchers.io, coroutine, thread]
+      - point: Detect with StrictMode / Play Console
+        keywords: [strictmode, play console, vitals]
+    explanation: ANR rate is a Play Store "bad behaviour" threshold that affects visibility.
+    references:
+      - title: Android — ANRs
+        url: https://developer.android.com/topic/performance/vitals/anr
+
+  - id: android-004
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: in Jetpack Compose, composable functions may be called many times, in any
+      order, and should therefore be free of side effects.
+    writtenPrompt: What is recomposition in Jetpack Compose, and how should side effects be handled?
+    answer: true
+    modelAnswer: |
+      True. Compose re-runs composables whenever state they read changes, possibly frequently and
+      skipping some. Side effects (network calls, analytics) in the body would run unpredictably;
+      put them in `LaunchedEffect`, `DisposableEffect` or event handlers, and hoist state into
+      ViewModels. Stable, immutable parameters let Compose skip unchanged composables.
+    rubric:
+      - point: Recomposition can run often/in any order
+        keywords: [recompos, many times, any order]
+      - point: Side effects in effect handlers
+        keywords: [launchedeffect, disposableeffect, side effect]
+      - point: State hoisting; stability enables skipping
+        keywords: [hoist, stable, skip]
+    explanation: The same rule as React's "render must be pure".
+    references:
+      - title: Android — Side-effects in Compose
+        url: https://developer.android.com/develop/ui/compose/side-effects
+
+  - id: android-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      An app must sync photos to the server even if the user closes it, and only on Wi-Fi.
+      Which API fits?
+    writtenPrompt: How do you schedule reliable background work on Android?
+    options:
+      - { text: 'WorkManager with a network-type constraint', correct: true }
+      - { text: 'A Thread started from the Activity onCreate' }
+      - { text: 'An AlarmManager that fires every ten seconds' }
+      - { text: 'A coroutine started in GlobalScope at launch' }
+    modelAnswer: |
+      WorkManager schedules deferrable, guaranteed work that survives app exit and reboots,
+      with constraints (unmetered network, charging), retries with backoff, and chaining. For
+      user-visible ongoing work, use a foreground service with a notification. Threads and
+      coroutines die with the process.
+    rubric:
+      - point: WorkManager for guaranteed deferrable work
+        keywords: [workmanager]
+      - point: Constraints, retries, survives restarts
+        keywords: [constraint, unmetered, retry, reboot, surviv]
+      - point: Foreground service for user-visible work
+        keywords: [foreground service, notification]
+    explanation: Android keeps restricting background execution to save battery.
+    references:
+      - title: Android — WorkManager
+        url: https://developer.android.com/topic/libraries/architecture/workmanager
+
+  - id: android-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which practices does Google recommend for Android app architecture? Select all that apply.
+    writtenPrompt: Describe Android's recommended app architecture.
+    options:
+      - { text: 'A UI layer with ViewModels exposing immutable UI state', correct: true }
+      - { text: 'A data layer of repositories as the single source of truth', correct: true }
+      - { text: 'Unidirectional data flow: events up, state down', correct: true }
+      - { text: 'Network calls made directly from composables or activities' }
+      - { text: 'One global singleton object holding all mutable app state' }
+    modelAnswer: |
+      Layers: UI (composables plus ViewModels holding StateFlow of UI state), optional domain
+      (use cases), and data (repositories combining Room and network, one source of truth,
+      often offline-first). Unidirectional data flow keeps state predictable; dependency
+      injection (Hilt) wires it together and enables testing.
+    rubric:
+      - point: UI layer with ViewModel state
+        keywords: [ui layer, viewmodel, ui state]
+      - point: Data layer repositories, single source of truth
+        keywords: [repository, data layer, single source]
+      - point: UDF and DI
+        keywords: [unidirectional, udf, hilt, injection]
+    explanation: It's close to MVVM with clean-architecture flavour.
+    references:
+      - title: Android — Guide to app architecture
+        url: https://developer.android.com/topic/architecture
+
+  - id: android-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Jetpack's ____ library is an SQLite abstraction with compile-time-checked queries and
+      Flow support for observing changes.
+    accepted: [room]
+    modelAnswer: |
+      Room: entities, DAOs and a database class; queries are verified at compile time, return
+      Flow for reactive updates, and migrations are explicit (with auto-migrations and tests).
+    rubric:
+      - point: Room
+        keywords: [room]
+      - point: Compile-time checks, Flow, migrations
+        keywords: [compile-time, flow, migration, dao]
+    explanation: Test migrations; a failed one can crash the app on update.
+    references:
+      - title: Android — Room
+        url: https://developer.android.com/training/data-storage/room
+
+  - id: android-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      Crash reports show `OutOfMemoryError` when users scroll through image galleries on low-end
+      devices. What is the most likely fix?
+    writtenPrompt: How do you avoid out-of-memory errors with images on Android?
+    options:
+      - { text: 'Decode images at display size with an image library and caching', correct: true }
+      - { text: 'Set android:largeHeap="true" and leave the image code as it is' }
+      - { text: 'Call System.gc() each time the user scrolls to a new image' }
+      - { text: 'Load every image at full resolution up front to avoid jank later' }
+    modelAnswer: |
+      A 12-megapixel photo decoded at full size takes about 48 MB. Use Coil or Glide, which
+      downsample to the view size, reuse bitmaps, keep memory and disk caches bounded and
+      cancel loads for recycled views. Profile with the Memory Profiler and LeakCanary to find
+      leaks holding bitmaps. largeHeap only delays the crash.
+    rubric:
+      - point: Full-size decode is huge
+        keywords: [full size, decode, megapixel, 48 mb]
+      - point: Downsample with Coil/Glide; bounded caches
+        keywords: [coil, glide, downsampl, cache]
+      - point: Profile and find leaks
+        keywords: [memory profiler, leakcanary, leak]
+    explanation: Width × height × 4 bytes is the bitmap cost to remember.
+    references:
+      - title: Android — Loading large bitmaps efficiently
+        url: https://developer.android.com/topic/performance/graphics/load-bitmap
+
+  - id: android-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain the Android process lifecycle: why can the system kill your app while it's in the
+      background, and what must you do so users don't lose their place?
+    modelAnswer: |
+      Android ranks processes by importance (foreground, visible, service, cached) and kills
+      cached ones when memory is low, without calling onDestroy. When the user returns, the
+      system recreates the activity stack, so the app must restore from saved state: persist
+      important data immediately (Room, DataStore), keep transient UI state in
+      `SavedStateHandle`/`rememberSaveable`, and design screens to reload from repositories.
+      Test with "Don't keep activities" or by killing the process with adb.
+    rubric:
+      - point: Process importance; killed when memory is low
+        keywords: [importance, cached, low memory, kill]
+      - point: No guaranteed onDestroy
+        keywords: [ondestroy, not called]
+      - point: Restore via saved state and persistence
+        keywords: [saved state, savedstatehandle, persist, room, datastore]
+      - point: Testing process death
+        keywords: [don't keep activities, adb, test]
+    explanation: Apps that only test rotation often still break on process death.
+    references:
+      - title: Android — Processes and app lifecycle
+        url: https://developer.android.com/guide/components/activities/process-lifecycle
+
+  - id: android-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your Android app's APK has grown to 150 MB and startup is slow. How do you reduce app size
+      and improve startup time?
+    modelAnswer: |
+      Size: ship an Android App Bundle so Play delivers per-device splits (ABI, density,
+      language); enable R8 shrinking, obfuscation and resource shrinking; convert images to
+      WebP/vector drawables; remove unused libraries and duplicate dependencies (analyse with
+      APK Analyzer); move rarely used features to dynamic feature modules. Startup: measure with
+      Macrobenchmark and Play vitals; generate Baseline Profiles so hot code is pre-compiled;
+      defer SDK initialisation (App Startup library, lazy init); avoid main-thread I/O; show
+      the first screen with cached data.
+    rubric:
+      - point: App Bundle splits and R8 / resource shrinking
+        keywords: [app bundle, aab, r8, shrink]
+      - point: Asset and dependency reduction; dynamic features
+        keywords: [webp, vector, apk analyzer, dynamic feature]
+      - point: Measure startup (Macrobenchmark, vitals)
+        keywords: [macrobenchmark, vitals, measur]
+      - point: Baseline Profiles; deferred init
+        keywords: [baseline profile, defer, app startup, lazy]
+    explanation: Baseline Profiles often cut startup by 20–30%.
+    references:
+      - title: Android — Baseline Profiles
+        url: https://developer.android.com/topic/performance/baselineprofiles/overview

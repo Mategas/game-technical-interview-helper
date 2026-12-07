@@ -1,0 +1,287 @@
+topic: ios
+questions:
+  - id: ios-001
+    type: single_choice
+    difficulty: 1
+    prompt: In Swift, what is the main difference between a `struct` and a `class`?
+    writtenPrompt: When would you use a struct versus a class in Swift?
+    options:
+      - { text: 'Structs are value types that are copied; classes are shared references', correct: true }
+      - { text: 'Structs cannot have methods, while classes can have as many as they like' }
+      - { text: 'Classes are allocated on the stack, while structs always live on the heap' }
+      - { text: 'Structs can only be used in SwiftUI, and classes can only be used in UIKit' }
+    modelAnswer: |
+      Structs are value types: assigning or passing one copies it (with copy-on-write for
+      collections), so there's no shared mutable state. Classes are reference types with
+      identity, inheritance and deinitialisers, managed by ARC. Prefer structs for models and
+      use classes when you need identity or shared state (view models, managers).
+    rubric:
+      - point: Value vs reference semantics
+        keywords: [value type, reference, copy, shared]
+      - point: Class features (identity, inheritance, ARC)
+        keywords: [identity, inherit, arc, deinit]
+      - point: Prefer structs for models
+        keywords: [prefer, model]
+    explanation: Swift's standard library types (Array, String) are structs.
+    references:
+      - title: Swift — Structures and classes
+        url: https://docs.swift.org/swift-book/documentation/the-swift-programming-language/classesandstructures/
+
+  - id: ios-002
+    type: spot_the_bug
+    difficulty: 2
+    prompt: This view controller is never deallocated after being dismissed. Which line causes the leak?
+    writtenPrompt: How do retain cycles happen with closures in Swift, and how do you break them?
+    code:
+      language: swift
+      source: |
+        final class ProfileViewController: UIViewController {
+            private let loader = ProfileLoader()
+            override func viewDidLoad() {
+                super.viewDidLoad()
+                loader.onUpdate = { profile in
+                    self.render(profile)
+                }
+            }
+        }
+    bugLines: [6]
+    fix:
+      options:
+        - { text: 'Capture [weak self] in the closure and unwrap it', correct: true }
+        - { text: 'Make loader an optional property instead' }
+        - { text: 'Call render on the main queue with DispatchQueue.main' }
+        - { text: 'Mark the class as final to stop the leak' }
+    modelAnswer: |
+      The controller owns `loader`, `loader` owns the closure, and the closure strongly captures
+      `self`: a retain cycle, so ARC never frees them. Capture `[weak self]` (and
+      `guard let self else { return }`), or `[unowned self]` only when the closure can't
+      outlive it. Find leaks with Xcode's memory graph debugger or Instruments.
+    rubric:
+      - point: Cycle controller → loader → closure → controller
+        keywords: [retain cycle, strong, capture, cycle]
+      - point: weak (or unowned) self
+        keywords: [weak self, unowned]
+      - point: Detect with memory graph / Instruments
+        keywords: [memory graph, instruments, leaks]
+    explanation: ARC is reference counting, so it can't collect cycles.
+    references:
+      - title: Swift — Automatic reference counting
+        url: https://docs.swift.org/swift-book/documentation/the-swift-programming-language/automaticreferencecounting/
+
+  - id: ios-003
+    type: matching
+    difficulty: 2
+    prompt: Match each SwiftUI property wrapper to its use.
+    writtenPrompt: Explain @State, @Binding, @Observable / @StateObject and @Environment in SwiftUI.
+    pairs:
+      - { left: '@State', right: Simple value state owned by this view }
+      - { left: '@Binding', right: Read and write state owned by a parent }
+      - { left: '@Observable model in @State', right: A reference-type model owned by the view }
+      - { left: '@Environment', right: Values passed down implicitly, like colour scheme }
+    modelAnswer: |
+      `@State` owns local value state; `@Binding` gives a child two-way access to it. For
+      shared models, the Observation framework's `@Observable` classes track which properties
+      a view reads, so only those trigger updates (older code used ObservableObject with
+      @StateObject/@ObservedObject). `@Environment` injects app-wide values and objects.
+    rubric:
+      - point: State vs Binding ownership
+        keywords: [state, binding, owner, parent]
+      - point: Observable models
+        keywords: [observable, observableobject, stateobject]
+      - point: Environment
+        keywords: [environment]
+    explanation: Ownership is the key question for every wrapper.
+    references:
+      - title: Apple — Managing model data in your app
+        url: https://developer.apple.com/documentation/swiftui/managing-model-data-in-your-app
+
+  - id: ios-004
+    type: true_false
+    difficulty: 2
+    prompt: True or false — UIKit views may be updated from any thread, as long as you are careful.
+    writtenPrompt: Why must UI updates happen on the main thread, and how does Swift concurrency help?
+    answer: false
+    modelAnswer: |
+      False. UIKit and SwiftUI must be updated on the main thread; doing it elsewhere causes
+      crashes and visual glitches. Do work in the background, then hop back. With Swift
+      concurrency, mark UI code `@MainActor` so the compiler enforces it, and use `await` for
+      background work; the Main Thread Checker catches violations at runtime.
+    rubric:
+      - point: UI only on main thread
+        keywords: [main thread, ui]
+      - point: '@MainActor enforcement'
+        keywords: [mainactor, actor, compiler]
+      - point: Main Thread Checker / dispatch back
+        keywords: [main thread checker, dispatchqueue.main, hop]
+    explanation: Swift 6 strict concurrency turns many of these into compile errors.
+    references:
+      - title: Apple — MainActor
+        url: https://developer.apple.com/documentation/swift/mainactor
+
+  - id: ios-005
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      Your app needs to upload a large video and the user may leave the app. Which API should you
+      use?
+    writtenPrompt: How do you do work while an iOS app is in the background?
+    options:
+      - { text: 'A background URLSession upload task', correct: true }
+      - { text: 'A Timer that keeps running on the main run loop' }
+      - { text: 'An infinite loop on a high-priority dispatch queue' }
+      - { text: 'Play silent audio so the app is never suspended' }
+    modelAnswer: |
+      iOS suspends apps soon after they go to the background. Background URLSession transfers
+      are handed to the system, which continues them even if the app is suspended or killed,
+      and relaunches the app to report completion. Other options: BGTaskScheduler for deferrable
+      processing, and short finishing time via `beginBackgroundTask`. Abusing audio background
+      modes gets apps rejected.
+    rubric:
+      - point: Background URLSession transfers
+        keywords: [background urlsession, background session, upload task]
+      - point: System continues after suspension
+        keywords: [suspend, system, relaunch]
+      - point: BGTaskScheduler / beginBackgroundTask
+        keywords: [bgtaskscheduler, begin background, background task]
+    explanation: Mobile OSes trade developer freedom for battery life.
+    references:
+      - title: Apple — Downloading files in the background
+        url: https://developer.apple.com/documentation/foundation/downloading-files-in-the-background
+
+  - id: ios-006
+    type: multi_choice
+    difficulty: 3
+    prompt: Which help a `UITableView` or `List` with thousands of rows scroll smoothly? Select all that apply.
+    writtenPrompt: How do you keep scrolling smooth in a long list on iOS?
+    options:
+      - { text: 'Reuse cells instead of creating new ones', correct: true }
+      - { text: 'Decode and resize images off the main thread', correct: true }
+      - { text: 'Prefetch data for rows about to appear', correct: true }
+      - { text: 'Do network calls synchronously in cellForRowAt' }
+      - { text: 'Recalculate every row height on each scroll event' }
+    modelAnswer: |
+      Keep the main thread free: reuse cells (dequeue), load and decode images asynchronously
+      at display size with caching, use prefetching APIs, use diffable data sources to apply
+      minimal updates, and keep cell layouts simple. Profile with Instruments (Time Profiler,
+      Animation Hitches) to find what blocks frames.
+    rubric:
+      - point: Cell reuse
+        keywords: [reuse, dequeue]
+      - point: Async image decoding and caching
+        keywords: [image, decod, async, cache]
+      - point: Prefetching, diffable data sources, profiling
+        keywords: [prefetch, diffable, instruments, hitch]
+    explanation: At 120 Hz you have about 8 ms per frame.
+    references:
+      - title: Apple — Understanding hitches in your app
+        url: https://developer.apple.com/documentation/xcode/understanding-hitches-in-your-app
+
+  - id: ios-007
+    type: single_choice
+    difficulty: 3
+    prompt: Where should an iOS app store a user's refresh token?
+    writtenPrompt: How do you store secrets and sensitive data securely on iOS?
+    options:
+      - { text: 'The Keychain, with a suitable accessibility class', correct: true }
+      - { text: 'UserDefaults, since it is private to the app' }
+      - { text: 'A plist file inside the app bundle' }
+      - { text: 'A global variable that is set at launch' }
+    modelAnswer: |
+      The Keychain encrypts items with hardware-backed keys and supports access policies (e.g.
+      `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, biometric protection). UserDefaults is
+      a plain plist readable in backups and on jailbroken devices. Also enable Data Protection
+      for files and never ship secrets in the bundle.
+    rubric:
+      - point: Keychain for secrets
+        keywords: [keychain]
+      - point: Accessibility class / biometric policies
+        keywords: [accessible, afterfirstunlock, biometric, policy]
+      - point: UserDefaults/bundle are not secure
+        keywords: [userdefaults, plist, bundle, backup]
+    explanation: Anything in the app bundle can be extracted from the IPA.
+    references:
+      - title: Apple — Keychain services
+        url: https://developer.apple.com/documentation/security/keychain-services
+
+  - id: ios-008
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain Swift's structured concurrency: `async/await`, tasks, task groups and actors. How
+      does it prevent data races?
+    modelAnswer: |
+      `async` functions can suspend at `await` without blocking a thread. Tasks are units of
+      async work; child tasks (async let, task groups) are scoped to their parent, which waits
+      for them and propagates cancellation and errors (structured). Actors isolate mutable
+      state: only one task at a time runs on an actor, and outside access must `await`.
+      `Sendable` marks types safe to share across concurrency domains, and Swift 6 strict
+      checking makes the compiler reject code that could race. Watch for actor reentrancy:
+      state can change across an `await` inside an actor.
+    rubric:
+      - point: async/await suspends without blocking
+        keywords: [suspend, await, without blocking]
+      - point: Structured tasks, groups, cancellation
+        keywords: [task group, async let, child task, cancel, structured]
+      - point: Actors isolate state; Sendable; compiler checks
+        keywords: [actor, isolat, sendable, swift 6, strict]
+      - point: Actor reentrancy caveat
+        keywords: [reentran]
+    explanation: Reentrancy is the subtle part interviewers probe.
+    references:
+      - title: Swift — Concurrency
+        url: https://docs.swift.org/swift-book/documentation/the-swift-programming-language/concurrency/
+
+  - id: ios-009
+    type: ordering
+    difficulty: 1
+    prompt: Put these UIViewController lifecycle methods in the order they are called when a screen appears.
+    writtenPrompt: Describe the UIViewController lifecycle and what you do in each method.
+    items:
+      - viewDidLoad
+      - viewWillAppear
+      - viewDidLayoutSubviews
+      - viewDidAppear
+    modelAnswer: |
+      `viewDidLoad` runs once after the view is created (one-time setup). `viewWillAppear` runs
+      every time before it's shown (refresh data). Layout callbacks run when bounds are known.
+      `viewDidAppear` runs once visible (start animations, analytics). Then `viewWillDisappear`
+      and `viewDidDisappear` when leaving.
+    rubric:
+      - point: viewDidLoad once, for setup
+        keywords: [viewdidload, once, setup]
+      - point: viewWillAppear/viewDidAppear each time
+        keywords: [viewwillappear, viewdidappear, each time]
+      - point: Layout after bounds known
+        keywords: [layout, bounds]
+    explanation: Geometry isn't final in viewDidLoad; that catches people out.
+    references:
+      - title: Apple — UIViewController
+        url: https://developer.apple.com/documentation/uikit/uiviewcontroller
+
+  - id: ios-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Your app's cold start takes 3 seconds on older iPhones. How do you measure it and make it
+      faster?
+    modelAnswer: |
+      Measure with Instruments' App Launch template and MetricKit/Xcode Organizer field data
+      (launch time percentiles by device). Phases: pre-main (dyld loading frameworks, static
+      initialisers) and post-main (app delegate, first frame). Reduce dynamic frameworks (merge
+      or make static), remove +load/static initialisers, defer non-essential SDK setup
+      (analytics, ads) until after the first frame, avoid synchronous disk/network/keychain
+      work on the main thread at launch, render a lightweight first screen with cached data,
+      and lazy-load features. Track it in CI with performance tests to prevent regressions.
+    rubric:
+      - point: Measure (Instruments App Launch, MetricKit/Organizer)
+        keywords: [instruments, app launch, metrickit, organizer]
+      - point: Pre-main costs (dylibs, static initialisers)
+        keywords: [pre-main, dyld, framework, static initiali]
+      - point: Defer SDKs and main-thread work
+        keywords: [defer, sdk, main thread, lazy]
+      - point: Regression tracking
+        keywords: [regression, ci, performance test]
+    explanation: Third-party SDK initialisation is often the largest single cost.
+    references:
+      - title: Apple — Reducing your app's launch time
+        url: https://developer.apple.com/documentation/xcode/reducing-your-app-s-launch-time

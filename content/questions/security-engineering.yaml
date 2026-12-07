@@ -1,0 +1,270 @@
+topic: security-engineering
+questions:
+  - id: security-engineering-001
+    type: single_choice
+    difficulty: 1
+    prompt: Which principle says every user and service should have only the access it needs?
+    writtenPrompt: What is the principle of least privilege, and how do you apply it?
+    options:
+      - { text: 'Least privilege', correct: true }
+      - { text: 'Defence in depth across layers' }
+      - { text: 'Security through obscurity' }
+      - { text: 'Separation of concerns in code' }
+    modelAnswer: |
+      Least privilege limits the damage of a compromised account or bug. Apply it with scoped
+      IAM roles, time-limited elevated access (just-in-time), regular access reviews and
+      removing unused permissions. Defence in depth complements it with multiple layers.
+    rubric:
+      - point: Only the access needed
+        keywords: [least privilege, only, needed, minimum]
+      - point: Limits blast radius
+        keywords: [blast radius, damage, limit]
+      - point: Scoped roles, JIT, reviews
+        keywords: [scoped, just-in-time, review]
+    explanation: Admin-for-everyone is the most common audit finding.
+    references:
+      - title: NIST — Least privilege
+        url: https://csrc.nist.gov/glossary/term/least_privilege
+
+  - id: security-engineering-002
+    type: matching
+    difficulty: 2
+    prompt: Match each STRIDE threat to its example.
+    writtenPrompt: What is STRIDE threat modelling? Give an example of each threat.
+    pairs:
+      - { left: Spoofing, right: Using a stolen session token to act as another user }
+      - { left: Tampering, right: Modifying a price in a request before it reaches the server }
+      - { left: Information disclosure, right: An error page that shows a stack trace and DB credentials }
+      - { left: Elevation of privilege, right: A normal user calling an admin-only API successfully }
+    modelAnswer: |
+      STRIDE: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service,
+      Elevation of privilege. Threat modelling asks what you're building, what can go wrong,
+      what you'll do about it, and whether you did a good job, using data-flow diagrams and
+      trust boundaries.
+    rubric:
+      - point: STRIDE categories
+        keywords: [spoofing, tampering, repudiation, disclosure, denial, elevation]
+      - point: Data flow and trust boundaries
+        keywords: [data flow, trust boundar, diagram]
+      - point: Mitigation per threat
+        keywords: [mitigat, control]
+    explanation: Threat modelling is cheapest at design time.
+    references:
+      - title: OWASP — Threat modeling
+        url: https://owasp.org/www-community/Threat_Modeling
+
+  - id: security-engineering-003
+    type: true_false
+    difficulty: 2
+    prompt: |
+      True or false: hashing passwords with SHA-256 is a secure way to store them.
+    writtenPrompt: How should passwords be stored?
+    answer: false
+    modelAnswer: |
+      False. SHA-256 is fast, so attackers can test billions of guesses per second on GPUs.
+      Use a slow, salted password hashing function: Argon2id, scrypt or bcrypt, with tuned cost
+      parameters. Salts stop rainbow tables; a pepper kept outside the database adds protection.
+    rubric:
+      - point: Fast hashes enable brute force
+        keywords: [fast, brute force, gpu]
+      - point: Argon2/bcrypt/scrypt
+        keywords: [argon2, bcrypt, scrypt]
+      - point: Salt and cost parameters
+        keywords: [salt, cost, work factor]
+    explanation: OWASP recommends Argon2id first.
+    references:
+      - title: OWASP — Password storage cheat sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+
+  - id: security-engineering-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A developer accidentally pushed an AWS access key to a public GitHub repository and then
+      deleted the commit. What must happen first?
+    writtenPrompt: What do you do when a secret is leaked in a git repository?
+    options:
+      - { text: 'Revoke and rotate the key immediately', correct: true }
+      - { text: 'Nothing more is needed because the commit has already been deleted' }
+      - { text: 'Make the repository private and then carry on using the same key' }
+      - { text: 'Rewrite git history and keep using the key once it is removed' }
+    modelAnswer: |
+      Assume it's compromised: bots scrape public repos within minutes. Revoke and rotate the
+      key, check audit logs (CloudTrail) for misuse, then clean history if desired. Prevent
+      recurrence with secret scanning and push protection, pre-commit hooks, and short-lived
+      credentials.
+    rubric:
+      - point: Revoke/rotate immediately
+        keywords: [revoke, rotate]
+      - point: Check logs for misuse
+        keywords: [audit, log, cloudtrail, misuse]
+      - point: Prevention (secret scanning, short-lived creds)
+        keywords: [secret scanning, push protection, pre-commit, short-lived]
+    explanation: Deleting the commit doesn't remove copies already scraped or forked.
+    references:
+      - title: GitHub — Secret scanning
+        url: https://docs.github.com/en/code-security/secret-scanning/about-secret-scanning
+
+  - id: security-engineering-005
+    type: multi_choice
+    difficulty: 3
+    prompt: Which belong in a secure software development lifecycle? Select all that apply.
+    writtenPrompt: How do you build security into the software development lifecycle?
+    options:
+      - { text: 'Threat modelling during design', correct: true }
+      - { text: 'Dependency and static analysis scanning in CI', correct: true }
+      - { text: 'Security review for high-risk changes', correct: true }
+      - { text: 'One penetration test right before launch only' }
+      - { text: 'Hiding the source code to prevent attacks' }
+    modelAnswer: |
+      Shift left: security requirements and threat models in design, secure defaults in
+      frameworks, SAST/SCA/secret scanning in CI, reviews for risky areas (auth, payments),
+      DAST and pen tests, and a vulnerability management process with SLAs. Security champions
+      in teams scale the security team's reach.
+    rubric:
+      - point: Design-time threat modelling
+        keywords: [threat model, design]
+      - point: Automated scanning in CI (SAST, SCA)
+        keywords: [sast, sca, scan, dependenc, ci]
+      - point: Reviews, pen tests, vuln management, champions
+        keywords: [review, pen test, vulnerabil, champion]
+    explanation: Obscurity is not a control.
+    references:
+      - title: OWASP — SAMM
+        url: https://owaspsamm.org/
+
+  - id: security-engineering-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A company moves from "trusted internal network" security to zero trust. What changes most?
+    writtenPrompt: What is zero trust security?
+    options:
+      - { text: 'Every request is authenticated and authorised', correct: true }
+      - { text: 'All employees lose access to every internal system they use today' }
+      - { text: 'The VPN becomes the only security control the company relies on' }
+      - { text: 'Firewalls are removed from the network since they are not needed' }
+    modelAnswer: |
+      Zero trust drops the idea that being on the network means trusted. Every request is
+      verified using user identity, device health and context, with least-privilege access per
+      application (identity-aware proxies, BeyondCorp) and mTLS between services. It limits
+      lateral movement after a breach.
+    rubric:
+      - point: No implicit network trust
+        keywords: [network, implicit, perimeter]
+      - point: Verify identity and device per request
+        keywords: [identity, device, verify, every request]
+      - point: Limits lateral movement; mTLS / identity-aware proxy
+        keywords: [lateral, mtls, proxy, beyondcorp]
+    explanation: Google's BeyondCorp is the classic implementation.
+    references:
+      - title: NIST SP 800-207 — Zero trust architecture
+        url: https://csrc.nist.gov/pubs/sp/800/207/final
+
+  - id: security-engineering-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Encrypting data with a data key, which is itself encrypted by a master key in a KMS, is
+      called ____ encryption.
+    accepted: [envelope]
+    modelAnswer: |
+      Envelope encryption: data keys encrypt data locally (fast, any size); the KMS only
+      wraps and unwraps data keys, so the master key never leaves the HSM, access is audited,
+      and rotating the master key doesn't require re-encrypting all data.
+    rubric:
+      - point: Envelope encryption
+        keywords: [envelope]
+      - point: KMS/HSM wraps data keys; audit, rotation
+        keywords: [kms, hsm, data key, rotat, audit]
+    explanation: Cloud storage encryption at rest uses this pattern.
+    references:
+      - title: Google Cloud — Envelope encryption
+        url: https://cloud.google.com/kms/docs/envelope-encryption
+
+  - id: security-engineering-008
+    type: single_choice
+    difficulty: 4
+    prompt: |
+      A critical vulnerability is announced in a logging library used by hundreds of your
+      services. What capability most speeds up the response?
+    writtenPrompt: How do you respond quickly to a widespread dependency vulnerability like Log4Shell?
+    options:
+      - { text: 'An up-to-date SBOM inventory of every service', correct: true }
+      - { text: 'An email to all engineers asking whether they use that library' }
+      - { text: 'A firewall that blocks every request from outside the country' }
+      - { text: 'A rule that no new dependencies may be added from now onwards' }
+    modelAnswer: |
+      SBOMs and dependency inventories answer "where are we affected?" in minutes. Then
+      prioritise internet-facing services, apply mitigations (WAF rules, config flags) while
+      patching, roll out fixes through automated dependency updates and fast CI/CD, and verify
+      with scans. Communicate status centrally.
+    rubric:
+      - point: Inventory / SBOM to find exposure
+        keywords: [sbom, inventory, exposure]
+      - point: Prioritise exposed services; interim mitigations
+        keywords: [priorit, internet-facing, waf, mitigat]
+      - point: Fast patch rollout and verification
+        keywords: [patch, renovate, dependabot, ci, verify]
+    explanation: Log4Shell showed which companies knew their dependencies.
+    references:
+      - title: CISA — Software bill of materials
+        url: https://www.cisa.gov/sbom
+
+  - id: security-engineering-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      You join a startup as its first security engineer. What do you focus on in the first
+      90 days?
+    modelAnswer: |
+      Understand the business, crown jewels and threats; inventory assets, data and access.
+      Quick wins with big risk reduction: SSO and MFA everywhere, remove shared and stale
+      accounts, secret scanning and rotation, cloud misconfiguration review (public buckets,
+      admin roles), dependency scanning, backups. Set up logging and alerting for critical
+      systems and an incident response plan. Build relationships with engineering, add
+      lightweight secure-by-default guardrails rather than gates, and create a prioritised
+      roadmap tied to risk and upcoming compliance needs (SOC 2).
+    rubric:
+      - point: Understand assets, data and threats
+        keywords: [inventory, crown jewel, asset, threat]
+      - point: Quick wins (SSO/MFA, secrets, cloud config)
+        keywords: [sso, mfa, secret, misconfig, public bucket]
+      - point: Logging, detection, incident plan
+        keywords: [logging, alert, detect, incident]
+      - point: Guardrails, relationships, roadmap
+        keywords: [guardrail, roadmap, relationship, soc 2, priorit]
+    explanation: Security that blocks engineering gets bypassed.
+    references:
+      - title: CIS Critical Security Controls
+        url: https://www.cisecurity.org/controls
+
+  - id: security-engineering-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      An alert shows an engineer's cloud credentials being used from an unusual country to list
+      every storage bucket. Walk through your response.
+    modelAnswer: |
+      Treat it as a likely compromise and follow the incident process. Contain: disable or
+      revoke the credentials and active sessions, block the source, and snapshot evidence
+      before changing too much. Investigate scope with audit logs (CloudTrail): what was
+      accessed, created or changed, any persistence (new users, keys, roles), and how the
+      credentials leaked (phishing, laptop malware, leaked key). Eradicate persistence, rotate
+      related secrets, and check the engineer's device. Assess data exposure and legal or
+      regulatory notification duties with legal and privacy teams. Recover and monitor closely.
+      Postmortem: improve with short-lived credentials, phishing-resistant MFA, anomaly
+      detection and least privilege.
+    rubric:
+      - point: Contain (revoke creds, sessions) and preserve evidence
+        keywords: [revoke, contain, disable, evidence, preserve]
+      - point: Scope via audit logs; check persistence
+        keywords: [audit log, cloudtrail, scope, persistence]
+      - point: Root cause of leak; eradicate and rotate
+        keywords: [root cause, phishing, rotat, eradicat]
+      - point: Notification duties and lessons learned
+        keywords: [notif, legal, regulat, postmortem, mfa]
+    explanation: Evidence lost during hasty containment makes scoping much harder.
+    references:
+      - title: NIST SP 800-61 — Incident handling guide
+        url: https://csrc.nist.gov/pubs/sp/800/61/r3/final

@@ -1,0 +1,266 @@
+topic: graphics
+questions:
+  - id: graphics-001
+    type: ordering
+    difficulty: 1
+    prompt: Put these stages of the GPU rendering pipeline in order.
+    writtenPrompt: Walk through the stages of the real-time rendering pipeline.
+    items:
+      - Vertex shader transforms vertices
+      - Primitive assembly and clipping
+      - Rasterisation into fragments
+      - Fragment (pixel) shader computes colour
+      - Depth test and blending into the framebuffer
+    modelAnswer: |
+      The application submits draw calls with vertex data. The vertex shader transforms each
+      vertex to clip space; triangles are assembled and clipped; the rasteriser finds which
+      pixels each triangle covers and interpolates attributes; the fragment shader computes a
+      colour per fragment; the output merger runs depth/stencil tests and blending.
+    rubric:
+      - point: Vertex shader then rasterisation
+        keywords: [vertex shader, rasteri]
+      - point: Fragment/pixel shader
+        keywords: [fragment, pixel shader]
+      - point: Depth test and blending
+        keywords: [depth, blend, framebuffer]
+    explanation: Tessellation, geometry and mesh shaders are optional extra stages.
+    references:
+      - title: LearnOpenGL — Hello Triangle
+        url: https://learnopengl.com/Getting-started/Hello-Triangle
+
+  - id: graphics-002
+    type: single_choice
+    difficulty: 1
+    prompt: |
+      Two coplanar surfaces flicker as the camera moves, showing bits of one through the other.
+      What is this artifact called?
+    writtenPrompt: What is z-fighting and how do you reduce it?
+    options:
+      - { text: 'Z-fighting', correct: true }
+      - { text: 'Screen tearing between two frames' }
+      - { text: 'Texture aliasing from missing mipmaps' }
+      - { text: 'Gimbal lock of the camera rotation' }
+    modelAnswer: |
+      Z-fighting happens when two surfaces have nearly the same depth and limited depth-buffer
+      precision can't separate them. Fix it by moving geometry apart, using polygon offset /
+      depth bias for decals, pushing the near plane out, or using a reversed-Z floating-point
+      depth buffer.
+    rubric:
+      - point: Same depth, limited precision
+        keywords: [depth, precision, same depth]
+      - point: Near plane / reversed-z / offset
+        keywords: [near plane, reversed-z, reversed z, polygon offset, depth bias]
+    explanation: Depth precision is concentrated near the near plane in a standard projection.
+    references:
+      - title: Wikipedia — Z-fighting
+        url: https://en.wikipedia.org/wiki/Z-fighting
+
+  - id: graphics-003
+    type: matching
+    difficulty: 2
+    prompt: Match each texture concept to what it solves.
+    writtenPrompt: Explain mipmaps, normal maps, texture atlases and texture compression.
+    pairs:
+      - { left: Mipmaps, right: Shimmering and cache misses on distant surfaces }
+      - { left: Normal map, right: Surface detail without extra triangles }
+      - { left: Texture atlas, right: Fewer texture switches and draw calls }
+      - { left: Block compression (BCn/ASTC), right: Less GPU memory and bandwidth }
+    modelAnswer: |
+      Mipmaps are prefiltered smaller versions sampled at a distance, fixing aliasing and
+      improving cache use. Normal maps perturb per-pixel normals for lighting detail. Atlases
+      pack many images into one so they can be batched. BCn/ASTC formats stay compressed in GPU
+      memory and are decoded by the sampler.
+    rubric:
+      - point: Mipmaps for minification aliasing
+        keywords: [mipmap, alias, distant]
+      - point: Normal maps for detail
+        keywords: [normal map, detail]
+      - point: Atlases and compression
+        keywords: [atlas, batch, compress, bc, astc]
+    explanation: PNG and JPEG must be decompressed before upload; BCn is not.
+    references:
+      - title: Wikipedia — Mipmap
+        url: https://en.wikipedia.org/wiki/Mipmap
+
+  - id: graphics-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A scene of 5,000 identical trees renders slowly; the profiler shows the CPU is the
+      bottleneck, issuing one draw call per tree. What is the best first fix?
+    writtenPrompt: Why are many draw calls expensive, and how do you reduce them?
+    options:
+      - { text: 'GPU instancing: draw all trees in one call', correct: true }
+      - { text: 'Raise the texture resolution on every tree model in the scene' }
+      - { text: 'Switch the whole renderer from forward to deferred shading' }
+      - { text: 'Add more lights so each tree is shaded more evenly instead' }
+    modelAnswer: |
+      Each draw call costs CPU time for state validation and driver work. Instancing submits
+      one mesh with per-instance data (transforms, colours) in a single call. Other options:
+      static batching, texture atlases and sorting by material to cut state changes, and
+      indirect/GPU-driven rendering.
+    rubric:
+      - point: Draw calls cost CPU/driver time
+        keywords: [draw call, cpu, driver, overhead]
+      - point: Instancing / batching
+        keywords: [instanc, batch]
+      - point: Sort by state; indirect draws
+        keywords: [sort, state change, indirect, gpu-driven]
+    explanation: Modern APIs (Vulkan, D3D12, Metal) cut per-draw cost but batching still pays.
+    references:
+      - title: LearnOpenGL — Instancing
+        url: https://learnopengl.com/Advanced-OpenGL/Instancing
+
+  - id: graphics-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: transparent objects should be drawn after opaque ones, sorted back to front,
+      with depth writes turned off.
+    writtenPrompt: How do engines render transparent objects, and why is it hard?
+    answer: true
+    modelAnswer: |
+      True. Alpha blending depends on order, so opaque geometry is drawn first (front to back
+      for early-z), then transparent objects sorted back to front with depth testing on but
+      depth writes off. Sorting per object still fails for intersecting meshes; order-independent
+      transparency (weighted blended OIT, depth peeling) or alpha-to-coverage help.
+    rubric:
+      - point: Opaque first, transparent sorted back to front
+        keywords: [opaque first, back to front, sort]
+      - point: Depth test on, writes off
+        keywords: [depth write, depth test]
+      - point: Limits and OIT
+        keywords: [order-independent, oit, intersect, depth peeling]
+    explanation: Blending isn't commutative, which is why order matters.
+    references:
+      - title: LearnOpenGL — Blending
+        url: https://learnopengl.com/Advanced-OpenGL/Blending
+
+  - id: graphics-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A scene has hundreds of small dynamic lights. Which rendering approach handles that best?
+    writtenPrompt: Compare forward, deferred and clustered rendering for many lights.
+    options:
+      - { text: 'Deferred or clustered shading', correct: true }
+      - { text: 'Classic forward shading that loops over every light per pixel' }
+      - { text: 'Baking every light into lightmaps ahead of time, even moving ones' }
+      - { text: 'One shadow map per light, at full resolution, every frame' }
+    modelAnswer: |
+      Classic forward shading costs objects × lights. Deferred shading writes material data to a
+      G-buffer, then shades each pixel only with lights that touch it; it struggles with
+      transparency, MSAA and bandwidth. Forward+ / clustered shading bins lights into screen or
+      3D clusters and keeps forward's flexibility, which is why many modern engines use it.
+    rubric:
+      - point: Forward cost scales with lights × objects
+        keywords: [forward, objects, per light]
+      - point: Deferred with G-buffer
+        keywords: [deferred, g-buffer, gbuffer]
+      - point: Clustered / Forward+ light binning
+        keywords: [clustered, forward+, tile, bin]
+    explanation: Shadows are the expensive part of many lights, whatever the shading scheme.
+    references:
+      - title: LearnOpenGL — Deferred shading
+        url: https://learnopengl.com/Advanced-Lighting/Deferred-Shading
+
+  - id: graphics-007
+    type: fill_blank
+    difficulty: 3
+    prompt: |
+      Physically based rendering keeps lighting plausible partly through energy ____: a surface
+      never reflects more light than it receives.
+    accepted: [conservation]
+    modelAnswer: |
+      Energy conservation, together with microfacet BRDFs (GGX), a metallic/roughness material
+      model and linear-space lighting with HDR and tone mapping, makes materials look right under
+      any lighting.
+    rubric:
+      - point: Energy conservation
+        keywords: [conservation, energy]
+      - point: Microfacet BRDF, metallic/roughness
+        keywords: [brdf, microfacet, ggx, roughness, metallic]
+    explanation: PBR lets artists author one material that works in every scene.
+    references:
+      - title: LearnOpenGL — PBR theory
+        url: https://learnopengl.com/PBR/Theory
+
+  - id: graphics-008
+    type: multi_choice
+    difficulty: 4
+    prompt: A game is GPU-bound at 4K. Which changes reduce GPU cost? Select all that apply.
+    writtenPrompt: How do you find and fix a GPU bottleneck in a game?
+    options:
+      - { text: 'Render at a lower resolution and upscale (DLSS/FSR)', correct: true }
+      - { text: 'Reduce overdraw from overlapping transparent particles', correct: true }
+      - { text: 'Use LODs so distant objects have fewer triangles', correct: true }
+      - { text: 'Move the game logic to a faster CPU thread pool' }
+      - { text: 'Merge all the scripts into a single source file' }
+    modelAnswer: |
+      Confirm it's GPU-bound (GPU time above frame budget, CPU waiting), then capture a frame in
+      RenderDoc, PIX or Nsight to find expensive passes. Fill-rate fixes: lower resolution plus
+      temporal upscaling, less overdraw, cheaper shaders. Geometry fixes: LODs, culling. Also
+      shadow resolution/cascades and post-processing cost. CPU changes don't help a GPU bound.
+    rubric:
+      - point: Confirm GPU-bound and capture a frame
+        keywords: [gpu-bound, renderdoc, pix, nsight, capture]
+      - point: Resolution / upscaling / overdraw
+        keywords: [resolution, upscal, dlss, fsr, overdraw]
+      - point: LOD / culling / shader cost
+        keywords: [lod, cull, shader]
+    explanation: Always measure which side is the bottleneck before optimising.
+    references:
+      - title: RenderDoc documentation
+        url: https://renderdoc.org/docs/index.html
+
+  - id: graphics-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Explain how shadow mapping works and the common artifacts you have to deal with.
+    modelAnswer: |
+      Render the scene's depth from the light's point of view into a shadow map. When shading,
+      transform each pixel into light space and compare its depth with the stored depth; if
+      farther, it's in shadow. Artifacts: shadow acne (self-shadowing from precision; fix with
+      depth/slope bias), peter-panning (too much bias detaches shadows), aliasing/jagged edges
+      (fix with PCF filtering, higher resolution) and poor resolution over large views (cascaded
+      shadow maps split the view frustum). Point lights need cube maps.
+    rubric:
+      - point: Depth from light; compare in light space
+        keywords: [light, depth, compare, light space]
+      - point: Acne and bias / peter-panning
+        keywords: [acne, bias, peter]
+      - point: Filtering (PCF) and cascades
+        keywords: [pcf, filter, cascade, csm]
+    explanation: Cascaded shadow maps are the standard for sun light in open worlds.
+    references:
+      - title: LearnOpenGL — Shadow mapping
+        url: https://learnopengl.com/Advanced-Lighting/Shadows/Shadow-Mapping
+
+  - id: graphics-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      Players report a hitch the first time each new effect appears on screen, but never after.
+      What is likely happening and how do you fix it?
+    modelAnswer: |
+      Most likely shader (pipeline) compilation at first use: modern APIs compile pipeline state
+      objects when a new material/state combination is first drawn, which can take tens of
+      milliseconds. Fixes: precompile pipelines during loading (gather the permutations
+      used, e.g. with a pipeline cache or PSO caching from playtests), ship and warm a pipeline
+      cache, reduce shader permutation counts, compile asynchronously and show a fallback shader
+      until ready. Other first-use causes are texture uploads and audio decoding, so confirm with
+      a profiler capture of the hitch.
+    rubric:
+      - point: Shader/pipeline compilation on first use
+        keywords: [shader compil, pipeline, pso, first use]
+      - point: Precompile / warm a cache at load
+        keywords: [precompil, cache, warm, loading]
+      - point: Fewer permutations; async with fallback
+        keywords: [permutation, async, fallback]
+      - point: Verify with profiler; other first-use costs
+        keywords: [profil, texture upload, confirm]
+    explanation: Shader-compilation stutter is a frequent complaint about PC ports.
+    references:
+      - title: Unreal Engine — PSO precaching
+        url: https://dev.epicgames.com/documentation/en-us/unreal-engine/pso-precaching-for-unreal-engine

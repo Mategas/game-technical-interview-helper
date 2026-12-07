@@ -1,0 +1,291 @@
+topic: software-design
+questions:
+  - id: software-design-001
+    type: matching
+    difficulty: 1
+    prompt: Match each SOLID principle to what it says.
+    writtenPrompt: Explain the five SOLID principles with a one-line example each.
+    pairs:
+      - { left: Single responsibility, right: A class has one reason to change }
+      - { left: Open/closed, right: Extend behaviour without editing existing code }
+      - { left: Liskov substitution, right: Subtypes can stand in for their base type }
+      - { left: Interface segregation, right: Clients don't depend on methods they don't use }
+      - { left: Dependency inversion, right: High-level code depends on abstractions }
+    modelAnswer: |
+      SRP keeps classes cohesive; OCP lets you add a new payment method as a new class; LSP
+      means a `Square` that breaks `Rectangle`'s contract is a bad subtype; ISP prefers small
+      focused interfaces; DIP makes business logic depend on a `PaymentGateway` interface,
+      injected, not on a concrete SDK.
+    rubric:
+      - point: SRP and OCP
+        keywords: [one reason, extend, without modif]
+      - point: LSP substitutability
+        keywords: [substitut, subtype, contract]
+      - point: ISP and DIP (abstractions, injection)
+        keywords: [interface, abstraction, inject, depend]
+    explanation: Examples matter more than reciting the acronym.
+    references:
+      - title: Wikipedia — SOLID
+        url: https://en.wikipedia.org/wiki/SOLID
+
+  - id: software-design-002
+    type: single_choice
+    difficulty: 1
+    prompt: Why is **composition** often preferred over inheritance?
+    writtenPrompt: When would you use composition instead of inheritance?
+    options:
+      - { text: 'It combines behaviours flexibly without a rigid class hierarchy', correct: true }
+      - { text: 'Inheritance is not supported in most modern programming languages' }
+      - { text: 'Composition always runs faster because it avoids virtual method calls' }
+      - { text: 'Composition removes the need to write any interfaces or tests at all' }
+    modelAnswer: |
+      Inheritance couples subclasses to their parent's implementation (fragile base class) and
+      forces a single taxonomy. Composition assembles objects from parts behind interfaces, so
+      behaviour can be swapped at runtime and tested in isolation. Use inheritance for true
+      "is-a" relationships with stable contracts.
+    rubric:
+      - point: Inheritance couples to implementation (fragile base class)
+        keywords: [coupl, fragile, hierarchy]
+      - point: Composition is flexible and swappable
+        keywords: [flexib, swap, runtime, interface]
+      - point: When inheritance is fine (is-a)
+        keywords: [is-a, stable]
+    explanation: From the Gang of Four book, "favour object composition over class inheritance".
+    references:
+      - title: Wikipedia — Composition over inheritance
+        url: https://en.wikipedia.org/wiki/Composition_over_inheritance
+
+  - id: software-design-003
+    type: matching
+    difficulty: 2
+    prompt: Match each design pattern to the problem it solves.
+    writtenPrompt: Explain the strategy, observer, adapter, decorator and factory patterns with examples.
+    pairs:
+      - { left: Strategy, right: Swap one algorithm for another at runtime }
+      - { left: Observer, right: Notify many listeners when something changes }
+      - { left: Adapter, right: Make an existing class fit an interface it doesn't match }
+      - { left: Decorator, right: Wrap an object to add behaviour, such as caching or logging }
+      - { left: Factory, right: Hide which concrete class gets created }
+    modelAnswer: |
+      Strategy: pricing rules per country. Observer: UI updates on model change, event buses.
+      Adapter: wrap a vendor SDK behind your own interface. Decorator: add retries or caching
+      around a client without changing it. Factory: choose an implementation from config.
+    rubric:
+      - point: Strategy and factory
+        keywords: [strategy, algorithm, factory, create]
+      - point: Observer
+        keywords: [observer, listener, notify, event]
+      - point: Adapter and decorator (wrapping)
+        keywords: [adapter, decorator, wrap]
+    explanation: Name the problem first; the pattern is just a name for the solution.
+    references:
+      - title: Refactoring.Guru — Design patterns
+        url: https://refactoring.guru/design-patterns
+
+  - id: software-design-004
+    type: single_choice
+    difficulty: 2
+    prompt: |
+      A function calls `datetime.now()`, the database and an email API directly, which makes it
+      hard to test. What design change helps most?
+    writtenPrompt: How does dependency injection make code easier to test?
+    options:
+      - { text: 'Pass the clock, repository and mailer in as dependencies', correct: true }
+      - { text: 'Move every call into one big global helper module for reuse' }
+      - { text: 'Add more comments that explain what each external call returns' }
+      - { text: 'Test it only end to end against the real email service in CI' }
+    modelAnswer: |
+      Dependency injection: the function receives its collaborators (via parameters or a
+      constructor), so tests pass a fixed clock, an in-memory repository and a fake mailer.
+      The same seam lets production swap implementations. Keep the core logic pure and push
+      I/O to the edges ("functional core, imperative shell").
+    rubric:
+      - point: Inject dependencies (clock, repo, mailer)
+        keywords: [inject, pass in, constructor, parameter]
+      - point: Fakes in tests
+        keywords: [fake, stub, test double]
+      - point: Pure core, I/O at the edges
+        keywords: [pure, edge, functional core]
+    explanation: The hidden dependency on time is the one people forget.
+    references:
+      - title: Martin Fowler — Inversion of control containers and DI
+        url: https://martinfowler.com/articles/injection.html
+
+  - id: software-design-005
+    type: true_false
+    difficulty: 3
+    prompt: |
+      True or false: in hexagonal (ports and adapters) architecture, the domain code imports the
+      database library directly so it can query efficiently.
+    writtenPrompt: Explain hexagonal / clean architecture and the dependency rule.
+    answer: false
+    modelAnswer: |
+      False. The domain defines ports (interfaces such as `OrderRepository`), and adapters at the
+      edge implement them with a specific database, queue or HTTP framework. Dependencies point
+      inward: infrastructure depends on the domain, never the reverse. This keeps business
+      rules testable and lets you swap technology. It adds indirection, so it pays off in
+      complex domains rather than simple CRUD.
+    rubric:
+      - point: Domain defines ports (interfaces)
+        keywords: [port, interface, domain]
+      - point: Adapters implement them; dependencies point inward
+        keywords: [adapter, inward, dependency rule]
+      - point: Benefits and cost (testability vs indirection)
+        keywords: [testab, swap, indirection, crud]
+    explanation: Overkill for a 3-endpoint CRUD service; valuable for a pricing engine.
+    references:
+      - title: Alistair Cockburn — Hexagonal architecture
+        url: https://alistair.cockburn.us/hexagonal-architecture/
+
+  - id: software-design-006
+    type: single_choice
+    difficulty: 3
+    prompt: |
+      A startup with 6 engineers is planning its first product. Which architecture is usually the
+      best start?
+    writtenPrompt: Compare a modular monolith with microservices. When should a team split into services?
+    options:
+      - { text: 'A modular monolith with clear internal boundaries', correct: true }
+      - { text: 'Twenty microservices, one for each noun in the domain' }
+      - { text: 'Serverless functions for each endpoint, with shared tables' }
+      - { text: 'One microservice per engineer so that nobody blocks anyone' }
+    modelAnswer: |
+      A monolith is simpler to build, deploy, test and debug while the domain is still being
+      discovered. Keep modules with clear interfaces so they can be extracted later. Split into
+      services when there's a concrete reason: independent scaling, team autonomy at size,
+      different reliability or tech needs. Microservices add network failures, distributed
+      data and operational cost.
+    rubric:
+      - point: Monolith first (modular)
+        keywords: [monolith, modular, boundar]
+      - point: Split for concrete reasons (teams, scaling)
+        keywords: [team, scal, independent, reason]
+      - point: Costs of microservices
+        keywords: [network, distributed, operational, complexity]
+    explanation: '"Monolith first" is Martin Fowler''s advice, and many companies have moved back.'
+    references:
+      - title: Martin Fowler — MonolithFirst
+        url: https://martinfowler.com/bliki/MonolithFirst.html
+
+  - id: software-design-007
+    type: spot_the_bug
+    difficulty: 3
+    prompt: This subclass breaks code that uses the base class. Which line violates Liskov substitution?
+    writtenPrompt: Give an example of a Liskov substitution violation and how to fix it.
+    code:
+      language: python
+      source: |
+        class FileStore:
+            def save(self, key: str, data: bytes) -> None:
+                ...
+
+        class ReadOnlyFileStore(FileStore):
+            def save(self, key: str, data: bytes) -> None:
+                raise NotImplementedError("read-only")
+    bugLines: [7]
+    fix:
+      options:
+        - { text: 'Split into Reader and Writer interfaces; read-only implements only Reader', correct: true }
+        - { text: 'Catch NotImplementedError everywhere save() is called' }
+        - { text: 'Make save() silently do nothing in the subclass' }
+        - { text: 'Rename the subclass to make the restriction clearer' }
+    modelAnswer: |
+      Code that accepts a `FileStore` expects `save` to work; the subclass throws instead, so it
+      can't substitute for its parent. Silently ignoring writes is worse. Model the
+      capabilities separately (a `Reader` and a `Writer` interface) so read-only stores don't
+      claim to support writes.
+    rubric:
+      - point: Subtype breaks the base contract
+        keywords: [contract, substitut, expect, throws]
+      - point: Separate interfaces / capabilities
+        keywords: [reader, writer, separate interface, segregat]
+    explanation: '"Is-a" in English doesn''t mean "is-a" in code.'
+    references:
+      - title: Wikipedia — Liskov substitution principle
+        url: https://en.wikipedia.org/wiki/Liskov_substitution_principle
+
+  - id: software-design-008
+    type: multi_choice
+    difficulty: 4
+    prompt: Which are signs of a **bounded context** boundary in domain-driven design? Select all that apply.
+    writtenPrompt: What is a bounded context in DDD, and how do you find the boundaries?
+    options:
+      - { text: 'The same word means different things to different teams', correct: true }
+      - { text: 'Different teams own and change the logic independently', correct: true }
+      - { text: 'The models need different rules for the same real-world thing', correct: true }
+      - { text: 'Two tables happen to have a column with the same name' }
+      - { text: 'Two classes live in different folders of the repository' }
+    modelAnswer: |
+      A bounded context is a boundary within which a model and its language are consistent.
+      "Customer" in billing (payment methods, invoices) differs from "customer" in support
+      (tickets, SLAs). Boundaries follow language, ownership and rules, and contexts integrate
+      through explicit contracts (events, APIs, anti-corruption layers). They're good
+      candidates for module or service boundaries.
+    rubric:
+      - point: Language differs across contexts
+        keywords: [language, meaning, ubiquitous]
+      - point: Ownership and rules differ
+        keywords: [team, owner, rules]
+      - point: Integrate via contracts / anti-corruption layer
+        keywords: [contract, anti-corruption, event, api]
+    explanation: Forcing one model of "customer" on the whole company makes it a God object.
+    references:
+      - title: Martin Fowler — Bounded context
+        url: https://martinfowler.com/bliki/BoundedContext.html
+
+  - id: software-design-009
+    type: open_explain
+    difficulty: 4
+    prompt: |
+      Design the classes for a parking lot system: multiple floors, spot sizes (motorcycle, car,
+      truck), entry and exit gates, and hourly pricing that may change. Explain your main
+      abstractions.
+    modelAnswer: |
+      Core entities: `ParkingLot` with `Floor`s with `Spot`s (each with a size and state);
+      `Vehicle` with a size; `Ticket` with entry time, spot and vehicle. A `SpotAllocator`
+      strategy finds a free spot that fits (smallest fitting first). A `PricingPolicy` interface
+      (hourly, flat, time-of-day) computes fees, so price changes don't touch the rest.
+      `Gate`s create and close tickets and take payment through a `PaymentProcessor`
+      interface. Concurrency: allocation must be atomic so two gates don't assign the same
+      spot. Keep it simple, ask about scope, and explain extension points.
+    rubric:
+      - point: Clear entities (lot, floor, spot, vehicle, ticket)
+        keywords: [floor, spot, vehicle, ticket]
+      - point: Strategy for allocation and pricing
+        keywords: [strategy, pricing, allocat, policy, interface]
+      - point: Concurrency on allocation
+        keywords: [concurren, atomic, same spot, lock]
+      - point: Scope clarification and extension points
+        keywords: [scope, clarif, extend]
+    explanation: Low-level design rounds test abstractions and clarity, not a perfect UML.
+    references:
+      - title: Refactoring.Guru — Strategy pattern
+        url: https://refactoring.guru/design-patterns/strategy
+
+  - id: software-design-010
+    type: open_explain
+    difficulty: 5
+    prompt: |
+      You need to replace a 10-year-old billing monolith with a new system without a big-bang
+      cutover. Describe the migration approach.
+    modelAnswer: |
+      Strangler fig: put a routing layer (proxy or facade) in front of the monolith, then move
+      one capability at a time to the new system and route its traffic there. Sync data
+      between old and new during the transition (CDC from the old database, or the new system
+      owning writes and publishing events back). Verify by running both in parallel (shadow
+      traffic, comparing results) before switching, keep a rollback path for each slice, and
+      decommission old code as slices move. Start with a valuable but low-risk slice, and
+      define done so the old system really goes away.
+    rubric:
+      - point: Strangler fig with routing facade
+        keywords: [strangler, facade, proxy, rout]
+      - point: Incremental slices
+        keywords: [increment, slice, one capability, piece]
+      - point: Data synchronisation during transition
+        keywords: [cdc, sync, data, event]
+      - point: Parallel run / shadow, rollback, decommission
+        keywords: [parallel, shadow, compare, rollback, decommission]
+    explanation: Big-bang rewrites of billing systems have a famously poor record.
+    references:
+      - title: Martin Fowler — Strangler fig application
+        url: https://martinfowler.com/bliki/StranglerFigApplication.html
