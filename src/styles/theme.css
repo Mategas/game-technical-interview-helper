@@ -49,6 +49,9 @@ body,
 
 body {
   -webkit-font-smoothing: antialiased;
+  /* Phones in landscape must not blow the text up on their own. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 h1,
@@ -91,18 +94,29 @@ a {
 /* ---------------- App shell ---------------- */
 .app {
   display: grid;
-  grid-template-rows: 32px 1fr 26px;
-  grid-template-columns: 56px 1fr;
+  /* minmax(0, …): a long status line or a wide table must not make the page wider than the
+     screen; whatever is too wide scrolls inside its own box instead. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
+  /* Nothing may make the page itself scroll or grow (on a phone, a page wider than the screen
+     gets zoomed out). Screen-reader-only text is absolutely positioned: keep it in here. */
+  position: relative;
+  overflow: hidden;
+  /* Notches and rounded corners (with viewport-fit=cover, see index.html). */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .titlebar {
+  grid-row: 1;
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 12px;
+  height: calc(32px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 12px 0;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   font-size: 0.8rem;
@@ -130,11 +144,16 @@ a {
 }
 .titlebar__title {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: center;
 }
 
 .activitybar {
   grid-row: 2;
+  grid-column: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -169,6 +188,7 @@ a {
 
 .main {
   grid-row: 2;
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -197,6 +217,7 @@ a {
 .viewport {
   flex-shrink: 0;
   width: 100%;
+  overflow: hidden;
   height: 34vh;
   min-height: 140px;
   max-height: 300px;
@@ -212,17 +233,29 @@ a {
 }
 
 .editor {
+  /* Sticky bars inside the editor offset themselves by its top padding. */
+  --editor-pad-top: 24px;
+  /* Contains absolutely positioned (screen-reader-only) text in the editor's own scrolling. */
+  position: relative;
   flex: 1;
+  min-height: 0;
   overflow: auto;
-  padding: 24px clamp(16px, 4vw, 48px);
+  overscroll-behavior: contain;
+  /* Long words and URLs wrap rather than push the screen sideways. */
+  overflow-wrap: break-word;
+  padding: var(--editor-pad-top) clamp(16px, 4vw, 48px);
 }
 
 .statusbar {
+  grid-row: 3;
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0 12px;
+  min-width: 0;
+  overflow: hidden;
+  height: calc(26px + env(safe-area-inset-bottom));
+  padding: 0 12px env(safe-area-inset-bottom);
   background: var(--navy);
   color: var(--text);
   font-size: 0.75rem;
@@ -249,34 +282,162 @@ a {
   background: rgb(255 255 255 / 0.1);
 }
 
+/* Phones and narrow windows: the navigation moves to a tab bar at the bottom, in thumb reach,
+   and the IDE chrome gets out of the way of the game. */
 @media (max-width: 720px) {
   .app {
-    grid-template-columns: 1fr;
-    grid-template-rows: 32px 1fr 52px 24px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .titlebar {
+    height: calc(28px + env(safe-area-inset-top));
+  }
+  .titlebar__dots {
+    display: none;
+  }
+  /* The tab repeats the title bar's file name. */
+  .tabs {
+    display: none;
+  }
+  .main {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  /* Above the tab bar, so the tab bar takes the bottom inset instead. */
+  .statusbar {
+    grid-row: 3;
+    gap: 8px;
+    height: 24px;
+    padding: 0 8px;
+    border-top: 1px solid var(--border);
+  }
+  /* Decoration only (branch, problems, encoding): keep the voice and AI items. */
+  .statusbar__item--deco {
+    display: none;
+  }
+  .statusbar__btn {
+    max-width: none;
+    min-width: 0;
   }
   .activitybar {
-    grid-row: 3;
+    grid-row: 4;
+    grid-column: 1;
     flex-direction: row;
     justify-content: space-around;
-    padding: 0;
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
     border-right: none;
     border-top: 1px solid var(--border);
   }
   .activitybar__btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 50px;
     border-left: none;
     border-top: 2px solid transparent;
   }
   .activitybar__btn[aria-current='page'] {
     border-top-color: var(--accent);
+    background: var(--panel-2);
   }
   .activitybar__spacer {
     display: none;
   }
+  .editor {
+    --editor-pad-top: 16px;
+    padding: var(--editor-pad-top) 14px calc(var(--editor-pad-top) + 8px);
+  }
+  /* The game banner keeps the game's shape (see pickViewWidth): a box as tall as it needs. */
+  .viewport {
+    height: auto;
+    aspect-ratio: 32 / 15;
+    min-height: 0;
+    max-height: 26vh;
+    max-height: 26dvh;
+  }
+  h1 {
+    font-size: 1.6rem;
+  }
+  .screen__title {
+    font-size: 1.5rem;
+  }
+}
+
+/* Phones held sideways: very little height. The side bar comes back (even under 720px wide),
+   the title bar goes, and the banner gets lower. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .app {
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .titlebar,
+  .tabs {
+    display: none;
+  }
+  .activitybar {
+    grid-row: 1;
+    grid-column: 1;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 4px 0;
+    overflow-y: auto;
+    border-top: none;
+    border-right: 1px solid var(--border);
+  }
+  .activitybar__btn {
+    flex: none;
+    width: 44px;
+    height: 40px;
+    border-top: none;
+    border-left: 2px solid transparent;
+  }
+  .activitybar__btn[aria-current='page'] {
+    border-top-color: transparent;
+    border-left-color: var(--accent);
+  }
+  .activitybar__spacer {
+    display: block;
+    min-height: 4px;
+  }
   .main {
-    grid-row: 2;
+    grid-row: 1;
+    grid-column: 2;
   }
   .statusbar {
-    grid-row: 4;
+    grid-row: 2;
+    height: calc(22px + env(safe-area-inset-bottom));
+    padding: 0 8px env(safe-area-inset-bottom);
+  }
+  .viewport {
+    height: 30vh;
+    height: 30dvh;
+    min-height: 96px;
+    max-height: 300px;
+    aspect-ratio: auto;
+  }
+  .editor {
+    --editor-pad-top: 12px;
+    padding: var(--editor-pad-top) 16px;
+  }
+}
+
+/* Touch screens: iOS zooms into any field with text under 16px, and fingers need bigger targets. */
+@media (pointer: coarse) {
+  input[type='text'],
+  input[type='password'],
+  input[type='url'],
+  input[type='search'],
+  input[type='number'],
+  select,
+  textarea {
+    font-size: max(16px, 0.9rem);
+  }
+  .btn {
+    min-height: 40px;
+  }
+  .btn--small {
+    min-height: 34px;
   }
 }
 

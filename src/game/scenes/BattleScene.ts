@@ -49,7 +49,7 @@ export class BattleScene extends Phaser.Scene {
     this.foeKey = '';
 
     // Office backdrop: windows below the bars (so their labels stay readable), then the floor.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; 20 + i * 80 < width; i++) {
       this.add.rectangle(20 + i * 80, 48, 56, 40, 0x222b4a).setOrigin(0, 0);
       this.add.rectangle(20 + i * 80 + 27, 48, 2, 40, 0x1a1c2c).setOrigin(0, 0);
     }

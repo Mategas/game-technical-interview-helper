@@ -54,7 +54,9 @@ export class Title extends Phaser.Scene {
       });
     });
 
-    const monsters = ['slime', 'ghost', 'bat', 'golem-teal', 'slime-red'];
+    // As many monsters as fit on the right (all five on a wide banner, fewer on a phone).
+    const room = Math.floor((width - 20 - width * 0.55) / 34) + 1;
+    const monsters = ['slime', 'ghost', 'bat', 'golem-teal', 'slime-red'].slice(0, room);
     monsters.forEach((key, i) => {
       const m = this.add.image(width * 0.55 + i * 34, height - 38, key).setScale(2);
       ambient(this, {

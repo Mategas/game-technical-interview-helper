@@ -7,7 +7,9 @@ export function RunHud({ run, children }: { run: RunState; children?: React.Reac
   return (
     <div className="run-hud" role="group" aria-label="Your status">
       <div className="run-hud__stat" title="Composure: your health. At 0 the interview is over.">
-        <span className="run-hud__label">♥ Composure</span>
+        <span className="run-hud__label">
+          ♥ <span className="run-hud__word">Composure</span>
+        </span>
         <div
           className={`meter meter--composure ${ratio <= 0.3 ? 'meter--low' : ''}`}
           role="meter"
@@ -23,7 +25,9 @@ export function RunHud({ run, children }: { run: RunState; children?: React.Reac
         </span>
       </div>
       <div className="run-hud__stat" title="Focus: spent on spells. +1 after each win.">
-        <span className="run-hud__label">✦ Focus</span>
+        <span className="run-hud__label">
+          ✦ <span className="run-hud__word">Focus</span>
+        </span>
         <span
           className="pips"
           role="img"
@@ -36,7 +40,9 @@ export function RunHud({ run, children }: { run: RunState; children?: React.Reac
         </span>
       </div>
       <div className="run-hud__stat" title="Kudos: spend them in the Docs Library.">
-        <span className="run-hud__label">⬡ Kudos</span>
+        <span className="run-hud__label">
+          ⬡ <span className="run-hud__word">Kudos</span>
+        </span>
         <span className="run-hud__value" data-testid="kudos">
           {run.kudos}
         </span>
@@ -47,7 +53,9 @@ export function RunHud({ run, children }: { run: RunState; children?: React.Reac
       </div>
       {run.streak > 1 && (
         <div className="run-hud__stat" title="Correct answers in a row: each adds damage.">
-          <span className="run-hud__label">🔥 Streak</span>
+          <span className="run-hud__label">
+            🔥 <span className="run-hud__word">Streak</span>
+          </span>
           <span className="run-hud__value">×{run.streak}</span>
         </div>
       )}

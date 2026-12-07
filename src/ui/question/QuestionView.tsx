@@ -349,10 +349,21 @@ export function QuestionRunner({
   const [answers, setAnswers] = useState<Answered[]>([]);
   const [current, setCurrent] = useState(0);
   const lastRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (current > 0) lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [current]);
+
+  // A new question takes the last one's place: if the player had scrolled past its start to
+  // answer the last one (on a phone, nearly always), bring the new question's start into view.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const scroller = el.closest('.editor');
+    const visibleTop = scroller ? scroller.getBoundingClientRect().top : 0;
+    if (el.getBoundingClientRect().top < visibleTop) el.scrollIntoView({ block: 'start' });
+  }, []);
 
   const activeLeaf = steps[current]!.question;
   const fireActive = useEffectEvent((leaf: LeafQuestion, i: number) => onActive?.(leaf, i));
@@ -395,7 +406,7 @@ export function QuestionRunner({
   const firstKind = inputKindFor(steps[0]!.question, mode);
 
   return (
-    <div className="runner stack">
+    <div className="runner stack" ref={rootRef}>
       <QuestionMeta
         question={question}
         topicName={topicName}

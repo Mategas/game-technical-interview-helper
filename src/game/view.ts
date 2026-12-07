@@ -1,15 +1,32 @@
 import type Phaser from 'phaser';
 import { reducedMotion } from '@/store/settings';
 
-/** Logical resolution of the viewport banner: scenes lay things out in these units. */
-export const VIEW_WIDTH = 480;
+/**
+ * Logical resolution of the viewport banner: scenes lay things out in these units. The height is
+ * fixed; the width follows the banner's shape on screen, from a wide desktop strip (480) to a
+ * phone held upright (320), so the scene fills the box and sprites stay big on small screens.
+ * Picked by `pickViewWidth`; scenes read it when they are created.
+ */
 export const VIEW_HEIGHT = 150;
+export const VIEW_WIDTH_MIN = 320;
+export const VIEW_WIDTH_MAX = 480;
+export let VIEW_WIDTH = VIEW_WIDTH_MAX;
+
+/** The logical width that fills `parent` at VIEW_HEIGHT, kept between the min and max. */
+export function pickViewWidth(parent: HTMLElement): number {
+  const { clientWidth: w, clientHeight: h } = parent;
+  // Hidden (display: none) or not laid out yet: keep what we have.
+  if (!w || !h) return VIEW_WIDTH;
+  const fit = Math.round((VIEW_HEIGHT * w) / h);
+  VIEW_WIDTH = Math.min(VIEW_WIDTH_MAX, Math.max(VIEW_WIDTH_MIN, fit));
+  return VIEW_WIDTH;
+}
 
 /**
  * The canvas is drawn this many times larger than the logical size, and every camera zooms in
  * by the same factor. Pixel art stays sharp (nearest-neighbour), and text is rasterised at about
- * the size it is shown, so the browser never blows 10px text up. Picked once, when the game
- * starts, from how big the viewport is on screen (see `pickRenderZoom`).
+ * the size it is shown, so the browser never blows 10px text up. Picked when the game starts,
+ * and again when the banner is resized, from how big it is on screen (see `pickRenderZoom`).
  */
 export let RENDER_ZOOM = 2;
 

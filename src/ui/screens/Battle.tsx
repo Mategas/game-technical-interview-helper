@@ -219,7 +219,7 @@ export function useAbandon() {
     </span>
   ) : (
     <button className="btn btn--ghost btn--small" onClick={() => setConfirming(true)}>
-      ⚑ Give up
+      ⚑ <span className="give-up__word">Give up</span>
     </button>
   );
   return button;

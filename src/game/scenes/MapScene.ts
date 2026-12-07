@@ -71,7 +71,12 @@ export class MapScene extends Phaser.Scene {
         ring.setAlpha(done ? 0.5 : 1);
         layer.add([ring, icon]);
         if (isNext) {
-          ring.setInteractive({ useHandCursor: true });
+          // A hit circle larger than the ring, for fingers.
+          ring.setInteractive({
+            hitArea: new Phaser.Geom.Circle(ring.radius, ring.radius, ring.radius + 6),
+            hitAreaCallback: Phaser.Geom.Circle.Contains,
+            useHandCursor: true,
+          });
           ring.on('pointerdown', () => EventBus.emit(GameEvents.MapNodeSelected, n.id));
           ambient(this, {
             targets: [ring, icon],

@@ -92,6 +92,9 @@ export function App() {
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
+    // The editor box is shared by every screen: a new screen starts at its top, not wherever
+    // the last one was scrolled to.
+    editor.scrollTop = 0;
     const t = setTimeout(() => {
       const active = document.activeElement;
       if (active && active !== document.body && editor.contains(active)) return;
@@ -159,13 +162,13 @@ export function App() {
       </main>
 
       <footer className="statusbar">
-        <span className="statusbar__item">⎇ main</span>
-        <span className="statusbar__item">✓ 0 problems</span>
+        <span className="statusbar__item statusbar__item--deco">⎇ main</span>
+        <span className="statusbar__item statusbar__item--deco">✓ 0 problems</span>
         <span className="statusbar__spacer" />
         <VoiceToggle />
         <AiStatus onClick={() => go('ai')} />
-        <span className="statusbar__item">UTF-8</span>
-        <span className="statusbar__item">TypeScript React</span>
+        <span className="statusbar__item statusbar__item--deco">UTF-8</span>
+        <span className="statusbar__item statusbar__item--deco">TypeScript React</span>
       </footer>
     </div>
   );

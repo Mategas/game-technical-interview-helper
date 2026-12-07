@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type Phaser from 'phaser';
-import { startGame } from './main';
+import { fitGame, startGame } from './main';
 
 interface Props {
   /** When false the viewport collapses and the game loop sleeps to save CPU. */
@@ -26,6 +26,24 @@ export function PhaserGame({ visible, onReady }: Props) {
       gameRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Follow the banner's size: phones turned sideways, windows resized, the banner shown again.
+  useEffect(() => {
+    const parent = containerRef.current;
+    if (!parent || typeof ResizeObserver === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (gameRef.current) fitGame(gameRef.current, parent);
+      }, 120);
+    });
+    observer.observe(parent);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {

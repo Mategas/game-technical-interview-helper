@@ -157,6 +157,8 @@
 }
 
 .spell-bar {
+  /* Screen-reader-only text in the spells stays inside the bar (which scrolls on phones). */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -666,7 +668,7 @@
 }
 .mock-interview__bar {
   position: sticky;
-  top: -24px;
+  top: calc(-1 * var(--editor-pad-top, 24px));
   z-index: 2;
   gap: 12px;
   padding: 8px 0;
@@ -728,4 +730,126 @@
 .mock-report__verdict .run-stats {
   flex: 1 1 380px;
   max-width: 480px;
+}
+
+/* ---------- Phones (portrait) ---------- */
+@media (max-width: 720px) {
+  /* The HUD on one or two lines: icons instead of words (still read out to screen readers). */
+  .run-hud {
+    gap: 4px 12px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+  .run-hud__stat {
+    gap: 5px;
+  }
+  .run-hud__word,
+  .give-up__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .meter {
+    width: 64px;
+  }
+
+  /* The foe's name and HP are in the game banner just above, which stays on screen while the
+     question scrolls: keep them for screen readers only, and the badges and clock on one row. */
+  .battle__head {
+    flex-wrap: nowrap;
+  }
+  .battle__foe-name,
+  .battle__hp {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .battle__foe {
+    min-width: 0;
+    gap: 4px;
+  }
+  .clock {
+    min-width: 0;
+    font-size: 1rem;
+  }
+  .battle__intro {
+    font-size: 0.85rem;
+  }
+
+  /* Spells in one row that scrolls sideways, instead of a wall of buttons above the question.
+     The right edge fades out to show there are more. */
+  .spell-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -14px;
+    padding: 2px 32px 6px 14px;
+    scroll-padding: 0 14px;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+  .spell-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .spell {
+    flex: none;
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 4px 10px;
+  }
+
+  /* Answer buttons: the main one stretches, in easy reach of a thumb. */
+  .q-submit .btn--primary,
+  .q-next .btn--primary,
+  .outcome > .btn--primary {
+    flex: 1 1 auto;
+  }
+  .outcome > .btn {
+    align-self: stretch;
+  }
+  .battle-log__lines {
+    max-height: 96px;
+  }
+
+  /* Character select: four heroes a row, two difficulty cards a row. */
+  .hero-guild__classes {
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  }
+  .hero-card__name {
+    font-size: 0.72rem;
+  }
+  .hero-sheet {
+    position: static;
+  }
+  .create__seed {
+    max-width: none;
+  }
+  .mock-report__topics li > span:first-child {
+    flex: 0 1 45%;
+  }
+}
+
+/* Small phones (iPhone SE, mini, small Androids): a little tighter so the HUD stays on one line. */
+@media (max-width: 380px) {
+  .run-hud {
+    gap: 4px 9px;
+  }
+  .meter {
+    width: 44px;
+  }
+}
+
+/* Touch screens: no keyboard, so no key hints. */
+@media (pointer: coarse) {
+  .spell__key {
+    display: none;
+  }
 }

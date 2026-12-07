@@ -55,6 +55,10 @@ legend {
   padding-left: 1.4em;
 }
 .md table {
+  /* A wide table scrolls on its own instead of widening the screen (phones). */
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 0.4em 0;
 }
@@ -64,6 +68,8 @@ legend {
   padding: 4px 8px;
 }
 .inline-code {
+  /* Long identifiers (spark.sql.execution.arrow.maxRecordsPerBatch) may break, on a phone. */
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: 0.88em;
   background: var(--panel-3);
@@ -252,6 +258,11 @@ legend {
   justify-content: flex-end;
   padding-top: 4px;
 }
+/* When a new question is scrolled into view, leave room above it for a sticky bar (Study mode)
+   or the spells (battle). */
+.runner {
+  scroll-margin-top: 3.5rem;
+}
 .runner__step {
   padding-top: 16px;
   border-top: 1px dashed var(--border);
@@ -316,6 +327,7 @@ legend {
 }
 .option__text {
   flex: 1;
+  min-width: 0;
 }
 .option__verdict {
   flex-shrink: 0;
@@ -654,7 +666,7 @@ legend {
 }
 .study-session__bar {
   position: sticky;
-  top: -24px;
+  top: calc(-1 * var(--editor-pad-top, 24px));
   z-index: 2;
   padding: 8px 0;
   background: var(--bg);

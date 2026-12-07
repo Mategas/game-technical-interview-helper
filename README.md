@@ -83,6 +83,11 @@ Missed questions go to Study mode in one click. Without an AI you grade yourself
   options, Alt+number casts a spell, Enter submits, Ctrl+Enter checks a written answer). Battle
   events are announced to screen readers, focus moves to each new screen's heading, and the main
   screens are checked against WCAG 2.1 AA with axe in the browser tests.
+- **Phones and tablets**: on a narrow screen the navigation moves to a tab bar at the bottom,
+  the game view is redrawn to fill the width (so the sprites stay big when the phone is upright,
+  and it adapts again when you turn it), the battle HUD shrinks to icons and the spells scroll
+  sideways in one row, so the question is near the top. Turned sideways, the side bar comes back
+  and the game view gets lower.
 
 ## Progression
 
